@@ -63,7 +63,19 @@ up:
 	echo "Commit: $$COMMIT_MSG"; \
 	git commit -m "$$COMMIT_MSG" && \
 	git push origin $$(git branch --show-current)
-	
+
+## dev: 后台启动 Docusaurus 开发服务 [DEV_PORT=3000]
+DEV_PORT ?= 3000
+
+.PHONY: dev
+dev:
+	@DEV_PORT=$(DEV_PORT) bash scripts/dev-server.sh start
+
+## stop: 停止 Docusaurus 开发服务 [DEV_PORT=3000]
+.PHONY: stop
+stop:
+	@DEV_PORT=$(DEV_PORT) bash scripts/dev-server.sh stop
+
 .PHONY: build
 build:
 	yarn run build

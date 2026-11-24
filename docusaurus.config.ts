@@ -4,7 +4,18 @@ import type { Options as IdealImageOptions } from '@docusaurus/plugin-ideal-imag
 import type * as Preset from '@docusaurus/preset-classic';
 import type { Config } from '@docusaurus/types';
 import { themes as prismThemes, type PrismTheme } from 'prism-react-renderer';
+import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly';
+import remarkCjkFriendlyGfmStrikethrough from 'remark-cjk-friendly-gfm-strikethrough/parseOnly';
 import { sidebarItemsGenerator } from './sidebars-base-components';
+
+// CommonMark treats CJK letters as neither spaces nor punctuation, so ** fails
+// to open or close when one side is Chinese and the other is a symbol
+// (backtick, fullwidth bracket, period, quote). These plugins only relax that
+// flanking rule. Docs, blog, and pages each own their Markdown pipeline.
+const cjkFriendlyRemarkPlugins = [
+  remarkCjkFriendly,
+  remarkCjkFriendlyGfmStrikethrough,
+];
 
 // Bundled okaidia/dracula omit token types Prism's own CSS colors.
 // YAML keys are `atrule`; booleans, null, and anchors are `important`.
@@ -66,13 +77,17 @@ const config: Config = {
             'docs/1000-AI技术/800-基础架构/350-基础组件/**',
           ],
           sidebarItemsGenerator,
+          remarkPlugins: cjkFriendlyRemarkPlugins,
         },
         // Will be passed to @docusaurus/plugin-content-blog (false to disable)
         blog: {
           blogSidebarCount: 100,
+          remarkPlugins: cjkFriendlyRemarkPlugins,
         },
         // Will be passed to @docusaurus/plugin-content-pages (false to disable)
-        pages: {},
+        pages: {
+          remarkPlugins: cjkFriendlyRemarkPlugins,
+        },
         // Will be passed to @docusaurus/theme-classic.
         theme: {
           customCss: require.resolve('./src/css/custom.css'),

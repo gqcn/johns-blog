@@ -34,6 +34,9 @@ output
 # Production
 /build
 
+# Local Docusaurus dev server (make dev / make stop)
+.dev/
+
 # Generated files
 .docusaurus
 .cache-loader
