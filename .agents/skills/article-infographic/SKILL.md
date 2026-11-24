@@ -68,7 +68,8 @@ STYLE RULES（风格规则）
 Use a pure hand-drawn illustration style at all times.
 Sketch lines, rough strokes, cartoon simplicity
 No realism, no photorealistic shading, no 3D rendering
-Think: doodle / crayon / marker / pastel look
+Think: doodle / marker / clean pastel accent look on white paper
+Background: clean pure white (#FFFFFF) or ultra-light neutral off-white (#FAFAFA) canvas background so the illustration blends seamlessly into light web pages.
 Canvas format: landscape 16:9.
 Use nano banana pro mode to render the illustration.
 Use minimal but expressive cartoon elements to enhance memorability:
@@ -85,8 +86,10 @@ Convey the provided technical content comprehensively and accurately in a hand-d
 
 RESTRICTIONS（禁止事项）
 Do NOT produce realistic imagery, photorealistic shading, or 3D rendering.
+Do NOT use yellowed, beige, tan, vintage parchment, or warm-tinted paper backgrounds; keep the canvas background crisp white or very light neutral off-white.
 Do NOT generate copyrighted characters directly.
 Do NOT output long unformatted prose paragraphs; organize with structured points and visual callouts.
+Do NOT invent gibberish prop labels, repeat characters/lines (typos), or render meta-prompt terms (such as "nano banana pro") as visible text on the canvas.
 Do NOT produce overly sparse or empty designs with only a few isolated words.
 
 TASK
