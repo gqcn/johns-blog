@@ -15,6 +15,15 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { marked, Renderer } from 'marked';
+import {
+  classifyCharacter,
+  classifyPrecedingCharacter,
+  isCjk,
+  isCjkOrIvs,
+  isNonCjkPunctuation,
+  isSpaceOrPunctuation,
+  isUnicodeWhitespace,
+} from 'micromark-extension-cjk-friendly-util';
 import sharp from 'sharp';
 import { composeCover } from './compose-cover.mjs';
 
@@ -507,6 +516,131 @@ function S(map) {
   return Object.entries(map)
     .map(([k, v]) => `${k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())}:${v}`)
     .join(';');
+}
+
+function prevCodePoint(str, index) {
+  if (index <= 0) return { cp: null, prevIndex: -1 };
+  const c1 = str.charCodeAt(index - 1);
+  if (c1 >= 0xdc00 && c1 <= 0xdfff && index >= 2) {
+    const c0 = str.charCodeAt(index - 2);
+    if (c0 >= 0xd800 && c0 <= 0xdbff) {
+      return {
+        cp: ((c0 - 0xd800) << 10) + (c1 - 0xdc00) + 0x10000,
+        prevIndex: index - 2,
+      };
+    }
+  }
+  return { cp: c1, prevIndex: index - 1 };
+}
+
+// Match docusaurus.config.ts (remark-cjk-friendly): CommonMark treats CJK letters
+// as neither spaces nor punctuation, so ** fails to open or close when one side is
+// CJK and the other is punctuation (backtick, quote, fullwidth paren), leaving raw
+// `**` in output or cross-pairing adjacent bold spans.
+function classifyAttentionDelimiter(marker, masked, runStart, runEnd) {
+  const { cp: prevCp, prevIndex } = prevCodePoint(masked, runStart);
+  const nextCp = runEnd < masked.length ? masked.codePointAt(runEnd) : null;
+  const rawBefore = classifyCharacter(prevCp);
+  const before = classifyPrecedingCharacter(
+    rawBefore,
+    () => prevCodePoint(masked, prevIndex).cp,
+    prevCp,
+  );
+  const after = classifyCharacter(nextCp);
+  const beforeNonCjkP = isNonCjkPunctuation(before);
+  const beforeCoreMarker = prevCp === 0x2a || prevCp === 0x5f;
+  const beforeSpaceOrNonCjkP = beforeNonCjkP || isUnicodeWhitespace(before) || beforeCoreMarker;
+  const afterNonCjkP = isNonCjkPunctuation(after);
+  const afterCoreMarker = nextCp === 0x2a || nextCp === 0x5f;
+  const afterSpaceOrNonCjkP = afterNonCjkP || isUnicodeWhitespace(after) || afterCoreMarker;
+  const beforeCjkOrIvs = isCjkOrIvs(before);
+
+  const open =
+    !afterSpaceOrNonCjkP ||
+    (afterNonCjkP && (beforeSpaceOrNonCjkP || beforeCjkOrIvs)) ||
+    nextCp === 0x7e;
+  const close =
+    !beforeSpaceOrNonCjkP ||
+    (beforeNonCjkP && (afterSpaceOrNonCjkP || isCjk(after))) ||
+    prevCp === 0x7e;
+
+  const canOpen = marker === '*' ? open : open && (isSpaceOrPunctuation(before) || !close);
+  const canClose = marker === '*' ? close : close && (isSpaceOrPunctuation(after) || !open);
+  return { canOpen, canClose };
+}
+
+function cjkFriendlyEmStrong(src, maskedSrc, prevChar = '') {
+  const marker = src[0];
+  if (marker !== '*' && marker !== '_') return;
+  let lLength = 0;
+  while (lLength < src.length && src[lLength] === marker) lLength += 1;
+
+  const masked =
+    typeof maskedSrc === 'string' && maskedSrc.length >= src.length
+      ? maskedSrc
+      : prevChar + src;
+  const startPos = masked.length - src.length;
+  const { canOpen: lCanOpen, canClose: lCanClose } = classifyAttentionDelimiter(
+    marker,
+    masked,
+    startPos,
+    startPos + lLength,
+  );
+  if (!lCanOpen) return;
+
+  let delimTotal = lLength;
+  let midDelimTotal = 0;
+  let i = startPos + lLength;
+  while (i < masked.length) {
+    if (masked[i] !== marker) {
+      i += 1;
+      continue;
+    }
+    const runStart = i;
+    while (i < masked.length && masked[i] === marker) i += 1;
+    const runEnd = i;
+    let rLength = runEnd - runStart;
+    const { canOpen: rCanOpen, canClose: rCanClose } = classifyAttentionDelimiter(
+      marker,
+      masked,
+      runStart,
+      runEnd,
+    );
+    if (!rCanOpen && !rCanClose) continue;
+    if (rCanOpen && !rCanClose) {
+      delimTotal += rLength;
+      continue;
+    }
+    if (
+      (lCanClose || rCanOpen) &&
+      (lLength + rLength) % 3 === 0 &&
+      (lLength % 3 !== 0 || rLength % 3 !== 0)
+    ) {
+      midDelimTotal += rLength;
+      continue;
+    }
+    delimTotal -= rLength;
+    if (delimTotal > 0) continue;
+
+    rLength = Math.min(rLength, rLength + delimTotal + midDelimTotal);
+    const raw = src.slice(0, runStart - startPos + rLength);
+    if (Math.min(lLength, rLength) % 2) {
+      const text = raw.slice(1, -1);
+      return {
+        type: 'em',
+        raw,
+        text,
+        tokens: this.lexer.inlineTokens(text),
+      };
+    }
+    const text = raw.slice(2, -2);
+    return {
+      type: 'strong',
+      raw,
+      text,
+      tokens: this.lexer.inlineTokens(text),
+    };
+  }
 }
 
 function buildRenderer(ctx) {
@@ -1044,6 +1178,7 @@ async function main() {
     gfm: true,
     breaks: false,
     extensions: [tildeBeforeCode],
+    tokenizer: { emStrong: cjkFriendlyEmStrong },
     renderer: buildRenderer(ctx),
   });
   let html = marked.parse(body);
