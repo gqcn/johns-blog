@@ -1,0 +1,64 @@
+.breadcrumbsContainer {
+  --ifm-breadcrumb-size-multiplier: 0.8;
+  margin-bottom: 0.8rem;
+  min-width: 0;
+}
+
+.breadcrumbs {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+.pinEnd {
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* The start of a scrolled trail fades out, so it is clear there is more. */
+  mask-image: linear-gradient(to right, transparent, #000 1.5rem);
+}
+
+.pinEnd::-webkit-scrollbar {
+  display: none;
+}
+
+.breadcrumbs > :global(.breadcrumbs__item) {
+  display: inline-flex;
+  align-items: center;
+  /* Keep directory labels whole. The current page is the only item that shrinks. */
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+.breadcrumbs > :global(.breadcrumbs__item).itemActive {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.pinEnd > :global(.breadcrumbs__item).itemActive {
+  min-width: 9rem;
+}
+
+.breadcrumbs > :global(.breadcrumbs__item:not(:last-child)::after) {
+  flex: 0 0 auto;
+}
+
+.link {
+  max-width: 100%;
+}
+
+.label {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemActive .label {
+  flex: 1 1 auto;
+}

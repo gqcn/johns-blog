@@ -8,6 +8,7 @@ import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly';
 import remarkCjkFriendlyGfmStrikethrough from 'remark-cjk-friendly-gfm-strikethrough/parseOnly';
 import { sidebarItemsGenerator } from './sidebars-base-components';
 
+
 // CommonMark treats CJK letters as neither spaces nor punctuation, so ** fails
 // to open or close when one side is Chinese and the other is a symbol
 // (backtick, fullwidth bracket, period, quote). These plugins only relax that
@@ -146,59 +147,88 @@ const config: Config = {
     },
     navbar: {
       title: "John's Blog",
-      // logo: { },
+      logo: {
+        alt: "",
+        src: "/img/avatar.png",
+        width: 32,
+        height: 32,
+      },
       items: [
-
         {
+          type: 'custom-aiSection',
           position: 'left',
           label: 'AI技术',
-          to: '/ai',
         },
         {
+          type: 'custom-sectionLink',
           position: 'left',
           label: '云原生',
           to: '/cloud-native',
+          activeBasePath: '/cloud-native',
         },
         {
+          type: 'custom-thousandGpuColumn',
           position: 'left',
-          label: '日常笔记',
-          to: '/notes',
+          label: '专栏：AI Infra千卡集群实战',
         },
         {
+          type: 'custom-moreDropdown',
+          label: '更多',
           position: 'left',
-          label: '开发语言',
-          to: '/programming',
-        },
-        {
-          position: 'left',
-          label: '技术架构',
-          to: '/architecture',
-        },
-        {
-          position: 'left',
-          label: '可观测性',
-          to: '/observability',
-        },
-        {
-          position: 'left',
-          label: '生活笔记',
-          to: '/life',
+          className: 'navbar-more-dropdown',
+          items: [
+            {
+              type: 'custom-sectionLink',
+              label: '日常笔记',
+              to: '/notes',
+              activeBasePath: '/notes',
+            },
+            {
+              type: 'custom-sectionLink',
+              label: '开发语言',
+              to: '/programming',
+              activeBasePath: '/programming',
+            },
+            {
+              type: 'custom-sectionLink',
+              label: '技术架构',
+              to: '/architecture',
+              activeBasePath: '/architecture',
+            },
+            {
+              type: 'custom-sectionLink',
+              label: '可观测性',
+              to: '/observability',
+              activeBasePath: '/observability',
+            },
+            {
+              type: 'custom-sectionLink',
+              label: '生活笔记',
+              to: '/life',
+              activeBasePath: '/life',
+            },
+          ],
         },
 
         {
+          type: 'custom-sectionLink',
           position: 'right',
           label: '关于我',
           to: '/aboutme',
+          activeBasePath: '/aboutme',
         },
         {
+          type: 'custom-sectionLink',
           position: 'right',
           label: '博客',
           to: '/blog',
+          activeBasePath: '/blog',
         },
 
         {
-          type: 'dropdown',
+          type: 'custom-moreDropdown',
           label: '开源',
+          icon: 'source',
           position: 'right',
           className: 'header-links-dropdown',
           items: [

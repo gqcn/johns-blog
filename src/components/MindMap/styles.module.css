@@ -1,0 +1,666 @@
+.wrapper {
+  margin: 1rem 0 1.75rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgb(15 23 42 / 4%);
+  overflow: hidden;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 10px 16px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 13px;
+}
+
+.toolbarLeft,
+.toolbarRight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.actionBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #334155;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.actionBtn:hover {
+  color: var(--ifm-color-primary);
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.actionBtn:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+.actionBtn > svg {
+  width: 14px;
+  height: 14px;
+}
+
+.statsText {
+  margin-left: 4px;
+  color: #64748b;
+  font-size: 12.5px;
+}
+
+.legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-right: 4px;
+  color: #64748b;
+  font-size: 12.5px;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dotLinked,
+.dotUnlinked {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dotLinked {
+  background: #2f80ed;
+}
+
+.dotUnlinked {
+  background: #9ca3af;
+}
+
+.inlineViewport {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 20px 18px 24px;
+  background-color: #ffffff;
+  background-image: radial-gradient(circle, #e5e7eb 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.treeCanvas {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: min-content;
+  --mm-line-color: #cbd5e1;
+  --mm-accent: #2f80ed;
+  --mm-accent-bg: #eff6ff;
+  --mm-accent-border: #93c5fd;
+  --mm-accent-text: #1e3a8a;
+}
+
+/* ==================== 树形连线与节点排布 ==================== */
+
+.nodeGroup {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cardAnchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.childrenBranch {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.parentStem {
+  width: 14px;
+  height: 2px;
+  background: var(--mm-line-color);
+  flex-shrink: 0;
+}
+
+.childrenList {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.childRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 5px 0 5px 18px;
+}
+
+/* 中间子节点：完整竖线 + 居中横线 */
+.childRow:not(:first-child):not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--mm-line-color);
+  pointer-events: none;
+}
+
+.childRow:not(:first-child):not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 18px;
+  height: 2px;
+  transform: translateY(-50%);
+  background: var(--mm-line-color);
+  pointer-events: none;
+}
+
+/* 首个子节点（有多个兄弟时）：圆角上半叉 */
+.childRow:first-child:not(:only-child)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(50% - 1px);
+  bottom: 0;
+  width: 18px;
+  border-left: 2px solid var(--mm-line-color);
+  border-top: 2px solid var(--mm-line-color);
+  border-top-left-radius: 8px;
+  pointer-events: none;
+}
+
+/* 末个子节点（有多个兄弟时）：圆角下半叉 */
+.childRow:last-child:not(:only-child)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: calc(50% - 1px);
+  width: 18px;
+  border-left: 2px solid var(--mm-line-color);
+  border-bottom: 2px solid var(--mm-line-color);
+  border-bottom-left-radius: 8px;
+  pointer-events: none;
+}
+
+/* 唯一子节点：直接水平直线连接 */
+.childRow:only-child::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 18px;
+  height: 2px;
+  transform: translateY(-50%);
+  background: var(--mm-line-color);
+  pointer-events: none;
+}
+
+/* ==================== 各层级卡片视觉样式 ==================== */
+
+/* 0级：主主题根节点 */
+.rootCard {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 12px 14px;
+  width: 146px;
+  background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
+  color: #ffffff;
+  border: 2px solid #1e40af;
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgb(37 99 235 / 22%);
+  cursor: pointer;
+  user-select: none;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.rootCard:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgb(37 99 235 / 28%);
+}
+
+.rootTitle {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+}
+
+.rootSummary {
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: rgb(255 255 255 / 86%);
+}
+
+/* 1级：篇章分支节点 */
+.chapterCard {
+  display: flex;
+  flex-direction: column;
+  padding: 9px 12px;
+  width: 194px;
+  background: var(--mm-accent-bg);
+  border: 1.5px solid var(--mm-accent-border);
+  border-left: 4px solid var(--mm-accent);
+  border-radius: 8px;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    box-shadow 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.chapterCard:hover {
+  border-color: var(--mm-accent);
+  box-shadow: 0 3px 10px rgb(15 23 42 / 7%);
+}
+
+.chapterTitle {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--mm-accent-text);
+}
+
+.chapterSummary {
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.42;
+  color: #475569;
+}
+
+/* 2级：子模块分支节点 */
+.moduleCard {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 11px;
+  width: 170px;
+  background: #ffffff;
+  border: 1px solid var(--mm-accent-border);
+  border-left: 3px solid var(--mm-accent);
+  border-radius: 7px;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    box-shadow 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.moduleCard:hover {
+  background: var(--mm-accent-bg);
+  border-color: var(--mm-accent);
+}
+
+.moduleTitle {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #1e293b;
+}
+
+.moduleSummary {
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #64748b;
+}
+
+/* 折叠/展开圆钮 */
+.toggleBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  margin-left: 5px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--mm-accent-text);
+  background: #ffffff;
+  border: 1.5px solid var(--mm-accent-border);
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.toggleBtn:hover {
+  color: #ffffff;
+  background: var(--mm-accent);
+  border-color: var(--mm-accent);
+}
+
+.toggleBtnCollapsed {
+  color: #ffffff;
+  background: var(--mm-accent);
+  border-color: var(--mm-accent);
+}
+
+/* ==================== 叶子节点（文章节点：已关联 vs 灰色未关联） ==================== */
+
+.leafCard {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 280px;
+  min-width: 280px;
+  padding: 8px 12px;
+  border-radius: 7px;
+  text-decoration: none !important;
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+/* 已添加链接：高亮可点击 */
+.leafLinked {
+  background: #ffffff;
+  border: 1px solid #93c5fd;
+  border-left: 3px solid #2f80ed;
+  cursor: pointer;
+}
+
+.leafLinked:hover {
+  transform: translateX(2px);
+  background: #f8fbff;
+  border-color: #2f80ed;
+  box-shadow: 0 3px 10px rgb(47 128 237 / 12%);
+}
+
+.leafHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.leafLinked .leafTitle {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.42;
+  color: #1366d6;
+}
+
+.leafLinked:hover .leafTitle {
+  text-decoration: underline;
+}
+
+.leafLinked .leafSummary {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.48;
+  color: #334155;
+}
+
+.linkIcon {
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  color: #2f80ed;
+  flex-shrink: 0;
+}
+
+/* 未添加链接：置灰显示（规划待补充） */
+.leafUnlinked {
+  background: #f4f5f7;
+  border: 1px solid #dcdfe6;
+  border-left: 3px solid #c0c6d0;
+  cursor: default;
+}
+
+.leafUnlinked .leafTitle {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.42;
+  color: #6b7280;
+}
+
+.leafUnlinked .leafSummary {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.48;
+  color: #8a93a2;
+}
+
+.unlinkedTag {
+  display: inline-block;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #8a93a2;
+  background: #e9ecf0;
+  border-radius: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ==================== 篇章主题色板 ==================== */
+
+.palette0 {
+  --mm-accent: #2563eb;
+  --mm-accent-bg: #eff6ff;
+  --mm-accent-border: #93c5fd;
+  --mm-accent-text: #1e3a8a;
+  --mm-line-color: #93c5fd;
+}
+
+.palette1 {
+  --mm-accent: #0891b2;
+  --mm-accent-bg: #ecfeff;
+  --mm-accent-border: #67e8f9;
+  --mm-accent-text: #164e63;
+  --mm-line-color: #67e8f9;
+}
+
+.palette2 {
+  --mm-accent: #0d9488;
+  --mm-accent-bg: #f0fdfa;
+  --mm-accent-border: #5eead4;
+  --mm-accent-text: #134e4a;
+  --mm-line-color: #5eead4;
+}
+
+.palette3 {
+  --mm-accent: #d97706;
+  --mm-accent-bg: #fffbeb;
+  --mm-accent-border: #fcd34d;
+  --mm-accent-text: #78350f;
+  --mm-line-color: #fcd34d;
+}
+
+.palette4 {
+  --mm-accent: #ea580c;
+  --mm-accent-bg: #fff7ed;
+  --mm-accent-border: #fdba74;
+  --mm-accent-text: #7c2d12;
+  --mm-line-color: #fdba74;
+}
+
+.palette5 {
+  --mm-accent: #dc2626;
+  --mm-accent-bg: #fef2f2;
+  --mm-accent-border: #fca5a5;
+  --mm-accent-text: #7f1d1d;
+  --mm-line-color: #fca5a5;
+}
+
+.palette6 {
+  --mm-accent: #7c3aed;
+  --mm-accent-bg: #f5f3ff;
+  --mm-accent-border: #c4b5fd;
+  --mm-accent-text: #4c1d95;
+  --mm-line-color: #c4b5fd;
+}
+
+/* ==================== 全屏查看器 ==================== */
+
+.viewer {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  color: var(--ifm-font-color-base);
+  background: #ffffff;
+  border: 0;
+  overflow: hidden;
+}
+
+.viewer::backdrop {
+  background: rgb(15 23 42 / 55%);
+}
+
+.viewerLayout {
+  display: grid;
+  grid-template-rows: 54px minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+}
+
+.viewerToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  z-index: 2;
+}
+
+.viewerTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.viewerControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: #334155;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.iconBtn:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: var(--ifm-color-primary);
+}
+
+.iconBtn > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.divider {
+  width: 1px;
+  height: 22px;
+  background: #cbd5e1;
+}
+
+.viewerCanvas {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  cursor: grab;
+  background-color: #ffffff;
+  background-image: radial-gradient(circle, #e5e7eb 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.viewerCanvas:active {
+  cursor: grabbing;
+}
+
+.transformWrapper {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.transformContent {
+  padding: 40px;
+}
+
+.viewerCanvas .treeCanvas {
+  width: max-content;
+}
+
+.viewerCanvas .leafCard {
+  flex: 0 0 420px;
+  width: 420px;
+}
+
+@media (max-width: 768px) {
+  .inlineViewport {
+    padding: 16px;
+  }
+
+  .leafCard {
+    width: 310px;
+  }
+
+  .legend {
+    display: none;
+  }
+}

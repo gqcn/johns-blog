@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 后台启动 / 停止本仓库的 Docusaurus 开发服务。
 # 由 make dev / make stop 调用。只结束本仓库拉起的进程。
+# make dev 若发现本仓库服务已在运行，会先停掉再启动，且不打开浏览器。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -114,50 +115,67 @@ server_ready() {
     || curl -fs -o /dev/null --max-time 2 "http://127.0.0.1:${PORT}/" 2>/dev/null
 }
 
+wait_port_free() {
+  local i busy
+  for i in $(seq 1 50); do
+    busy="$(listener_pids | head -1 || true)"
+    if [[ -z "$busy" ]]; then
+      return 0
+    fi
+    sleep 0.2
+  done
+  return 1
+}
+
 cmd_start() {
   mkdir -p "$RUN_DIR"
 
+  local old="" busy="" restart=0
   if [[ -f "$PID_FILE" ]]; then
-    local old
-    old="$(cat "$PID_FILE")"
-    if is_alive "$old"; then
-      echo "开发服务已在运行 pid ${old}"
-      echo "http://localhost:${PORT}"
-      exit 0
+    old="$(tr -d '[:space:]' <"$PID_FILE" || true)"
+    if [[ -n "$old" ]] && is_alive "$old"; then
+      restart=1
+    else
+      rm -f "$PID_FILE"
     fi
-    rm -f "$PID_FILE"
   fi
 
-  local busy
   busy="$(listener_pids | head -1 || true)"
   if [[ -n "$busy" ]]; then
     if is_ours "$busy"; then
-      local leader
-      leader="$(pgid_of "$busy")"
-      if [[ -z "$leader" ]]; then
-        leader="$busy"
-      fi
-      echo "$leader" >"$PID_FILE"
-      echo "开发服务已在运行 pid ${leader}"
-      echo "http://localhost:${PORT}"
-      exit 0
+      restart=1
+    else
+      echo "端口 ${PORT} 已被其他进程占用 pid ${busy}"
+      exit 1
     fi
-    echo "端口 ${PORT} 已被其他进程占用 pid ${busy}"
-    exit 1
+  fi
+
+  if [[ "$restart" -eq 1 ]]; then
+    echo "开发服务已在运行，先停止再启动"
+    cmd_stop
+    if ! wait_port_free; then
+      busy="$(listener_pids | head -1 || true)"
+      echo "停止后端口 ${PORT} 仍被占用 pid ${busy}"
+      exit 1
+    fi
   fi
 
   python3 - "$PORT" "$PID_FILE" "$LOG_FILE" <<'PY'
+import os
 import subprocess
 import sys
 
 port, pidfile, logfile = sys.argv[1:]
+env = os.environ.copy()
+env["BROWSER"] = "none"
 log = open(logfile, "wb", buffering=0)
 proc = subprocess.Popen(
-    ["yarn", "start", "--port", port],
+    ["yarn", "start", "--port", port, "--no-open"],
     stdin=subprocess.DEVNULL,
     stdout=log,
     stderr=subprocess.STDOUT,
     start_new_session=True,
+    env=env,
 )
 with open(pidfile, "w") as fh:
     fh.write(str(proc.pid))

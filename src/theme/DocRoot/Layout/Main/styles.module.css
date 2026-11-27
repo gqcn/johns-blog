@@ -3,6 +3,10 @@
   width: 100%;
 }
 
+.columnMain {
+  --doc-sidebar-width: 280px;
+}
+
 @media (min-width: 997px) {
   .docMainContainer {
     flex-grow: 1;

@@ -11,6 +11,10 @@
   align-self: stretch;
 }
 
+.columnSidebarSlot {
+  --doc-sidebar-width: 280px;
+}
+
 .toggleRail {
   position: sticky;
   top: var(--ifm-navbar-height);

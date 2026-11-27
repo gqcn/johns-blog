@@ -64,7 +64,7 @@ up:
 	git commit -m "$$COMMIT_MSG" && \
 	git push origin $$(git branch --show-current)
 
-## dev: 后台启动 Docusaurus 开发服务 [DEV_PORT=3000]
+## dev: 后台启动 Docusaurus 开发服务；已运行则先停再起，不打开浏览器 [DEV_PORT=3000]
 DEV_PORT ?= 3000
 
 .PHONY: dev

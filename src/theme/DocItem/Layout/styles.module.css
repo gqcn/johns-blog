@@ -1,3 +1,7 @@
+.docItemRow > :global(.col) {
+  min-width: 0;
+}
+
 .docItemContainer header + *,
 .docItemContainer article > *:first-child {
   margin-top: 0;

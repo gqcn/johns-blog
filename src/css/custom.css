@@ -10,7 +10,9 @@
 }
 
 .navbar__logo img {
-  border-radius: 5px;
+  border-radius: 6px;
+  height: 2rem;
+  width: 2rem;
 }
 
 .logo-container {
@@ -136,6 +138,62 @@ pre {
 
 
 
+
+/* Featured column. Color, weight, and active state match the other navbar links. */
+.navbar__item.navbar__link.navbar-column-link,
+.menu__link.navbar-column-link {
+  align-items: center;
+  white-space: nowrap;
+}
+
+.navbar__item.navbar__link.navbar-column-link {
+  display: inline-flex;
+  margin-left: 0.15rem;
+  margin-right: 0.2rem;
+}
+
+.menu__link.navbar-column-link {
+  display: flex;
+}
+
+.dropdown__link.navbar-column-link {
+  display: flex;
+  align-items: center;
+}
+
+.navbar-column-icon {
+  display: block;
+  flex: none;
+  margin-right: 0.38rem;
+}
+
+.dropdown > .navbar__link.navbar-column-link {
+  display: inline-flex;
+  align-items: center;
+}
+
+.dropdown > .navbar__link.navbar-column-link:after {
+  top: 0;
+  transform: none;
+}
+
+/* These links use a stronger display than Infima, which would keep them in the
+   top bar on small screens and squeeze the logo title down to nothing. */
+@media (max-width: 996px) {
+  .navbar__item.navbar__link.navbar-column-link,
+  .dropdown > .navbar__link.navbar-column-link {
+    display: none;
+  }
+}
+
+.navbar-more-dropdown+.dropdown__menu {
+  min-width: 148px;
+  padding: 6px 0;
+}
+
+.navbar-more-dropdown+.dropdown__menu .dropdown__link {
+  padding: 8px 16px;
+}
 
 /* GitHub */
 .header-links-dropdown+.dropdown__menu {
