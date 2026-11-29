@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/ai-evolution-and-llm-full-lifecycle"
-title: "AI技术演进与大模型全链路全景：从判别式小模型、生成式LLM到自主智能体"
+title: "01 | AI技术演进与大模型全链路全景：从判别式小模型、生成式LLM到自主智能体"
 hide_title: true
 keywords:
   - 千卡集群实战

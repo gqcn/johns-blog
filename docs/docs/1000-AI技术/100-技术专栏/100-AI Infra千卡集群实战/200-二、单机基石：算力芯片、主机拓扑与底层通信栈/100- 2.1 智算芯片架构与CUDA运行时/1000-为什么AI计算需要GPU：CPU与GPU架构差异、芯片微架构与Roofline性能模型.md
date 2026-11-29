@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/why-ai-needs-gpu-architecture-and-roofline"
-title: "为什么AI计算需要GPU：CPU与GPU架构差异、芯片微架构与Roofline性能模型"
+title: "05 | 为什么AI计算需要GPU：CPU与GPU架构差异、芯片微架构与Roofline性能模型"
 hide_title: true
 keywords:
   - 千卡集群实战

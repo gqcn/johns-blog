@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/ai-accelerator-lineage-and-sxm-vs-pcie-selection"
-title: "主流智算加速卡谱系与硬件形态选型：GPU/NPU规格对比及SXM与PCIe差异"
+title: "06 | 主流智算加速卡谱系与硬件形态选型：GPU/NPU规格对比及SXM与PCIe差异"
 hide_title: true
 keywords:
   - 千卡集群实战

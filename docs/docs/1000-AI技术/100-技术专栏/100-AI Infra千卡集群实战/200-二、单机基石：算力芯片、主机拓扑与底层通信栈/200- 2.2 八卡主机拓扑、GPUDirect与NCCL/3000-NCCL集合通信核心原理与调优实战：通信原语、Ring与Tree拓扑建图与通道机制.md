@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/nccl-collective-communication-principles-and-tuning"
-title: "NCCL集合通信核心原理与调优实战：通信原语、Ring/Tree拓扑建图与通道机制"
+title: "10 | NCCL集合通信核心原理与调优实战：通信原语、Ring/Tree拓扑建图与通道机制"
 hide_title: true
 keywords:
   - 千卡集群实战

@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/eight-gpu-server-internal-topology-numa-pcie-nvswitch"
-title: "八卡智算服务器内部拓扑详解：SMP/NUMA架构、PCIe树与NVLink/NVSwitch全互联"
+title: "08 | 八卡智算服务器内部拓扑详解：SMP/NUMA架构、PCIe树与NVLink/NVSwitch全互联"
 hide_title: true
 keywords:
   - 千卡集群实战

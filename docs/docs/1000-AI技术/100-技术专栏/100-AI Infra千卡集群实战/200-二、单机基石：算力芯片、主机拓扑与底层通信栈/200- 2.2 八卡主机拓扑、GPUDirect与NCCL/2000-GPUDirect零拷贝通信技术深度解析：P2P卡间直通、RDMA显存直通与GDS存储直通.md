@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/gpudirect-zero-copy-p2p-rdma-gds"
-title: "GPUDirect零拷贝通信技术深度解析：P2P卡间直通、RDMA显存直通与GDS存储直通"
+title: "09 | GPUDirect零拷贝通信技术深度解析：P2P卡间直通、RDMA显存直通与GDS存储直通"
 hide_title: true
 keywords:
   - 千卡集群实战

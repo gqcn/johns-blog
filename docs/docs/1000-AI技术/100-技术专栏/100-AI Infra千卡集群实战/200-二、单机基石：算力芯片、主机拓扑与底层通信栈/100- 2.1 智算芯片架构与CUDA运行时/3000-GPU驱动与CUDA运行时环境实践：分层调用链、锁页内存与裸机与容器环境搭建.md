@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/gpu-driver-and-cuda-runtime-practice"
-title: "GPU驱动与CUDA运行时环境实践：分层调用链、锁页内存与裸机/容器环境搭建"
+title: "07 | GPU驱动与CUDA运行时环境实践：分层调用链、锁页内存与裸机/容器环境搭建"
 hide_title: true
 keywords:
   - 千卡集群实战
@@ -41,12 +41,12 @@ last_update:
 
 ### 从Python框架到硬件寄存器的五层接力链
 
-很多初学者把“装`CUDA`”笼统地当成装一个大软件包，殊不知`NVIDIA`在架构设计上极其克制地将软件栈切成了**“随业务灵活迭代的上半身（`CUDA Toolkit`）”**与**“随宿主机内核锁死的下半身（`GPU Driver`）”**：
+很多初学者把“装`CUDA`”笼统地当成装一个大软件包，殊不知`NVIDIA`在架构设计上极其克制地将软件栈切成了**“随业务灵活迭代的上层工具链（`CUDA Toolkit`）”**与**“随宿主机内核锁死的底层驱动底座（`GPU Driver`）”**：
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 540, "nodeSpacing": 20, "rankSpacing": 34, "padding": 16, "subGraphTitleMargin": {"top": 14, "bottom": 18}}}}%%
 flowchart TD
-    subgraph UserToolkit ["<span style='white-space:nowrap'>上半身：业务与 CUDA Toolkit 层（通常封装在业务容器镜像内）</span>"]
+    subgraph UserToolkit ["<span style='white-space:nowrap'>上层工具链：业务与 CUDA Toolkit 层（通常封装在业务容器镜像内）</span>"]
         direction TB
         L1["① 深度学习框架与推理引擎（PyTorch / vLLM / Megatron-LM）<br/>计算图编排 + 显存缓存池（Caching Allocator）"]
         L2["② 领域加速算子库（cuBLAS 矩阵 · cuDNN 算子 · NCCL 集合通信）<br/>内置针对各代 Tensor Core 极致调优的核函数实现"]
@@ -54,7 +54,7 @@ flowchart TD
         L1 --> L2 --> L3
     end
 
-    subgraph HostDriver ["<span style='white-space:nowrap'>下半身：宿主机驱动层（安装于物理机 OS，跨容器共享）</span>"]
+    subgraph HostDriver ["<span style='white-space:nowrap'>底层驱动底座：宿主机驱动层（安装于物理机 OS，跨容器共享）</span>"]
         direction TB
         L4["④ 用户态驱动库：libcuda.so（CUDA Driver API 唯一执行入口）<br/>旁路管控库：libnvidia-ml.so（NVML，支撑 nvidia-smi 与 DCGM 监控）"]
         L5["⑤ Linux 内核态驱动模块族（nvidia.ko / nvidia-uvm.ko / nvidia-peermem.ko）<br/>通过 /dev/nvidia* 字符设备 ioctl 操控页表、中断与硬件 DMA"]
@@ -83,7 +83,7 @@ flowchart TD
 
 ## 破除版本号迷雾：Driver API对比Runtime API与多版本兼容治理
 
-看清了上下半身分离的设计后，开篇第一个谜团瞬间迎刃而解——系统里之所以会出现两个`CUDA`版本号，是因为你分别询问了“下半身驱动”和“上半身工具包”：
+看清了“上层工具链”与“底层驱动底座”解耦的设计后，开篇第一个谜团瞬间迎刃而解——系统里之所以会出现两个`CUDA`版本号，是因为你分别询问了“底层驱动”和“上层工具包”：
 
 - **`nvidia-smi`右上角显示的`CUDA Version`（驱动支持上限）**：这个数字来自宿主机第④层的`libcuda.so`，意思是**“我这套底层显卡驱动，最高能听懂到哪一代`CUDA`协议”**（例如`Driver 550.x`对应最高原生支持`CUDA 12.4`）。哪怕机器上根本没装`CUDA Toolkit`，这个数字照样存在。
 - **`nvcc -V`或`torch.version.cuda`显示的版本（实际运行时版本）**：这个数字来自第③层的`CUDA Toolkit / libcudart.so`，代表**“当前业务代码是用哪个版本的工具包编译运行的”**。
@@ -221,7 +221,7 @@ docker run --rm \
 
 至此，我们已经完整打通了2.1节从单颗智算芯片微架构、加速卡硬件形态选型到操作系统软件运行基线的全部闭环。回顾本篇软件栈的核心脉络，请牢记三条实战铁律：
 
-1. **分清上下半身边界**：`PyTorch`、加速算子库与`CUDA Runtime（libcudart.so）`属于随容器镜像灵活发版的上半身；`libcuda.so`与`nvidia.ko / nvidia-peermem.ko`属于与宿主机内核严格绑定的下半身，两者通过版本兼容契约解耦演进。
+1. **分清工具链与驱动的解耦边界**：`PyTorch`、加速算子库与`CUDA Runtime（libcudart.so）`属于随容器镜像灵活发版的上层工具链；`libcuda.so`与`nvidia.ko / nvidia-peermem.ko`属于与宿主机内核严格绑定的底层驱动底座，两者通过版本兼容契约独立演进。
 2. **用锁页内存与异步流喂饱算力**：开启`Pinned Memory`（并务必在容器层放开`memlock`限制）让`GPU DMA`引擎绕开`CPU`中转直读物理内存，配合多`CUDA Stream`将`PCIe`拷贝、`Tensor Core`计算与跨卡通信流水线重叠。
 3. **严守容器化干净基线**：宿主机开启`Persistence Mode`且只装驱动与运行时工具链，严禁在业务镜像内混装显卡驱动，优先采用声明式`CDI`机制实现多版本`CUDA`容器的安全挂载与分卡隔离。
 

@@ -1,10 +1,12 @@
 .wrapper {
+  max-width: 100%;
   margin: 1rem 0 1.75rem;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
   background: #ffffff;
   box-shadow: 0 2px 10px rgb(15 23 42 / 4%);
-  overflow: hidden;
+  /* 使用 clip 裁剪圆角而不创建滚动容器，保证内部 sticky 节点可相对视口吸顶 */
+  overflow: clip;
 }
 
 .toolbar {
@@ -12,8 +14,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 16px;
-  padding: 10px 16px;
+  gap: 8px 14px;
+  padding: 10px 14px;
   background: #f8fafc;
   border-bottom: 1px solid #e2e8f0;
   font-size: 13px;
@@ -24,15 +26,22 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
+}
+
+.toolbarDivider {
+  width: 1px;
+  height: 18px;
+  background: #cbd5e1;
+  margin: 0 2px;
 }
 
 .actionBtn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 30px;
-  padding: 0 10px;
+  height: 29px;
+  padding: 0 9px;
   font-size: 12.5px;
   font-weight: 500;
   color: #334155;
@@ -40,6 +49,7 @@
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   cursor: pointer;
+  white-space: nowrap;
   transition:
     background-color 140ms ease,
     border-color 140ms ease,
@@ -52,35 +62,42 @@
   border-color: #93c5fd;
 }
 
+.actionBtnActive {
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-color: #60a5fa;
+  font-weight: 600;
+}
+
 .actionBtn:focus-visible {
   outline: 2px solid var(--ifm-color-primary);
   outline-offset: 2px;
 }
 
 .actionBtn > svg {
-  width: 14px;
-  height: 14px;
+  width: 13.5px;
+  height: 13.5px;
+  flex-shrink: 0;
 }
 
 .statsText {
-  margin-left: 4px;
   color: #64748b;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .legend {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  margin-right: 4px;
+  gap: 10px;
   color: #64748b;
-  font-size: 12.5px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .legendItem {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .dotLinked,
@@ -98,11 +115,106 @@
   background: #9ca3af;
 }
 
+/* ==================== 篇章快速聚焦筛选栏 ==================== */
+
+.chapterBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 14px;
+  background: #ffffff;
+  border-bottom: 1px solid #eef2f7;
+}
+
+.chapterTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #475569;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.chapterTab:hover {
+  color: #1e293b;
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.chapterTab:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+.chapterTabAll.chapterTabActive {
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-color: #60a5fa;
+  font-weight: 600;
+}
+
+.chapterTab.chapterTabActive:not(.chapterTabAll) {
+  color: var(--mm-accent-text);
+  background: var(--mm-accent-bg);
+  border-color: var(--mm-accent);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 6%);
+}
+
+.chapterTabDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mm-accent, #2563eb);
+  flex-shrink: 0;
+}
+
+.chapterTabLabel {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chapterTabCount {
+  padding: 0 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #64748b;
+  background: #e2e8f0;
+  border-radius: 999px;
+}
+
+.chapterTabCountLinked {
+  color: #1d4ed8;
+  background: #dbeafe;
+}
+
+.chapterTabActive .chapterTabCount {
+  color: inherit;
+  background: rgb(255 255 255 / 78%);
+}
+
+/* ==================== 内联画布与树形连线 ==================== */
+
 .inlineViewport {
   width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 20px 18px 24px;
+  padding: 18px 16px 22px;
   background-color: #ffffff;
   background-image: radial-gradient(circle, #e5e7eb 1px, transparent 1px);
   background-size: 20px 20px;
@@ -120,8 +232,7 @@
   --mm-accent-text: #1e3a8a;
 }
 
-/* ==================== 树形连线与节点排布 ==================== */
-
+/* 默认（全屏画布使用）：经典垂直居中排布 */
 .nodeGroup {
   display: flex;
   align-items: center;
@@ -163,7 +274,7 @@
   display: flex;
   align-items: center;
   width: 100%;
-  padding: 5px 0 5px 18px;
+  padding: 4px 0 4px 18px;
 }
 
 /* 中间子节点：完整竖线 + 居中横线 */
@@ -231,6 +342,92 @@
   pointer-events: none;
 }
 
+/* ==================== 内联模式：顶部对齐 + 紧缩排布 + 桌面端吸顶 ==================== */
+
+.inlineViewport .treeCanvas,
+.inlineViewport .nodeGroup,
+.inlineViewport .cardAnchor,
+.inlineViewport .childrenBranch {
+  align-items: flex-start;
+}
+
+/* 内联模式由展开按钮直接衔接首个子节点横线，避免父节点吸顶滚动时出现悬空短线 */
+.inlineViewport .parentStem {
+  display: none;
+}
+
+.inlineViewport .toggleBtn {
+  margin-top: 8.5px;
+}
+
+.inlineViewport .childrenList {
+  margin: -3.5px 0;
+}
+
+.inlineViewport .chapterList {
+  margin: -7px 0;
+}
+
+.inlineViewport .childRow {
+  --mm-row-py: 3.5px;
+  align-items: flex-start;
+  padding: var(--mm-row-py) 0 var(--mm-row-py) 16px;
+}
+
+.inlineViewport .chapterList > .childRow {
+  --mm-row-py: 7px;
+}
+
+.inlineViewport .childRow:not(:first-child):not(:last-child)::after {
+  top: calc(var(--mm-row-py) + 17px);
+  width: 16px;
+  transform: none;
+}
+
+.inlineViewport .childRow:first-child:not(:only-child)::before {
+  top: calc(var(--mm-row-py) + 17px);
+  width: 16px;
+  border-top-left-radius: 0;
+}
+
+.inlineViewport .childRow:last-child:not(:only-child)::before {
+  bottom: auto;
+  height: calc(var(--mm-row-py) + 19px);
+  width: 16px;
+}
+
+.inlineViewport .childRow:only-child::after {
+  top: calc(var(--mm-row-py) + 17px);
+  width: 16px;
+  transform: none;
+}
+
+/* 宽桌面下四级导图可完整容纳于正文宽度，放开 overflow 让父节点相对页面视口吸顶跟随 */
+@media (min-width: 1200px) {
+  .inlineViewport {
+    overflow: visible;
+  }
+
+  .inlineViewport .cardAnchor {
+    position: sticky;
+    top: calc(var(--ifm-navbar-height, 60px) + 14px);
+    z-index: 2;
+  }
+}
+
+/* 单篇章聚焦模式仅 3 级节点，中等桌面宽度即可启用吸顶 */
+@media (min-width: 1024px) {
+  .inlineViewport:has(.treeCanvasFocused) {
+    overflow: visible;
+  }
+
+  .inlineViewport .treeCanvasFocused .cardAnchor {
+    position: sticky;
+    top: calc(var(--ifm-navbar-height, 60px) + 14px);
+    z-index: 2;
+  }
+}
+
 /* ==================== 各层级卡片视觉样式 ==================== */
 
 /* 0级：主主题根节点 */
@@ -238,8 +435,8 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 12px 14px;
-  width: 146px;
+  padding: 10px 11px;
+  width: 122px;
   background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
   color: #ffffff;
   border: 2px solid #1e40af;
@@ -256,7 +453,7 @@
 }
 
 .rootTitle {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   line-height: 1.35;
   letter-spacing: 0.01em;
@@ -264,17 +461,17 @@
 
 .rootSummary {
   margin-top: 4px;
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1.4;
-  color: rgb(255 255 255 / 86%);
+  color: rgb(255 255 255 / 88%);
 }
 
 /* 1级：篇章分支节点 */
 .chapterCard {
   display: flex;
   flex-direction: column;
-  padding: 9px 12px;
-  width: 194px;
+  padding: 8px 10px;
+  width: 164px;
   background: var(--mm-accent-bg);
   border: 1.5px solid var(--mm-accent-border);
   border-left: 4px solid var(--mm-accent);
@@ -293,16 +490,16 @@
 }
 
 .chapterTitle {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
-  line-height: 1.4;
+  line-height: 1.38;
   color: var(--mm-accent-text);
 }
 
 .chapterSummary {
-  margin-top: 4px;
-  font-size: 11.5px;
-  line-height: 1.42;
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.38;
   color: #475569;
 }
 
@@ -310,8 +507,8 @@
 .moduleCard {
   display: flex;
   flex-direction: column;
-  padding: 8px 11px;
-  width: 170px;
+  padding: 7px 9px;
+  width: 144px;
   background: #ffffff;
   border: 1px solid var(--mm-accent-border);
   border-left: 3px solid var(--mm-accent);
@@ -330,16 +527,16 @@
 }
 
 .moduleTitle {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.38;
   color: #1e293b;
 }
 
 .moduleSummary {
   margin-top: 3px;
   font-size: 11px;
-  line-height: 1.4;
+  line-height: 1.38;
   color: #64748b;
 }
 
@@ -384,9 +581,9 @@
 .leafCard {
   display: flex;
   flex-direction: column;
-  flex: 1 1 280px;
-  min-width: 280px;
-  padding: 8px 12px;
+  flex: 1 1 240px;
+  min-width: 240px;
+  padding: 8px 11px;
   border-radius: 7px;
   text-decoration: none !important;
   transition:
@@ -394,6 +591,10 @@
     box-shadow 140ms ease,
     border-color 140ms ease,
     background-color 140ms ease;
+}
+
+.leafCompact {
+  padding: 7px 11px;
 }
 
 /* 已添加链接：高亮可点击 */
@@ -418,8 +619,15 @@
   gap: 8px;
 }
 
+.leafMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
 .leafLinked .leafTitle {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   line-height: 1.42;
   color: #1366d6;
@@ -430,7 +638,7 @@
 }
 
 .leafLinked .leafSummary {
-  margin-top: 4px;
+  margin-top: 5px;
   font-size: 12px;
   line-height: 1.48;
   color: #334155;
@@ -452,18 +660,33 @@
   cursor: default;
 }
 
+.leafInteractive {
+  cursor: pointer;
+}
+
+.leafInteractive:hover {
+  background: #eef1f5;
+  border-color: #cbd5e1;
+}
+
+.leafInteractive:focus-visible,
+.leafLinked:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
 .leafUnlinked .leafTitle {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 500;
   line-height: 1.42;
-  color: #6b7280;
+  color: #4b5563;
 }
 
 .leafUnlinked .leafSummary {
-  margin-top: 4px;
+  margin-top: 5px;
   font-size: 12px;
   line-height: 1.48;
-  color: #8a93a2;
+  color: #6b7280;
 }
 
 .unlinkedTag {
@@ -477,6 +700,97 @@
   border-radius: 4px;
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.expandHintIcon {
+  width: 13px;
+  height: 13px;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+/* ==================== 悬停简介浮层 ==================== */
+
+.hoverPopover {
+  position: fixed;
+  z-index: 900;
+  padding: 10px 13px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow:
+    0 12px 28px rgb(15 23 42 / 14%),
+    0 2px 6px rgb(15 23 42 / 6%);
+  pointer-events: none;
+  animation: popoverFadeIn 130ms ease-out;
+}
+
+.hoverPopoverAbove {
+  animation: popoverFadeInUp 130ms ease-out;
+}
+
+@keyframes popoverFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes popoverFadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hoverPopoverHeader {
+  display: flex;
+  align-items: center;
+  margin-bottom: 5px;
+}
+
+.hoverPopoverBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  border-radius: 999px;
+}
+
+.hoverPopoverBadgeLinked {
+  color: #1d4ed8;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+}
+
+.hoverPopoverBadgeUnlinked {
+  color: #64748b;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+}
+
+.hoverPopoverTitle {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.42;
+  color: #0f172a;
+}
+
+.hoverPopoverBody {
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 1.56;
+  color: #475569;
 }
 
 /* ==================== 篇章主题色板 ==================== */
@@ -591,8 +905,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   color: #334155;
   background: #ffffff;
@@ -609,8 +923,8 @@
 }
 
 .iconBtn > svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
 }
 
 .divider {
@@ -653,14 +967,21 @@
 
 @media (max-width: 768px) {
   .inlineViewport {
-    padding: 16px;
+    padding: 14px 12px 18px;
+  }
+
+  .chapterBar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   .leafCard {
-    width: 310px;
+    width: 290px;
   }
 
-  .legend {
+  .legend,
+  .toolbarDivider {
     display: none;
   }
 }
