@@ -167,8 +167,11 @@ pre {
   margin-right: 0.38rem;
 }
 
+/* Use block-level flex inside the blockified .navbar__item.dropdown wrapper so
+   inline baseline alignment against the SVG icon does not add phantom bottom
+   strut height and shift dropdown labels upward. */
 .dropdown > .navbar__link.navbar-column-link {
-  display: inline-flex;
+  display: flex;
   align-items: center;
 }
 
