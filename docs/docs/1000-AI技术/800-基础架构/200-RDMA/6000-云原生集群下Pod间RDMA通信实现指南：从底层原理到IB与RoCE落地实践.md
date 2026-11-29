@@ -91,7 +91,7 @@ flowchart TB
         direction TB
         KNTitle["通道一：控制与寻址通道"]
         NetDev["Linux 网络接口（netdev）<br/>RoCE 对应以太网口（如 ens1f0）<br/>IB 对应 IPoIB 接口（如 ib0）"]
-        GIDTable["1、内核自动维护硬件寻址表<br/>roce_gid_mgmt 监听网卡 IP 与 MAC<br/>自动写入网卡硬件 GID 表（Global ID）"]
+        GIDTable["1、内核自动维护硬件寻址表<br/>roce_gid_mgmt 监听网卡 IP 与 MAC<br/>写入硬件 GID 表项（GID + 源 MAC）"]
         Handshake["2、建连握手与元数据交换<br/>通过 IP 网络交换双方的队列对号（QPN）<br/>硬件 GID / LID 以及内存密钥（rkey）"]
         KNTitle --> NetDev --> GIDTable --> Handshake
     end
@@ -113,7 +113,7 @@ flowchart TB
 
 1. **通道一：控制与寻址通道（依赖`Linux`网络接口`netdev`与`IP`地址）**
    - **建连握手（`OOB`或`rdma_cm`）**：数据传输前，通信双方需先通过常规`IP`网络（带外`TCP Socket`或`rdma_cm`）交换各自的队列对编号（`QPN`）、端口寻址标识（`LID`/`GID`）及远端内存访问密钥（`rkey`）。
-   - **硬件`GID`寻址表映射**：在`RoCEv2`中，内核`roce_gid_mgmt`模块会实时监听`RDMA`设备（如`mlx5_0`）关联的网络接口（如`ens1f0`），将其`IP`与`MAC`地址编码为`128`位全局标识符（**`GID`**）写入网卡**硬件`GID`表**，供网卡硬件在内核旁路发送时直接封装`UDP/IP`报文头。
+   - **硬件`GID`寻址表映射**：在`RoCEv2`中，内核`roce_gid_mgmt`模块会实时监听`RDMA`设备（如`mlx5_0`）关联的网络接口（如`ens1f0`），将其`IP`地址编码为`128`位全局标识符（**`GID`**，常见`IPv4`场景采用`::ffff:x.x.x.x`映射格式，不含`MAC`；仅默认生成的`fe80::`链路本地`GID`由`MAC`按`EUI-64`衍生），并连同该接口的源`MAC`、`VLAN`及`RoCE`版本作为完整表项写入网卡**硬件`GID`表**，供网卡硬件在内核旁路发送时直接封装`Ethernet/IP/UDP`报文头。
 2. **通道二：直通数据通道（依赖`/dev/infiniband/*`字符设备与内存锁定）**
    - **硬件上下文与内存锁页**：用户态程序通过`libibverbs`打开`/dev/infiniband/uverbsX`创建队列对（`QP`），并调用`ibv_reg_mr()`将通信内存或`GPU`显存钉死（`Pin`/`Lock`）在物理地址上，防止`DMA`期间发生内核换页（`Swap`），同时向网卡写入虚实地址映射表。
    - **用户态硬件直通收发**：内核驱动将网卡硬件门铃寄存器（`UAR`）通过`mmap`直接映射到进程虚拟地址空间；应用发送数据时无需发起系统调用或陷入内核，直接写入工作请求并敲响门铃（`Doorbell`）即可触发硬件`DMA`收发。
@@ -395,7 +395,7 @@ flowchart LR
 
 - **工作机制**：
   1. 宿主机内核保持默认的`rdma system set netns shared`共享模式。
-  2. **针对`RoCEv2`以太网环境**：通过`Multus`调用 **`Macvlan CNI`**（或`IPVLAN L2`）。`Macvlan`会在宿主机物理`RoCE`网口（如`ens1f0`）上派生出一个拥有独立`MAC`地址的轻量级虚拟子接口（`net1`），将其移入`Pod`的独立`netns`并赋予专属`IP`。由于`Macvlan`子接口在内核设备树中直接挂载于物理网卡`ens1f0`之下，内核`roce_gid_mgmt`模块会自动识别该子接口的`IP`与`MAC`，并在底层`mlx5_0`网卡的硬件`GID`表中为该`Pod`生成专属的`RoCEv2 GID`条目。
+  2. **针对`RoCEv2`以太网环境**：通过`Multus`调用 **`Macvlan CNI`**（或`IPVLAN L2`）。`Macvlan`会在宿主机物理`RoCE`网口（如`ens1f0`）上派生出一个拥有独立`MAC`地址的轻量级虚拟子接口（`net1`），将其移入`Pod`的独立`netns`并赋予专属`IP`。由于`Macvlan`子接口在内核设备树中直接挂载于物理网卡`ens1f0`之下，内核`roce_gid_mgmt`模块会自动感知该子接口的`IP`与`MAC`，将`Pod IP`编码为`128`位`RoCEv2 GID`并连同该子接口的源`MAC`一并写入底层`mlx5_0`网卡的硬件`GID`表项。
   3. **针对`InfiniBand`环境**：由于`InfiniBand`链路层没有以太网`MAC`地址概念，不能使用`Macvlan`，此时只需将辅助插件替换为 **`IPoIB CNI`（`ipoib-cni`）**。它会在宿主机`ib0`接口上创建出`IPoIB`虚拟子接口并移入`Pod netns`，实现完全相同的共享效果。
   4. 与此同时，**`RDMA Shared Device Plugin`** 将宿主机的`/dev/infiniband/uverbs0`和`rdma_cm`同时挂载给这两个`Pod`。默认情况下，该插件会在单张网卡上虚拟出`63`个可分配资源配额（`hcaHandles`），最多允许`63`个`Pod`并发共享同一张物理`RDMA`网卡。
 - **适用场景与优缺点**：非常适合单机只有`1~2`张高速网卡但需要运行多个微调/推理`Pod`、或者切分`GPU`（如`MIG`/单卡`Pod`）共享网络的场景。缺点在于多个`Pod`底层共享同一个硬件`HCA`上下文与`uverbs`设备，无法在网卡硬件层面限制单个`Pod`消耗的队列对（`QP`）数量或精确隔离硬件级`QoS`带宽。
@@ -480,7 +480,7 @@ flowchart LR
 flowchart TB
     Step1["<b>1、CNI 创建子接口并移入 Pod NetNS</b><br/>Multus 调用 Macvlan 或 SR-IOV CNI<br/>在物理口 ens1f0 / mlx5_0 上派生 net1<br/>再将该接口移入 Pod 的网络命名空间"]
     Step2["<b>2、NV-IPAM 分配专属 RoCE IP 与 MAC</b><br/>从 IPPool 分配高速专网地址<br/>例如 192.168.100.12/24<br/>MAC 02:42:c0:a8:64:0c<br/>为 Pod 内 net1 配置 IP 并拉起接口"]
-    Step3["<b>3、内核把 IP 写入网卡硬件 GID 表</b><br/>roce_gid_mgmt 捕获 NETDEV_UP<br/>通知驱动 mlx5_ib 写入 GID<br/>条目 ::ffff:192.168.100.12<br/>并绑定当前 Pod NetNS"]
+    Step3["<b>3、内核把 IP 与接口属性写入硬件 GID 表</b><br/>roce_gid_mgmt 捕获地址与接口事件<br/>驱动 mlx5_ib 写入 GID ::ffff:192.168.100.12<br/>并同条记录源 MAC、VLAN 与 Pod NetNS"]
     Step4["<b>4、Pod 内匹配硬件 GID Index</b><br/>NCCL / rdma_cm 扫描 mlx5 GID 表<br/>对照容器内 net1 的接口属性<br/>选中当前 NetNS 的 RoCEv2 条目<br/>不必硬编码 GID Index"]
     Step5["<b>5、建连后走内核旁路传输</b><br/>双方用 net1 IP 交换 QPN、GID、rkey<br/>网卡按 GID 表封装 UDP 4791<br/>随后跑满线速"]
 
@@ -559,7 +559,7 @@ flowchart TB
 | 对比维度 | `RoCEv2`（基于无损以太网的`RDMA`） | `InfiniBand`（原生无限带宽网络） |
 | :--- | :--- | :--- |
 | **底层传输与寻址标识** | `UDP/IP/Ethernet`封装（端口`4791`）；依靠`128`位`GID`（内嵌`Pod IP`）与二层`MAC`寻址 | 原生`IB`链路层与传输层封装；依靠子网管理器分配的`16`位`LID`与`64`位`GUID`寻址 |
-| **`Pod`内网络接口的作用** | 既用于建连握手，又由内核`roce_gid_mgmt`将其`IP`/`MAC`直接映射为硬件`RoCEv2 GID` | 通过`IPoIB`协议提供`TCP/IP`连通性，用于`OOB`带外建连或`rdma_cm`握手交换`LID`/`QPN` |
+| **`Pod`内网络接口的作用** | 既用于建连握手，又由内核`roce_gid_mgmt`将其`IP`编码为`RoCEv2 GID`，并连同源`MAC`写入硬件`GID`表项 | 通过`IPoIB`协议提供`TCP/IP`连通性，用于`OOB`带外建连或`rdma_cm`握手交换`LID`/`QPN` |
 | **共享模式辅助`CNI`插件** | `Macvlan CNI`或`IPVLAN CNI`（对应`MacvlanNetwork CRD`） | `IPoIB CNI`（对应`IPoIBNetwork CRD`） |
 | **`SR-IOV`独占模式辅助`CNI`** | `SR-IOV CNI`（对应`SriovNetwork CRD`） | `IB-SRIOV CNI`（对应`SriovIBNetwork CRD`） |
 | **多租户网络硬件隔离机制** | 标准以太网`VLAN ID`隔离（在交换机与`SR-IOV VF`上直接打标） | `InfiniBand PKey`（分区键）隔离，需子网管理器（`OpenSM`/`UFM`）授权下发 |

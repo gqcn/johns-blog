@@ -4,8 +4,8 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
-// 将 docs 和 blog 中“实际被引用”的本地图片转换为 WebP，并同步改写引用路径。
-// 转换成功且文档写入完成后会删除原始图片，避免留下未使用的旧格式文件。
+// 将 docs 和 blog 中“实际被引用”的本地静态图片（PNG/JPG/JPEG）转换为 WebP，并同步改写引用路径。
+// GIF 及其他动图会保留原格式以防丢失动态效果；静态图转换成功且文档写入完成后会删除原始图片。
 let sharp;
 try {
   sharp = require('sharp');
@@ -18,7 +18,8 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const CONTENT_DIRS = ['docs', 'blog'].map((dir) => path.join(ROOT_DIR, dir));
 const STATIC_DIR = path.join(ROOT_DIR, 'static');
 const DOC_EXTS = new Set(['.md', '.mdx']);
-const CONVERTIBLE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.gif']);
+const CONVERTIBLE_EXTS = new Set(['.png', '.jpg', '.jpeg']);
+const PRESERVED_EXTS = new Set(['.webp', '.gif']);
 const IMAGE_EXT_PATTERN = /\.(?:png|jpe?g|gif|webp)(?:[?#][^\s'"`<>)]*)?/i;
 const FRONTMATTER_IMAGE_KEYS = ['image', 'cover', 'thumbnail'];
 
@@ -91,11 +92,21 @@ async function main() {
     }
   }
 
-  const sourcePaths = unique(
+  const candidateSourcePaths = unique(
     existingRefs
       .filter((ref) => CONVERTIBLE_EXTS.has(ref.ext))
       .map((ref) => ref.sourcePath),
   );
+  // 即使文件后缀是 .png/.jpg，也检查实际文件格式与帧数，避免把误命名的 GIF 或 APNG 动图压平为静态图。
+  const sourcePaths = [];
+  const skippedAnimated = [];
+  for (const sourcePath of candidateSourcePaths) {
+    if (await isAnimatedOrGif(sourcePath)) {
+      skippedAnimated.push(sourcePath);
+    } else {
+      sourcePaths.push(sourcePath);
+    }
+  }
   const targetPaths = allocateTargets(sourcePaths);
   const converted = [];
   const failed = [];
@@ -180,6 +191,8 @@ async function main() {
     existingRefs: existingRefs.length,
     missingRefs,
     alreadyWebpRefs: existingRefs.filter((ref) => ref.ext === '.webp').length,
+    preservedGifRefs: existingRefs.filter((ref) => ref.ext === '.gif').length,
+    skippedAnimated,
     sourceCount: sourcePaths.length,
     convertedCount: converted.length,
     failed,
@@ -529,7 +542,7 @@ function resolveImageRef(value, docFile) {
 
   const { pathname } = splitSuffix(value);
   const ext = path.extname(pathname).toLowerCase();
-  if (![...CONVERTIBLE_EXTS, '.webp'].includes(ext)) {
+  if (!CONVERTIBLE_EXTS.has(ext) && !PRESERVED_EXTS.has(ext)) {
     return null;
   }
 
@@ -636,17 +649,25 @@ function allocateTargets(sourcePaths) {
   return allocated;
 }
 
+async function isAnimatedOrGif(sourcePath) {
+  try {
+    const meta = await sharp(sourcePath, { animated: true, limitInputPixels: false }).metadata();
+    return meta.format === 'gif' || Boolean(meta.pages && meta.pages > 1);
+  } catch (error) {
+    return false;
+  }
+}
+
 async function convertToWebp(sourcePath, targetPath) {
   await fs.mkdir(path.dirname(targetPath), { recursive: true });
   const tempPath = `${targetPath}.tmp-${process.pid}`;
-  const animated = path.extname(sourcePath).toLowerCase() === '.gif';
   const webpOptions = lossless
     ? { lossless: true, effort: 4 }
     : { quality, effort: 4 };
 
   try {
     // 先写临时文件，再原子替换为目标文件，避免转换中断时留下损坏的 .webp。
-    await sharp(sourcePath, { animated, limitInputPixels: false })
+    await sharp(sourcePath, { limitInputPixels: false })
       .webp(webpOptions)
       .toFile(tempPath);
     await fs.rename(tempPath, targetPath);
@@ -713,6 +734,16 @@ function printSummary(summary) {
   console.log(`- local image refs found: ${summary.localRefs}`);
   console.log(`- existing local refs: ${summary.existingRefs}`);
   console.log(`- already webp refs: ${summary.alreadyWebpRefs}`);
+  console.log(`- preserved gif refs: ${summary.preservedGifRefs}`);
+  if (summary.skippedAnimated.length > 0) {
+    console.log(`- skipped animated images: ${summary.skippedAnimated.length}`);
+    for (const file of summary.skippedAnimated.slice(0, 10)) {
+      console.log(`  - ${toPosix(path.relative(ROOT_DIR, file))}`);
+    }
+    if (summary.skippedAnimated.length > 10) {
+      console.log(`  - ... ${summary.skippedAnimated.length - 10} more`);
+    }
+  }
   console.log(`- source images to convert: ${summary.sourceCount}`);
   console.log(`- converted images: ${summary.convertedCount}`);
   console.log(`- original images ${dryRun ? 'to delete' : 'deleted'}: ${summary.deletedCount}`);

@@ -39,12 +39,12 @@ last_update:
 
 在前一节中，我们已经摸清了单颗`GPU`芯片内部的流式多处理器（`SM`）、`HBM`高带宽显存与`CUDA`软件运行栈。然而在大模型生产现场，算力交付的最小物理单元几乎从来不是一张孤立的显卡，而是一台重达百余公斤、`6U`至`8U`高度的**八卡智算服务器**（如`NVIDIA DGX / HGX H100`、`HGX H200`、`HGX B200`等）。
 
-很多刚从传统云原生后端转向`AI`基础设施的工程师，初次接手八卡服务器时容易产生一种直觉误区：**以为机箱里的`8`张`GPU`、`2`颗`CPU`、`8`张高速网卡与多块`NVMe`固态盘，全都平等地挂在同一条“超级主板总线”上，随便分哪几张卡和哪几个`CPU`核给任务都一样快**。
+很多习惯了通用`CPU`服务器的工程师，初次接手八卡服务器时容易产生一种直觉误区：**以为机箱里的`8`张`GPU`、`2`颗`CPU`、`8`张高速网卡与多块`NVMe`固态盘，全都平等地挂在同一条“超级主板总线”上，随便分哪几张卡和哪几个`CPU`核给任务都一样快**。
 
 一旦抱有这种假设上线业务，往往会立刻遭遇令人困惑的性能跳水：
 
 - 同样是在一台机器上申请`2`张卡跑`TP=2`推理，分到`GPU0 + GPU1`时延迟丝滑，分到`GPU0 + GPU4`时吞吐却莫名跌去三成；
-- 明明宿主机具备`900 GB/s`的`NVLink`高速互联，把两个`Pod`调度到同一台机器协同跑分离式推理时，实测卡间带宽却暴跌到区区`360 MB/s`；
+- 明明宿主机具备`900 GB/s`的`NVLink`全互联，把训练容器和推理容器放进同一台机器（甚至同一个`Pod`）做权重同步时，实测卡间通道却绕开了`NVLink`，静默跌回慢速的`CPU`共享内存或`TCP`网络；
 - 数据加载进程（`DataLoader`）只是换了一组`CPU`核运行，整机`GPU`计算利用率便开始剧烈抖动。
 
 要解开这些谜团，就必须掀开机箱顶盖，看清现代八卡智算服务器内部截然分立的**“双平面物理架构”**：
@@ -194,6 +194,8 @@ flowchart TD
 
 为了在不改造传统风冷机柜的前提下跑动`70B`级别的中大型模型，硬件厂商推出了一种折中形态（典型代表如`H100 NVL`、`H200 NVL`）：依然采用插在主板插槽上的`PCIe`标卡形态，但在相邻`2`张或`4`张显卡顶部扣上一块硬质**`NVLink Bridge`（桥接器）**，把这几张卡直接点对点串联成高速小孤岛。
 
+![八卡智算服务器内部拓扑详解：SMP与NUMA架构、PCIe树与NVLink全互联](assets/1000-八卡智算服务器内部拓扑详解：SMP与NUMA架构、PCIe树与NVLink全互联/image.png)
+
 ![PCIe标卡配NVLink桥接器硬件实拍：风冷机箱内4张NVIDIA H200 NVL PCIe显卡通过顶部黑色4-Way NVLink桥接板组成局部900GB/s高速互联域](<../../100-一、引言：AI演进脉络与千卡基础设施全景/100- 1.1 AI发展态势与算力依赖成因/assets/为什么AI演进强依赖底层硬件资源：显存墙、通信墙、存储墙与千卡集群的必然性/image-2.webp>)
 
 - **架构特点**：桥接组内（`2`卡对联或`4`卡组）可获得`400 ~ 900 GB/s`的高速带宽，单机功耗可控在风冷范围内；但**无法实现整机`8`卡全互联**——一旦任务跨越桥接孤岛（如同时用`8`卡跑`TP=8`），跨岛流量瞬间跌回慢速`PCIe`窄巷，由于木桶效应整组同步速度会被最慢的那条`PCIe`边彻底拖垮。
@@ -204,6 +206,8 @@ flowchart TD
 当进入千卡大模型预训练、全参数后训练与`70B ~ 671B`旗舰推理领域时，整机`8`张卡必须像同一块巨型芯片一样高频协同。为什么不能直接用`NVLink`数据线把`8`张卡两两直连起来？算一道简单的组合数学题就明白了：`8`张卡两两直连共需`C(8, 2) = 28`组独立链路，不仅每颗`GPU`的引脚通道数不够分，PCB主板布线也会交叉成一团乱麻。
 
 为此，`NVIDIA`引入了专门的**`GPU`高速交换芯片——`NVSwitch`**，将`8`颗高功率插座式`SXM`模组与多颗`NVSwitch`芯片高密度集成在同一块**`HGX`加速底板**上：
+
+![八卡智算服务器内部拓扑示意图：SMP与NUMA架构、PCIe树与NVLink全互联](assets/1000-八卡智算服务器内部拓扑详解：SMP与NUMA架构、PCIe树与NVLink全互联/image-1.png)
 
 ![HGX八卡SXM全互联底板散热模组实拍：左侧整齐排列8颗高功率SXM GPU散热器，右侧热管阵列下方紧贴多颗负责全互通交换的NVSwitch芯片](<../../../../800-基础架构/300-NVIDIA/assets/4500-GPU PCIe版和SXM版的区别/image-1.webp>)
 
@@ -277,58 +281,108 @@ GPU7    NV18    NV18    NV18    NV18    NV18    NV18    NV18     X      SYS     
 | **`NV#`** | 通过`#`条绑定`NVLink`高速通道互联（如`NV12`、`NV18`） | **极优**（百`GB/s`至`TB/s`级，单机张量并行首选路径） |
 | **`PIX`** | 最多只经过**单颗（或同级）`PCIe Switch`芯片**，不经过`CPU` | **优**（`GPU`与配对`RDMA`网卡或同组`PCIe`卡直通黄金标准） |
 | **`PXB`** | 跨越了多级级联`PCIe Switch`，但仍未进入`CPU Root Complex` | **良**（带宽尚可，多见于高密扩展机箱） |
-| **`PHB` / `NODE`** | 同一个`NUMA`节点内部，但需穿过`CPU PCIe Host Bridge`或节点内多个根桥 | **中**（经`CPU`内部转发，点对点直通效率明显衰减） |
+| <span style={{whiteSpace: 'nowrap'}}><strong>`PHB` / `NODE`</strong></span> | 同一个`NUMA`节点内部，但需穿过`CPU PCIe Host Bridge`或节点内多个根桥 | **中**（经`CPU`内部转发，点对点直通效率明显衰减） |
 | **`SYS`** | **跨越不同`NUMA`节点**，被迫横穿`CPU`间`UPI / xGMI`互联总线 | **差（高危瓶颈）**，高并发下应极力规避跨`SYS`配对 |
 
-### 生产排障实战：为什么同节点多Pod之间NVLink会静默失效
+:::info 容器化部署补充：NVIDIA Device Plugin如何自动优化单机拓扑与NUMA亲和性
+在`Kubernetes`集群中，将`GPU`分配给容器时通常无需手工指定物理卡号。当使用官方`NVIDIA Device Plugin`为`Pod`分配`GPU`时，插件内部会通过`GetPreferredAllocation`接口运行拓扑优化算法（基于`go-gpuallocator`），结合机内真实的`NVLink`、`PCIe Switch`与`NUMA`归属关系对空闲卡组合综合打分，**优先挑选互联带宽最高、同属一个`PCIe`子树与同一`NUMA`节点的最优`GPU`资源分配给容器**，尽量避免跨`Socket`的`SYS`拆分；同时，插件还会向`kubelet`上报每张`GPU`对应的`NUMA`拓扑信息（`TopologyInfo`），配合`kubelet`的`Topology Manager`（启用静态`CPU`管理与亲和策略）即可完成`GPU`与本地`CPU`核、内存的就近绑定，在单机层面自动解决`NUMA`亲和性问题。
+:::
 
-最后，我们复盘一个在`Kubernetes`云原生智算集群中极高频踩坑的真实生产案例：**在单台全互联八卡`NVSwitch`节点（如`H20 / H200`）上，同时部署两个独立的容器`Pod`（例如本地联调`PD`分离式推理的`Prefill Pod`占`GPU 0,1`、`Decode Pod`占`GPU 2,3`），明明四张卡在物理底板上全是`NV18`全互联，实测两`Pod`间`KV Cache`传输速度却只有`365 MB/s`，`NVLink`彻底失效**！
+### 生产排障实战：为什么同机跨容器与跨Pod之间NVLink会静默失效
 
-#### 根因剖析：容器设备隔离遮蔽了完整拓扑视图
+最后，我们用一个极为直观的工程案例，剖析`Kubernetes`传统容器隔离模型与`NVLink`硬件直通之间真实存在的底层技术矛盾：
 
-在`Kubernetes`默认机制下，`NVIDIA Device Plugin`与`Container Toolkit`按容器维度做了严格的硬件设备隔离：
+**在大模型`RLHF`强化学习后训练中，常需要把两套依赖栈迥异的引擎配合运行——“训练容器（`trainer`，跑`PyTorch / Megatron`镜像，占`2`张卡更新模型权重）”与“推理容器（`rollout`，跑`vLLM`镜像，占`2`张卡高速采样）”，每轮训练后通过`NCCL`将新权重同步给推理容器。由于两套引擎的`Python`与`CUDA`依赖经常冲突，拆成两个独立镜像是标准的云原生做法**。
+
+为了让它们稳吃一台八卡`HGX H100`（`NV18`、`900 GB/s`全互联）的`NVLink`带宽，工程师甚至特意把`trainer`与`rollout`放进了**同一个`Pod`**（共享同一物理机、同一`hostname`、同一`IPC`命名空间与`localhost`网络），且`NVIDIA Device Plugin`已按最优`NUMA`亲和分别为其分配了同属`NUMA 0`的物理`GPU 0,1`与`GPU 2,3`。按直觉，所有硬件与网络条件都已完美对齐——但实测权重同步时，**跨容器的`NVLink`却静默失效了，带宽暴跌了一个数量级**！
+
+#### 现象核验与根因剖析：不是选卡或配置失误，而是Device Plugin按容器隔离设备
+
+在同`Pod`的两个容器内分别检查`GPU`列表并开启`NCCL_DEBUG=INFO`，现象一目了然：
+
+```bash
+# 1. 尽管都在同一个 Pod 内，两个容器看到的 GPU 却完全隔离，且各自都被重排为 GPU 0、GPU 1（不同 UUID）
+kubectl exec rlhf-pod -c trainer -- nvidia-smi -L
+# GPU 0: NVIDIA H100 80GB HBM3 (UUID: GPU-1111...)
+# GPU 1: NVIDIA H100 80GB HBM3 (UUID: GPU-2222...)
+kubectl exec rlhf-pod -c rollout -- nvidia-smi -L
+# GPU 0: NVIDIA H100 80GB HBM3 (UUID: GPU-3333...)
+# GPU 1: NVIDIA H100 80GB HBM3 (UUID: GPU-4444...)
+
+# 2. 开启 NCCL_DEBUG=INFO 观察权重同步通道
+# 同容器内部（Rank 0 -> Rank 1）正常走 NVLink 硬件直通：
+# NCCL INFO Channel 00 : 0[1b000] -> 1[43000] [send] via P2P/IPC
+# 同 Pod 跨容器（Rank 1 -> Rank 2）丢掉 NVLink，静默退化为经 CPU 内存中转的共享内存（SHM）：
+# NCCL INFO Channel 00 : 1[43000] -> 2[52000] [send] via SHM/direct/direct
+# （若进一步拆为同机两个独立 Pod，因 hostname 与 IPC 隔离，还会直接跌至 NET/Socket/0）
+```
+
+这一现象并非工程师配置疏忽，而是传统`Kubernetes Device Plugin`架构与`CUDA IPC`机制之间的**硬性技术矛盾**：
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 500, "nodeSpacing": 20, "rankSpacing": 28, "padding": 14, "subGraphTitleMargin": {"top": 12, "bottom": 16}}}}%%
 flowchart TD
-    subgraph Broken ["<span style='white-space:nowrap'>默认容器隔离困局：各 Pod 仅见局部重排设备，跨容器 NVLink 拓扑断裂</span>"]
+    subgraph Broken ["<span style='white-space:nowrap'>同 Pod 双容器困局：虽共享主机、IPC 与 NUMA 0，Device Plugin 容器级隔离仍令 NVLink 断裂</span>"]
         direction LR
-        PodA1["Prefill Pod（分配物理卡 0,1）<br/>容器内仅挂载 /dev/nvidia0,1<br/>看不见物理卡 2,3 设备节点"] -.->|"CUDA IPC 无法打开对端设备<br/>通信库被迫降级走慢速 TCP（~365 MB/s）"| PodB1["Decode Pod（分配物理卡 2,3）<br/>容器内也被重映射为 /dev/nvidia0,1<br/>丢失整机八卡拓扑坐标"]
+        C1["trainer 容器（训练镜像 · 物理卡 0,1）<br/>仅挂载 /dev/nvidia0,1<br/>cgroup 拦截访问物理卡 2,3"] -.->|"看不到对端设备节点，无法建立 P2P/IPC<br/>退回 CPU SHM（拆为双 Pod 则跌至 TCP）"| C2["rollout 容器（推理镜像 · 物理卡 2,3）<br/>仅挂载 /dev/nvidia2,3（重排为 0,1）<br/>cgroup 拦截访问物理卡 0,1"]
     end
 
-    subgraph Fixed ["<span style='white-space:nowrap'>全拓扑透传 + 环境变量精准限卡方案：既见完整拓扑，又严守分配边界</span>"]
+    subgraph Safe ["<span style='white-space:nowrap'>免特权安全解法：通过架构收敛或新一代声明式共享，彻底杜绝 privileged 特权模式</span>"]
         direction LR
-        Step1["① 开启全设备可见与共享 IPC<br/>容器可见宿主机完整 /dev/nvidia0~7<br/>开启 hostIPC 打通共享内存句柄交换"] ==> Step2["② 读取 Device Plugin 分配信息<br/>解析 /proc/driver/nvidia/gpus<br/>提取已分配物理卡真实 Minor 序号"] ==> Step3["③ 注入 CUDA_VISIBLE_DEVICES<br/>业务进程仅使用分配到的指定卡<br/>底层驱动可跨容器走 NVLink 全速直通"]
+        Opt1["① 单机合署单容器（依赖可兼容时）<br/>单个非特权容器统一申卡 4/8 张<br/>进程级分卡共享完整拓扑与 NVLink"]
+        Opt2["② 异构拆机走 RDMA（生产标准）<br/>训练/推理各占整机 8 卡单容器 Pod<br/>机内零特权 NVLink · 机间 GPUDirect RDMA"]
+        Opt3["③ 新一代原生破局（K8s DRA + IMEX）<br/>DRA ResourceClaim 跨容器受控共享<br/>IMEX 硬件域零特权跨 Pod 直通 NVLink"]
     end
 
-    Broken ~~~ Fixed
+    Broken ~~~ Safe
 ```
 
-问题出在两道叠加的容器隔离机制上：
+根因可以清晰拆解为两层：
 
-1. **缺乏共享`IPC`命名空间**：跨进程的机内显存直通（`CUDA IPC`）需要借助系统进程间通信句柄交换显存映射信息，若未共享宿主机`IPC`（`hostIPC: true`），句柄无法跨`Pod`解析。
-2. **局部设备挂载遮蔽了Peer设备节点**：默认非特权容器内只挂载了自身申请到的那两张卡（且在两个容器里都被重命名为从`0`开始的`/dev/nvidia0`、`/dev/nvidia1`）。当`Prefill Pod`试图通过`NVLink`直接映射`Decode Pod`所在的物理`GPU 2`显存时，容器内根本不存在目标物理卡的设备文件，底层`UCX / NIXL / NCCL`探测不到有效的机内`NVLink`路径，便悄无声息地退化（`Fallback`）到了普通容器虚拟网卡的`TCP`传输！
+1. **核心技术瓶颈——传统`Device Plugin`的隔离粒度是“容器”而非`Pod`**：即便`NVIDIA Device Plugin`已经按最优`NUMA 0`选好了物理`GPU 0,1`与`GPU 2,3`，传统`Kubernetes Device Plugin API`（`v1beta1`）从设计上只支持**单个容器独占设备**。无论是默认的`envvar`（注入`NVIDIA_VISIBLE_DEVICES`）、`volume-mounts`还是`cdi`策略，`Container Toolkit`都只会把当前容器分到的`/dev/nvidia*`挂载进来，并在`cgroup`设备白名单中拦截对其他卡的访问。`trainer`容器根本无法打开对端`/dev/nvidia2,3`，传统`CUDA IPC`建立`NVLink P2P`映射失败，只能静默退化为经由`CPU`内存拷贝的`SHM`（带宽从百`GB/s`级跌落一个数量级）。
+2. **跨`Pod`部署时的叠加降级——`UTS`主机名与`IPC / PID`命名空间隔离**：如果进一步把两个角色拆成同节点上的**两个独立`Pod`**，两`Pod`默认拥有不同的`hostname`（导致`NCCL`的`getHostHash()`误判为两台异地物理机）且互相隔离`IPC / PID`命名空间，通信会直接跳过`P2P`与`SHM`，彻底跌落到容器虚拟网卡的`NET/Socket`（`TCP`），或挂载了高速网卡时被迫绕行外部`NET/IB`。
 
-#### 标准化修复落地要点
+#### 严谨避坑指南：哪些真实工作场景会引发该问题
 
-在确需“同节点跨`Pod`走`NVLink`高速通信”的场景下，工程解决思路是**“让底层驱动看见全机设备拓扑，同时用`CUDA_VISIBLE_DEVICES`把上层业务严格圈定在已分配的物理卡上”**：
+在日常研发与集群运维中，下表系统区分了**底层技术局限型**、**编排配置误用型**与**运维疏漏型**四类常见踩坑场景，便于在架构评审阶段提前规避：
 
-1. **保持调度器正规记账**：`Pod`依然正常声明`nvidia.com/gpu: 2`，由`Device Plugin`完成空闲卡分配并注入记录真实卡`UUID`的`NVIDIA_VISIBLE_DEVICES`环境变量，防止调度账本错乱。
-2. **放开底层设备拓扑与`IPC`共享**：为两个协同`Pod`开启`hostIPC: true`、`IPC_LOCK`能力以及全`GPU`设备节点可见（如受控场景下开启`privileged: true`或通过`CDI`挂载控制面拓扑节点）。
-3. **动态反查真实物理卡序号注入`CUDA_VISIBLE_DEVICES`**：一旦容器能看见全机`8`张卡，若不加限制，两个`Pod`都会默认抢占物理`0`号卡引发撞车！因此在启动命令前，先根据当前分配到的`GPU`目录自动提取宿主机真实的`Device Minor`物理索引号，赋值给`CUDA_VISIBLE_DEVICES`：
+| 典型易踩坑场景 | 问题性质 | 触发`NVLink`失效的底层机理 | 推荐规避与落地做法 |
+| :--- | :---: | :--- | :--- |
+| **异构镜像同`Pod`多容器协作**<br/>（如`RLHF`中`Trainer`与`Rollout`因依赖冲突分容器、同`Pod`各自申卡） | 底层技术局限<br/>（按容器隔离） | 同`Pod`虽共享`hostname`与`IPC`，但各容器仅挂局部`/dev/nvidia*`并受`cgroup`拦截，跨容器`P2P/NVLink`退回`CPU SHM` | 依赖可兼容时合署单容器按进程分卡；不可兼容时拆机独占整机走`GPUDirect RDMA`，或演进至`Kubernetes DRA`声明共享 |
+| **同机多`Pod`分离式推理（`PD`分离）**<br/>（同机独立`Deployment`跑`Prefill Pod`与`Decode Pod`传`KV Cache`） | 底层技术局限<br/>（多`Pod`隔离冲突） | 叠加设备隔离与`UTS / IPC`隔离，`UCX / NIXL`的`cuda_ipc`无法映射对端显存，带宽跌回容器`TCP`或绕行网卡 | 生产回归**多机`PD`分离**（每机单容器`8`卡`Pod` + 跨机`GPUDirect RDMA`）；单机联调则合署单容器进程级分卡 |
+| **同构分布式训练拆`Pod`过细**<br/>（`PyTorchJob / MPIJob / Ray`将单机`4/8`卡拆成多个小`Pod`落同机） | 编排配置误用<br/>（粒度拆分错误） | 不同`Pod`的`hostname`令`NCCL` `hostHash`失配且互不见设备，跨`Pod`的`Rank`直接退化为`NET/Socket` | 严格遵循**“单机单`Pod`单容器”**：单机`4/8`卡训练起`1`个`4/8`卡`Pod`，单容器内用`torchrun`拉起多`Rank` |
+| **伪装成“丢`NVLink`”的单容器疏漏**<br/>（虽已单容器申多卡，但漏挂大`/dev/shm`或`nvidia-fabricmanager`异常） | 运维配置疏漏 | 容器默认`/dev/shm`仅`64 MiB`易引发`SIGBUS`崩溃；交换守护进程未就绪导致`NVSwitch`路由表未下发 | 为多卡容器显式挂载`≥ 16 GiB`内存型`/dev/shm`，并核验`nvidia-fabricmanager`与`nvidia-smi nvlink -s` |
 
-```bash
-# 根据内核驱动目录提取当前分配 GPU 的宿主机物理序号，避免多特权容器抢占 0 号卡
-export CUDA_VISIBLE_DEVICES=$(
-  find /proc/driver/nvidia/gpus/ -mindepth 1 -maxdepth 1 -type d | sort \
-  | awk -F'/' '{print $6}' \
-  | while read -r gpu_dir; do
-      grep "Device Minor" "/proc/driver/nvidia/gpus/$gpu_dir/information" 2>/dev/null | awk '{print $3}'
-    done | paste -sd, -
-)
-```
+#### 面向生产安全的免特权解决路径
 
-> **安全边界提示**：常规单`Pod`独占整机八卡（如多机分布式预训练每节点`1`个`8`卡`Pod`）时，单个容器本身就拥有全部`8`张卡的完整视图，天然跑满`NVLink`，**无需开启`privileged`特权模式**；上述跨`Pod`拓扑透传方案仅用于同节点多`Pod`拆分协同（如单机`PD`分离或共享推理引擎）等特定高级架构。
+面对上述容器隔离与`NVLink`直通的矛盾，核心工程原则是**用合理的架构边界与新一代云原生原语破局，尽量避免使用`privileged: true`特权模式**：
+
+1. **生产标准形态（异构镜像与大规模集群首选）：拆机独占整机`8`卡 + 跨机`GPUDirect RDMA`**
+   对于`RLHF`异构引擎协同、`PD`分离推理及多机分布式训练，生产环境应按**“每台物理机`1`个独占整机`8`卡的单容器`Pod`”**部署——节点内单容器天然享有全机`8`卡无阻塞`NVLink`，不同镜像与角色分别落在独立节点上，跨机经由`400G IB / RoCE`的`GPUDirect RDMA`高速传输权重或`KV Cache`，既彻底解耦镜像依赖，又全程零特权。
+2. **单机联调与中小规模场景（依赖可兼容时首选）：合署单容器统一申卡 + 进程级分卡**
+   若受限于机器数量必须在单台八卡机内跑通多角色协同，且两套组件可整合进同一基础镜像，则应合并到**同一个非特权容器**中一次性申请所需全部`GPU`（如`nvidia.com/gpu: 4`）并挂载足额`/dev/shm`，再通过进程级环境变量显式切分卡域：
+
+   ```bash
+   # 同一非特权容器内（申请 nvidia.com/gpu: 4），天然共享完整 4 卡 NVLink 拓扑
+   CUDA_VISIBLE_DEVICES=0,1 python3 trainer.py ... &
+   CUDA_VISIBLE_DEVICES=2,3 python3 rollout_server.py ... &
+   ```
+
+   该方案**全程保持`privileged: false`**，不突破宿主机隔离边界，又能`100%`发挥`NVLink`满速带宽。
+3. **面向未来的原生技术破局：`Kubernetes DRA`与`NVIDIA IMEX`（或同机借道`RDMA`）**
+   - **同机独立容器/独立`Pod`借道`RDMA`**：若节点配有`IB / RoCE`高速网卡且必须保持独立非特权容器，可按最小权限注入`RDMA`设备与`IPC_LOCK`能力，使跨容器通信走网卡显存直通，远优于跌落至普通`TCP`。
+   - **`Kubernetes DRA` + `NVIDIA IMEX`原生免特权直通**：正因传统`Device Plugin`与`CUDA IPC`存在上述天然局限，社区在`Kubernetes 1.32+`推出**`DRA`（`Dynamic Resource Allocation`）**，通过声明式`ResourceClaim`支持同`Pod`多容器或同节点多`Pod`按最小权限受控共享一组`GPU`；同时`NVIDIA`在新一代`NVSwitch`平台（如`GB200 NVL72`）引入**`IMEX`（`ComputeDomain`）**硬件级安全显存交换句柄，从底层彻底终结跨容器/跨`Pod`直通`NVLink`必须依赖特权模式的历史困境。
+
+#### 安全警示：切勿采用“特权模式透传全卡”的排障反模式
+
+部分早期社区经验曾给出过一种“绕过隔离”的权宜之计：在保留`nvidia.com/gpu`记账的同时，为业务容器开启`securityContext.privileged: true`（跨`Pod`还需加`hostIPC: true`）强行把宿主机全部`/dev/nvidia*`设备透传进容器，再在启动脚本里解析`/proc/driver/nvidia/gpus/`的`Device Minor`反查物理卡号并写入`CUDA_VISIBLE_DEVICES`以防抢卡。
+
+**生产环境严禁采用此类特权方案**：
+
+- **宿主机级安全风险极高**：`privileged: true`等同于赋予业务容器宿主机完整的`root`内核能力与全部`/dev/*`硬件设备访问权，极易引发容器逃逸与节点提权；
+- **环境变量只是应用层“软约束”**：一旦容器底层具备全机`GPU`访问权限，容器内任意代码都可以随时覆写`CUDA_VISIBLE_DEVICES`，越权读写或破坏同机其他`Pod`乃至其他租户的`GPU`显存数据。
+
+因此，在传统`Device Plugin`集群中，遇到跨容器或跨`Pod`丢`NVLink`时，务必通过“单容器合署”、“拆机走`RDMA`”或“升级`DRA / IMEX`”来正本清源，守住非特权容器的安全底线。
 
 :::tip 单机NVLink异常三步速查清单
 1. **查硬件链路**：执行`nvidia-smi nvlink -s`，确认每张卡全部通道（如`Link 0 ~ 17`）均处于正常速率激活状态，无单链掉线；

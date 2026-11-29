@@ -159,7 +159,7 @@ def upload_image(sess, token, ticket, slave_user, path: Path, scene: int = 8) ->
         "seq": str(int(time.time() * 1000)),
     }
     suffix = path.suffix.lower()
-    mime = "image/png" if suffix == ".png" else "image/jpeg"
+    mime = {".png": "image/png", ".gif": "image/gif"}.get(suffix, "image/jpeg")
     with path.open("rb") as f:
         r = sess.post(
             "https://mp.weixin.qq.com/cgi-bin/filetransfer",
@@ -637,7 +637,7 @@ def publish(preview: Path, *, cover: Path | None, dry_run: bool) -> None:
     names = sorted(
         p.name
         for p in img_dir.iterdir()
-        if p.suffix.lower() in {".jpg", ".jpeg", ".png"} and p.name not in {"cover-235.jpg", "cover-11.jpg"}
+        if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".gif"} and p.name not in {"cover-235.jpg", "cover-11.jpg"}
     )
     mapping: dict[str, str] = {}
     for i, name in enumerate(names, 1):

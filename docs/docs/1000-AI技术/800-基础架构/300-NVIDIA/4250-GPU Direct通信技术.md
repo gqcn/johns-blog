@@ -154,7 +154,7 @@ last_update:
 
 **没有`GPU Direct P2P`时的数据传输：**
 
-![没有GPU Direct P2P时的数据传输](<assets/4250-GPU Direct通信技术/2.webp>)
+![没有GPU Direct P2P时的数据传输](<assets/4250-GPU Direct通信技术/2.gif>)
 
 - 数据从源`GPU`通过`PCIe`拷贝到`CPU`主机内存（第`1`次拷贝）
 - 再从`CPU`内存通过`PCIe`拷贝到目标`GPU`（第`2`次拷贝）
@@ -164,7 +164,7 @@ last_update:
 
 **核心机制**：如果两个`GPU`连接到同一`PCIe`总线（或同一`PCIe`交换机），允许它们直接访问彼此的显存，无需`CPU`参与。
 
-![GPU Direct P2P时的数据传输](<assets/4250-GPU Direct通信技术/3.webp>)
+![GPU Direct P2P时的数据传输](<assets/4250-GPU Direct通信技术/3.gif>)
 
 **技术要点：**
 1. **PCIe P2P协议**：`GPU`间通过`PCIe`的点对点传输能力直接通信

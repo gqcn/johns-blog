@@ -40,10 +40,18 @@ def get_image_size_mb(file_path):
     size_bytes = os.path.getsize(file_path)
     return size_bytes / (1024 * 1024)
 
+def is_animated_image(img):
+    """判断图片是否为多帧动图（避免覆盖保存时丢失动画帧）"""
+    return bool(getattr(img, 'is_animated', False) or getattr(img, 'n_frames', 1) > 1)
+
+
 def should_optimize_image(image_path):
     """判断图片是否需要优化"""
     try:
         with Image.open(image_path) as img:
+            # 跳过动图（如动态 WebP、APNG），防止 Pillow 保存单帧导致丢失动态效果
+            if is_animated_image(img):
+                return False
             width, height = img.size
             # 如果尺寸超过限制，需要优化
             if width > MAX_SIZE or height > MAX_SIZE:
@@ -71,6 +79,9 @@ def optimize_image(image_path, backup_dir):
         
         # 打开图片
         with Image.open(image_path) as img:
+            if is_animated_image(img):
+                print(f"  ⏭️  跳过动图，保留原动画帧")
+                return False, original_size, original_size
             # 获取原始尺寸
             original_width, original_height = img.size
             

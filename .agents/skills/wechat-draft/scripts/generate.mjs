@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -457,6 +457,21 @@ async function mermaidToPng(code, outPath) {
   cache[key] = hash;
   await writeFile(cacheFile, JSON.stringify(cache));
   return 'ok';
+}
+
+async function inspectAnimated(srcPath) {
+  try {
+    const meta = await sharp(srcPath, { animated: true, limitInputPixels: false }).metadata();
+    return {
+      isGif: meta.format === 'gif' || path.extname(srcPath).toLowerCase() === '.gif',
+      isAnimated: Boolean(meta.pages && meta.pages > 1),
+    };
+  } catch {
+    return {
+      isGif: path.extname(srcPath).toLowerCase() === '.gif',
+      isAnimated: false,
+    };
+  }
 }
 
 async function convertRaster(srcPath, outPath) {
@@ -1111,9 +1126,20 @@ async function main() {
       continue;
     }
     const base = path.basename(href, path.extname(href)).replace(/\s+/g, '-');
-    const outName = `${base}.jpg`;
-    const dest = path.join(imgDir, outName);
-    await convertRaster(abs, dest);
+    const { isGif, isAnimated } = await inspectAnimated(abs);
+    let outName;
+    if (isGif) {
+      outName = `${base}.gif`;
+      await copyFile(abs, path.join(imgDir, outName));
+    } else if (isAnimated) {
+      outName = `${base}.gif`;
+      await sharp(abs, { animated: true, limitInputPixels: false })
+        .gif({ effort: 10, dither: 0 })
+        .toFile(path.join(imgDir, outName));
+    } else {
+      outName = `${base}.jpg`;
+      await convertRaster(abs, path.join(imgDir, outName));
+    }
     images.set(href, `images/${outName}`);
     console.log('image', href, '->', outName);
   }
