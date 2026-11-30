@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/lossless-network-tuning-rocev2-dcqcn-and-ib-subnet-management"
-title: "15 | 千卡无损参数网络调优与运维实战：RoCEv2拥塞控制（PFC/ECN/DCQCN）与IB子网管理"
+title: "14 | 千卡无损参数网络调优与运维实战：RoCEv2拥塞控制（PFC/ECN/DCQCN）与IB子网管理"
 hide_title: true
 keywords:
   - 千卡集群实战
@@ -296,11 +296,9 @@ sudo ibdiagnet -o /tmp/ibdiag_report    # 一键生成全子网拓扑、路由�
 
 ## SHARP网内计算加速实操
 
-在具备`Quantum-2 / X800`交换机的原生`InfiniBand`千卡集群上，还有一项以太网难以企及的终极杀手锏——**`SHARP`（`Scalable Hierarchical Aggregation and Reduction Protocol`，可扩展分层聚合与归约协议）**。
+在[NCCL集合通信核心原理解析](/ai/thousand-gpu-cluster/nccl-collective-communication-principles-and-tuning)中我们已介绍过基于`Quantum-2 / X800`交换机片上硬件归约的`CollNet / SHARP`原理——由交换机在转发途中代算多节点浮点求和，直接将跨机`AllReduce`网络总流量砍半、带来`30% ~ 70%`有效带宽增益。
 
-常规跨机`AllReduce`时，每台节点要把梯度发出去绕网一圈算完再收回来；开启`SHARP`后，`Leaf`与`Spine`交换机芯片里的硬件浮点加法器直接化身“网内计算节点”：机柜下方的计算节点只需向头顶`Leaf`交换机发送**`1`份**梯度，交换机在芯片内当场汇总算完加法，再向`Spine`提交汇总值并原路把总和一次性广播回全体节点——**跨机网络总流量直接砍半，千卡大规模`AllReduce`带宽有效增益可达`30% ~ 70%`**！
-
-在已完成前文`opensm.conf`中`sharp_enabled 2`配置的基础上，启用并验证`SHARP`网内归约只需三步：
+在已完成前文`opensm.conf`中`sharp_enabled 2`配置的基础上，启用并验证`SHARP`网内归约只需两步：
 
 ```bash
 # 1. 在运行主 SM 的管理节点（或 UFM Appliance 内）启用 SHARP 聚合管理器守护进程

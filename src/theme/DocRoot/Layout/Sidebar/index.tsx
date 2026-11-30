@@ -6,7 +6,6 @@ import {useLocation} from '@docusaurus/router';
 import DocSidebar from '@theme/DocSidebar';
 import type {Props} from '@theme/DocRoot/Layout/Sidebar';
 
-import {thousandGpuSidebarId} from '@site/src/thousandGpuColumn';
 import SidebarToggleButton from '../../../SidebarToggleButton';
 import styles from './styles.module.css';
 
@@ -25,9 +24,7 @@ export default function DocRootLayoutSidebar({
   setHiddenSidebarContainer,
 }: Props): JSX.Element {
   const {pathname} = useLocation();
-  const currentSidebar = useDocsSidebar();
   const [hiddenSidebar, setHiddenSidebar] = useState(false);
-  const columnSidebar = currentSidebar?.name === thousandGpuSidebarId;
 
   const toggleSidebar = useCallback(() => {
     if (hiddenSidebar) {
@@ -40,7 +37,7 @@ export default function DocRootLayoutSidebar({
   }, [setHiddenSidebarContainer, hiddenSidebar]);
 
   return (
-    <div className={clsx(styles.sidebarSlot, columnSidebar && styles.columnSidebarSlot)}>
+    <div className={styles.sidebarSlot}>
       <div className={styles.toggleRail}>
         <SidebarToggleButton
           collapsed={hiddenSidebarContainer}

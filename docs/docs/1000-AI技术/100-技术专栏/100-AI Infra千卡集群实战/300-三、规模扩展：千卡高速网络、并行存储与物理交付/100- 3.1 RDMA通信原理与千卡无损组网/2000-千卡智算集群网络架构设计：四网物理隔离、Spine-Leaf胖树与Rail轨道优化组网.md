@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/four-plane-isolation-fat-tree-and-rail-optimized-network"
-title: "14 | 千卡智算集群网络架构设计：四网物理隔离、Spine-Leaf胖树与Rail轨道优化组网"
+title: "13 | 千卡智算集群网络架构设计：四网物理隔离、Spine-Leaf胖树与Rail轨道优化组网"
 hide_title: true
 keywords:
   - 千卡集群实战
@@ -30,32 +30,9 @@ last_update:
 
 ![千卡智算集群网络架构设计全景：串联参数网、存储网、业务网与带外管理网四平面物理隔离，推导两层Clos胖树1:1无阻塞配比，落地八轨同轨优化组网与Ubuntu 26.04多网卡基线](<assets/千卡智算集群网络架构设计：四网物理隔离、Spine-Leaf胖树与Rail轨道优化组网/image.webp>)
 
-在单机实验阶段完成单张`400Gb/s`网卡的驱动调测与`perftest`压测并非难事；真正的工程分水岭在于：**如何把`128`台八卡智算服务器、超过`1,500`个高速网口与数十台核心交换机，编织成一张`1,024`张`GPU`同时全速吞吐也绝不堵车的超级网络**。
+完成[单机RDMA驱动部署与线速验收](/ai/thousand-gpu-cluster/rdma-principles-ib-vs-rocev2-and-ofed-practice)后，真正的工程分水岭在于把`128`台八卡服务器、超`1,500`个高速网口与数十台核心交换机，编织成一张`1,024`张`GPU`同时全速吞吐也绝不阻塞的超级网络。
 
-在[硬件资源谱系全景](/ai/thousand-gpu-cluster/hardware-architecture-spectrum-compute-network-storage-cooling)中我们曾初识八卡服务器的后窗网口布局。当真正进入千卡集群详细网络规划阶段时，首要铁律就是彻底摒弃传统云计算“一张大网划`VLAN`混跑一切”的省钱思维，严格落地**四网物理隔离架构**。
-
-![八卡智算服务器后窗四平面网口物理隔离实拍：中部竖向排列8张单口400G参数计算网卡，左右两侧分置双口高速存储网卡、双口带内业务管理网卡及独立RJ45 BMC带外网口](<../../100-一、引言：AI演进脉络与千卡基础设施全景/200- 1.2 千卡智算基础设施全局蓝图/assets/千卡智算中心硬件资源谱系全景：异构算力节点、四网隔离、分级存储与高密液冷机房/image-3.webp>)
-
-为什么靠交换机`VLAN`和优先级队列（`QoS`）软隔离在千卡场景下必定翻车？根源在于四类流量的**突发形态、容忍延迟与故障爆炸半径截然对立**：
-
-```mermaid
-%%{init: {"flowchart": {"wrappingWidth": 520, "nodeSpacing": 18, "rankSpacing": 26, "padding": 14, "subGraphTitleMargin": {"top": 10, "bottom": 16}}}}%%
-flowchart LR
-    subgraph NodeNICs ["<span style='white-space:nowrap'>单台八卡节点网卡配置</span>"]
-        direction TB
-        N_Comp["8 × 400G/800G 算力网卡<br/>（rail0 ~ rail7，1:1 配对 GPU）"]
-        N_Stor["1~2 × 200G/400G 存储网卡<br/>（stor0 / stor1）"]
-        N_Biz["2 × 25G/100G 以太网卡<br/>（LACP 聚合 bond0）"]
-        N_BMC["1 × 1GbE RJ45 独立管理口<br/>（直连主板 BMC 芯片）"]
-    end
-
-    N_Comp ==>|"1:1 无阻塞 · 微秒级零丢包"| F_Comp["① 参数计算专网（Compute Fabric）<br/>独立 IB / RoCEv2 叶脊矩阵<br/>仅跑跨机 AllReduce · AllToAll · KV Cache"]
-    N_Stor ==>|"按存储吞吐配比 · 扛大块突发"| F_Stor["② 高速存储专网（Storage Fabric）<br/>独立 RDMA 存储交换网<br/>专跑语料流式加载与 TB 级 Checkpoint 写盘"]
-    N_Biz ==>|"高可用双上联 · 隔离南北杂流"| F_Biz["③ 带内业务与管控网（In-Band Network）<br/>标准 TCP/IP 叶脊以太网<br/>承载调度心跳 · 50GB 镜像拉取 · 在线 API"]
-    N_BMC -.->|"物理完全解耦 · 带外应急生命线"| F_BMC["④ 带外管理网（OOB BMC Network）<br/>独立千兆管理交换机<br/>承载 IPMI/Redfish 远程开关机 · 传感器遥测"]
-```
-
-四张物理专网的规划参数、收敛配比与设计边界对照如下：
+如[硬件资源谱系全景](/ai/thousand-gpu-cluster/hardware-architecture-spectrum-compute-network-storage-cooling)所述，四类流量的突发形态、延迟敏感度与故障爆炸半径截然对立。千卡集群必须彻底摒弃“一张大网划`VLAN`软隔离”的思路，在物理交换层严格落实**四平面专网隔离**，并将各平面的端口、`MTU`与收敛比固化为如下工程规划基线：
 
 | 物理网络平面 | 单机典型端口配置 | 协议与`MTU`基线 | 收敛比设计准则 | 物理隔离解决的核心生产痛点 |
 | :---: | :--- | :--- | :---: | :--- |
