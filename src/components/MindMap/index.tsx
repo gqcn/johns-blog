@@ -19,11 +19,13 @@ import {
   Maximize2,
   RotateCcw,
   Sparkles,
+  Star,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import {TransformComponent, TransformWrapper} from 'react-zoom-pan-pinch';
+import {useSidebarAwareHref} from '@site/src/sidebarContext';
 
 import styles from './styles.module.css';
 
@@ -34,6 +36,8 @@ export type MindMapNode = {
   summary?: string;
   /** 文章链接；配置后高亮可点击跳转，留空或省略则显示为灰色待补充状态 */
   href?: string;
+  /** 是否为实践重点文章（含实际安装部署、生产调优配置、排障 SOP 或核心编码落地） */
+  practice?: boolean;
   children?: MindMapNode[];
 };
 
@@ -132,11 +136,13 @@ function countTreeStats(node: MindMapNode): {
   modules: number;
   leaves: number;
   linked: number;
+  practice: number;
 } {
   const chapters = node.children?.length ?? 0;
   let modules = 0;
   let leaves = 0;
   let linked = 0;
+  let practice = 0;
 
   function walk(current: MindMapNode, depth: number) {
     const children = current.children;
@@ -145,6 +151,9 @@ function countTreeStats(node: MindMapNode): {
         leaves += 1;
         if (current.href && current.href.trim().length > 0) {
           linked += 1;
+        }
+        if (current.practice) {
+          practice += 1;
         }
       }
       return;
@@ -158,7 +167,7 @@ function countTreeStats(node: MindMapNode): {
   }
 
   walk(node, 0);
-  return {chapters, modules, leaves, linked};
+  return {chapters, modules, leaves, linked, practice};
 }
 
 function countSubtreeLeaves(node: MindMapNode): number {
@@ -183,6 +192,45 @@ function countSubtreeLinked(node: MindMapNode): number {
   return total;
 }
 
+function countSubtreePractice(node: MindMapNode): number {
+  if (!node.children || node.children.length === 0) {
+    return node.practice ? 1 : 0;
+  }
+  let total = 0;
+  for (const child of node.children) {
+    total += countSubtreePractice(child);
+  }
+  return total;
+}
+
+function countSubtreePracticeLinked(node: MindMapNode): number {
+  if (!node.children || node.children.length === 0) {
+    return node.practice && node.href && node.href.trim().length > 0 ? 1 : 0;
+  }
+  let total = 0;
+  for (const child of node.children) {
+    total += countSubtreePracticeLinked(child);
+  }
+  return total;
+}
+
+/** 递归裁剪思维导图，仅保留包含「实践重点」叶子节点的分支与文章 */
+function filterPracticeTree(
+  node: MindMapNode,
+  depth = 0,
+): MindMapNode | null {
+  if (!node.children || node.children.length === 0) {
+    return node.practice ? node : null;
+  }
+  const filteredChildren = node.children
+    .map((child) => filterPracticeTree(child, depth + 1))
+    .filter((child): child is MindMapNode => child !== null);
+  if (filteredChildren.length === 0) {
+    return depth === 0 ? {...node, children: []} : null;
+  }
+  return {...node, children: filteredChildren};
+}
+
 /** 提取篇章短标题用于筛选胶囊（如「一、引言：...」→「一、引言」） */
 function getChapterShortTitle(title: string): string {
   const sepIdx = title.search(/[：:]/);
@@ -202,6 +250,7 @@ type BranchProps = {
   node: MindMapNode;
   depth: number;
   paletteClass?: string;
+  chapterPaletteMap: ReadonlyMap<string, string>;
   expandedIds: ReadonlySet<string>;
   showSummary: boolean;
   pinnedSummaryIds: ReadonlySet<string>;
@@ -220,6 +269,7 @@ function MindMapBranch({
   node,
   depth,
   paletteClass,
+  chapterPaletteMap,
   expandedIds,
   showSummary,
   pinnedSummaryIds,
@@ -230,6 +280,8 @@ function MindMapBranch({
 }: BranchProps): JSX.Element {
   const hasChildren = Boolean(node.children && node.children.length > 0);
   const isExpanded = hasChildren && expandedIds.has(node.id);
+  const rawHref = hasChildren ? undefined : node.href?.trim();
+  const targetHref = useSidebarAwareHref(rawHref);
 
   const handleToggle = useCallback(
     (event: React.MouseEvent) => {
@@ -241,7 +293,8 @@ function MindMapBranch({
 
   // 叶子节点（具体文章）
   if (!hasChildren) {
-    const href = node.href?.trim();
+    const href = targetHref;
+    const isPractice = Boolean(node.practice);
     const hasSummary = Boolean(node.summary && node.summary.trim().length > 0);
     const isSummaryInline =
       hasSummary && (showSummary || pinnedSummaryIds.has(node.id));
@@ -262,6 +315,7 @@ function MindMapBranch({
             className={clsx(
               styles.leafCard,
               styles.leafLinked,
+              isPractice && styles.leafPractice,
               !isSummaryInline && styles.leafCompact,
             )}
             onFocus={
@@ -271,7 +325,20 @@ function MindMapBranch({
             }
             onBlur={shouldHoverPreview ? onLeafHoverEnd : undefined}>
             <div className={styles.leafHeader}>
-              <span className={styles.leafTitle}>{node.title}</span>
+              <span className={styles.leafTitle}>
+                <span className={styles.leafTitleText}>{node.title}</span>
+                {isPractice && (
+                  <span
+                    className={styles.practiceBadge}
+                    title="实践重点 · 含实操部署、生产配置或排障 SOP"
+                    aria-label="实践重点">
+                    <Star
+                      className={styles.practiceStarIcon}
+                      aria-hidden="true"
+                    />
+                  </span>
+                )}
+              </span>
               <ArrowUpRight className={styles.linkIcon} aria-hidden="true" />
             </div>
             {isSummaryInline && (
@@ -301,6 +368,7 @@ function MindMapBranch({
           className={clsx(
             styles.leafCard,
             styles.leafUnlinked,
+            isPractice && styles.leafPracticeUnlinked,
             !isSummaryInline && styles.leafCompact,
             canClickExpand && styles.leafInteractive,
           )}
@@ -337,7 +405,23 @@ function MindMapBranch({
           }
           onBlur={shouldHoverPreview ? onLeafHoverEnd : undefined}>
           <div className={styles.leafHeader}>
-            <span className={styles.leafTitle}>{node.title}</span>
+            <span className={styles.leafTitle}>
+              <span className={styles.leafTitleText}>{node.title}</span>
+              {isPractice && (
+                <span
+                  className={clsx(
+                    styles.practiceBadge,
+                    styles.practiceBadgeUnlinked,
+                  )}
+                  title="实践重点（规划中）· 含实操部署、生产配置或排障 SOP"
+                  aria-label="实践重点">
+                  <Star
+                    className={styles.practiceStarIcon}
+                    aria-hidden="true"
+                  />
+                </span>
+              )}
+            </span>
             <span className={styles.leafMeta}>
               <span className={styles.unlinkedTag}>待补充</span>
               {canClickExpand &&
@@ -456,7 +540,8 @@ function MindMapBranch({
             {node.children.map((child, idx) => {
               const childPalette =
                 depth === 0
-                  ? PALETTE_CLASSES[idx % PALETTE_CLASSES.length]
+                  ? chapterPaletteMap.get(child.id) ??
+                    PALETTE_CLASSES[idx % PALETTE_CLASSES.length]
                   : paletteClass;
               return (
                 <div
@@ -466,6 +551,7 @@ function MindMapBranch({
                     node={child}
                     depth={depth + 1}
                     paletteClass={childPalette}
+                    chapterPaletteMap={chapterPaletteMap}
                     expandedIds={expandedIds}
                     showSummary={showSummary}
                     pinnedSummaryIds={pinnedSummaryIds}
@@ -537,6 +623,15 @@ function SummaryHoverPopover({
           )}>
           {linked ? '已发布 · 点击阅读' : '规划中 · 待补充'}
         </span>
+        {node.practice && (
+          <span className={styles.hoverPopoverBadgePractice}>
+            <Star
+              className={styles.hoverPopoverStarIcon}
+              aria-hidden="true"
+            />
+            实践重点
+          </span>
+        )}
       </div>
       <div className={styles.hoverPopoverTitle}>{node.title}</div>
       <div className={styles.hoverPopoverBody}>{node.summary}</div>
@@ -548,19 +643,27 @@ function SummaryHoverPopover({
 function FullscreenViewer({
   title,
   showSummary,
+  hasPractice,
+  practiceOnly,
+  practiceCount,
   children,
   onExpandAll,
   onExpandModules,
   onToggleSummary,
+  onTogglePracticeOnly,
   onDialogReady,
   onClose,
 }: {
   title: string;
   showSummary: boolean;
+  hasPractice: boolean;
+  practiceOnly: boolean;
+  practiceCount: number;
   children: React.ReactNode;
   onExpandAll: () => void;
   onExpandModules: () => void;
   onToggleSummary: () => void;
+  onTogglePracticeOnly: () => void;
   onDialogReady: (el: HTMLDialogElement | null) => void;
   onClose: () => void;
 }): JSX.Element {
@@ -631,6 +734,33 @@ function FullscreenViewer({
                   <AlignLeft aria-hidden="true" />
                   {showSummary ? '隐藏简介' : '显示简介'}
                 </button>
+                {hasPractice && (
+                  <button
+                    type="button"
+                    aria-pressed={practiceOnly}
+                    className={clsx(
+                      styles.actionBtn,
+                      practiceOnly && styles.actionBtnPracticeActive,
+                    )}
+                    onClick={onTogglePracticeOnly}
+                    title={
+                      practiceOnly
+                        ? '显示全部文章节点'
+                        : `仅展示含实操部署、生产配置或核心研发的重点文章（共 ${practiceCount} 篇）`
+                    }>
+                    <Star
+                      className={clsx(
+                        styles.toolbarStarIcon,
+                        practiceOnly && styles.toolbarStarIconActive,
+                      )}
+                      aria-hidden="true"
+                    />
+                    仅看实践
+                    <span className={styles.actionBtnCount}>
+                      {practiceCount}
+                    </span>
+                  </button>
+                )}
                 <span className={styles.divider} aria-hidden="true" />
                 <button
                   type="button"
@@ -707,6 +837,15 @@ export default function MindMap({
             : 'chapters'
         : defaultExpandMode,
   );
+  const [practiceOnly, setPracticeOnly] = useState(false);
+  const [practiceExpandedIds, setPracticeExpandedIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [practiceFocusExpandedIds, setPracticeFocusExpandedIds] = useState<
+    Set<string>
+  >(() => new Set());
+  const [practicePreset, setPracticePreset] =
+    useState<MindMapExpandMode | null>('all');
   const [showSummary, setShowSummary] = useState<boolean>(defaultShowSummary);
   const [pinnedSummaryIds, setPinnedSummaryIds] = useState<Set<string>>(
     () => new Set(),
@@ -724,6 +863,10 @@ export default function MindMap({
     );
     setFocusedChapterId(null);
     setFocusExpandedIds(new Set());
+    setPracticeOnly(false);
+    setPracticeExpandedIds(new Set());
+    setPracticeFocusExpandedIds(new Set());
+    setPracticePreset('all');
     setPinnedSummaryIds(new Set());
   }, [data, defaultExpandMode, defaultExpandDepth]);
 
@@ -779,18 +922,44 @@ export default function MindMap({
     [],
   );
 
+  const chapterPaletteMap = useMemo(() => {
+    const map = new Map<string, string>();
+    (data.children ?? []).forEach((chapter, idx) => {
+      map.set(chapter.id, PALETTE_CLASSES[idx % PALETTE_CLASSES.length]);
+    });
+    return map;
+  }, [data]);
+
   const stats = useMemo(() => countTreeStats(data), [data]);
+  const hasPractice = stats.practice > 0;
+
+  const practiceData = useMemo(
+    () => filterPracticeTree(data) ?? {...data, children: []},
+    [data],
+  );
+
+  const activeData = practiceOnly ? practiceData : data;
+  const activeStats = useMemo(
+    () => (practiceOnly ? countTreeStats(practiceData) : stats),
+    [practiceOnly, practiceData, stats],
+  );
 
   const chaptersMeta = useMemo(() => {
     const chapters = data.children ?? [];
+    const practiceChapterMap = new Map(
+      (practiceData.children ?? []).map((chapter) => [chapter.id, chapter]),
+    );
     return chapters.map((chapter, idx) => ({
       node: chapter,
+      practiceNode: practiceChapterMap.get(chapter.id) ?? null,
       shortTitle: getChapterShortTitle(chapter.title),
       paletteClass: PALETTE_CLASSES[idx % PALETTE_CLASSES.length],
       leaves: countSubtreeLeaves(chapter),
       linked: countSubtreeLinked(chapter),
+      practice: countSubtreePractice(chapter),
+      practiceLinked: countSubtreePracticeLinked(chapter),
     }));
-  }, [data]);
+  }, [data, practiceData]);
 
   const focusedChapterMeta = useMemo(() => {
     if (!focusedChapterId) {
@@ -799,37 +968,51 @@ export default function MindMap({
     return chaptersMeta.find((c) => c.node.id === focusedChapterId) ?? null;
   }, [chaptersMeta, focusedChapterId]);
 
-  const activeExpandedIds = focusedChapterMeta
-    ? focusExpandedIds
-    : overviewExpandedIds;
+  const focusedBranchNode = focusedChapterMeta
+    ? practiceOnly
+      ? focusedChapterMeta.practiceNode
+      : focusedChapterMeta.node
+    : null;
+
+  const activeExpandedIds = practiceOnly
+    ? focusedBranchNode
+      ? practiceFocusExpandedIds
+      : practiceExpandedIds
+    : focusedBranchNode
+      ? focusExpandedIds
+      : overviewExpandedIds;
+
+  const currentPreset = practiceOnly ? practicePreset : activePreset;
 
   const toggleNode = useCallback(
     (id: string) => {
       clearHoverPreview();
-      if (focusedChapterId) {
-        setFocusExpandedIds((prev) => {
-          const next = new Set(prev);
-          if (next.has(id)) {
-            next.delete(id);
-          } else {
-            next.add(id);
-          }
-          return next;
-        });
+      const applyToggle = (prev: Set<string>) => {
+        const next = new Set(prev);
+        if (next.has(id)) {
+          next.delete(id);
+        } else {
+          next.add(id);
+        }
+        return next;
+      };
+      if (practiceOnly) {
+        if (focusedBranchNode) {
+          setPracticeFocusExpandedIds(applyToggle);
+        } else {
+          setPracticePreset(null);
+          setPracticeExpandedIds(applyToggle);
+        }
+        return;
+      }
+      if (focusedBranchNode) {
+        setFocusExpandedIds(applyToggle);
       } else {
         setActivePreset(null);
-        setOverviewExpandedIds((prev) => {
-          const next = new Set(prev);
-          if (next.has(id)) {
-            next.delete(id);
-          } else {
-            next.add(id);
-          }
-          return next;
-        });
+        setOverviewExpandedIds(applyToggle);
       }
     },
-    [focusedChapterId, clearHoverPreview],
+    [practiceOnly, focusedBranchNode, clearHoverPreview],
   );
 
   const toggleLeafSummary = useCallback((id: string) => {
@@ -850,6 +1033,30 @@ export default function MindMap({
     setPinnedSummaryIds(new Set());
   }, [clearHoverPreview]);
 
+  const handleTogglePracticeOnly = useCallback(() => {
+    clearHoverPreview();
+    setPracticeOnly((prev) => {
+      const next = !prev;
+      if (next) {
+        setPracticeExpandedIds(collectExpandedIds(practiceData, 10));
+        setPracticePreset('all');
+        if (focusedChapterId) {
+          const target = chaptersMeta.find(
+            (c) => c.node.id === focusedChapterId,
+          );
+          if (target?.practiceNode) {
+            setPracticeFocusExpandedIds(
+              collectExpandedIds(target.practiceNode, 10),
+            );
+          } else {
+            setFocusedChapterId(null);
+          }
+        }
+      }
+      return next;
+    });
+  }, [practiceData, focusedChapterId, chaptersMeta, clearHoverPreview]);
+
   const handleSelectChapter = useCallback(
     (chapterId: string | null) => {
       clearHoverPreview();
@@ -861,60 +1068,100 @@ export default function MindMap({
       if (!target) {
         return;
       }
+      if (practiceOnly) {
+        if (!target.practiceNode) {
+          return;
+        }
+        setFocusedChapterId(chapterId);
+        setPracticeFocusExpandedIds(
+          collectExpandedIds(target.practiceNode, 10),
+        );
+        return;
+      }
       setFocusedChapterId(chapterId);
       // 聚焦某个篇章时默认完全展开该篇章下的所有模块与文章
       setFocusExpandedIds(collectExpandedIds(target.node, 10));
     },
-    [chaptersMeta, clearHoverPreview],
+    [chaptersMeta, practiceOnly, clearHoverPreview],
   );
 
   const handleExpandLinked = useCallback(() => {
     clearHoverPreview();
     setFocusedChapterId(null);
+    if (practiceOnly) {
+      setPracticeExpandedIds(collectLinkedExpandedIds(practiceData));
+      setPracticePreset('linked');
+      return;
+    }
     setOverviewExpandedIds(collectLinkedExpandedIds(data));
     setActivePreset('linked');
-  }, [data, clearHoverPreview]);
+  }, [data, practiceData, practiceOnly, clearHoverPreview]);
 
   const handleExpandAll = useCallback(() => {
     clearHoverPreview();
-    if (focusedChapterMeta) {
-      setFocusExpandedIds(collectExpandedIds(focusedChapterMeta.node, 10));
+    if (practiceOnly) {
+      if (focusedBranchNode) {
+        setPracticeFocusExpandedIds(collectExpandedIds(focusedBranchNode, 10));
+      } else {
+        setPracticeExpandedIds(collectExpandedIds(practiceData, 10));
+        setPracticePreset('all');
+      }
+      return;
+    }
+    if (focusedBranchNode) {
+      setFocusExpandedIds(collectExpandedIds(focusedBranchNode, 10));
     } else {
       setOverviewExpandedIds(collectExpandedIds(data, 10));
       setActivePreset('all');
     }
-  }, [data, focusedChapterMeta, clearHoverPreview]);
+  }, [data, practiceData, practiceOnly, focusedBranchNode, clearHoverPreview]);
 
   const handleCollapseToModules = useCallback(() => {
     clearHoverPreview();
-    if (focusedChapterMeta) {
-      setFocusExpandedIds(collectExpandedIds(focusedChapterMeta.node, 1));
+    if (practiceOnly) {
+      if (focusedBranchNode) {
+        setPracticeFocusExpandedIds(collectExpandedIds(focusedBranchNode, 1));
+      } else {
+        setPracticeExpandedIds(collectExpandedIds(practiceData, 2));
+        setPracticePreset('modules');
+      }
+      return;
+    }
+    if (focusedBranchNode) {
+      setFocusExpandedIds(collectExpandedIds(focusedBranchNode, 1));
     } else {
       setOverviewExpandedIds(collectExpandedIds(data, 2));
       setActivePreset('modules');
     }
-  }, [data, focusedChapterMeta, clearHoverPreview]);
+  }, [data, practiceData, practiceOnly, focusedBranchNode, clearHoverPreview]);
 
   const handleChaptersOnly = useCallback(() => {
     clearHoverPreview();
     setFocusedChapterId(null);
+    if (practiceOnly) {
+      setPracticeExpandedIds(collectExpandedIds(practiceData, 1));
+      setPracticePreset('chapters');
+      return;
+    }
     setOverviewExpandedIds(collectExpandedIds(data, 1));
     setActivePreset('chapters');
-  }, [data, clearHoverPreview]);
+  }, [data, practiceData, practiceOnly, clearHoverPreview]);
 
-  const hasPartialLinked = stats.linked > 0 && stats.linked < stats.leaves;
+  const hasPartialLinked =
+    activeStats.linked > 0 && activeStats.linked < activeStats.leaves;
 
   const treeElement = (
     <div
       className={clsx(
         styles.treeCanvas,
-        focusedChapterMeta && styles.treeCanvasFocused,
+        focusedBranchNode && styles.treeCanvasFocused,
       )}>
-      {focusedChapterMeta ? (
+      {focusedBranchNode && focusedChapterMeta ? (
         <MindMapBranch
-          node={focusedChapterMeta.node}
+          node={focusedBranchNode}
           depth={1}
           paletteClass={focusedChapterMeta.paletteClass}
+          chapterPaletteMap={chapterPaletteMap}
           expandedIds={activeExpandedIds}
           showSummary={showSummary}
           pinnedSummaryIds={pinnedSummaryIds}
@@ -925,8 +1172,9 @@ export default function MindMap({
         />
       ) : (
         <MindMapBranch
-          node={data}
+          node={activeData}
           depth={0}
+          chapterPaletteMap={chapterPaletteMap}
           expandedIds={activeExpandedIds}
           showSummary={showSummary}
           pinnedSummaryIds={pinnedSummaryIds}
@@ -946,9 +1194,13 @@ export default function MindMap({
         ? document.body
         : null;
 
-  const viewerTitle = focusedChapterMeta
-    ? `${data.title} · ${focusedChapterMeta.shortTitle}`
-    : data.title;
+  const baseViewerTitle =
+    focusedBranchNode && focusedChapterMeta
+      ? `${data.title} · ${focusedChapterMeta.shortTitle}`
+      : data.title;
+  const viewerTitle = practiceOnly
+    ? `${baseViewerTitle} · 实践重点`
+    : baseViewerTitle;
 
   return (
     <div className={styles.wrapper}>
@@ -958,8 +1210,8 @@ export default function MindMap({
             type="button"
             className={clsx(
               styles.actionBtn,
-              !focusedChapterMeta &&
-                activePreset === 'all' &&
+              !focusedBranchNode &&
+                currentPreset === 'all' &&
                 styles.actionBtnActive,
             )}
             onClick={handleExpandAll}>
@@ -971,8 +1223,8 @@ export default function MindMap({
               type="button"
               className={clsx(
                 styles.actionBtn,
-                !focusedChapterMeta &&
-                  activePreset === 'linked' &&
+                !focusedBranchNode &&
+                  currentPreset === 'linked' &&
                   styles.actionBtnActive,
               )}
               onClick={handleExpandLinked}
@@ -985,8 +1237,8 @@ export default function MindMap({
             type="button"
             className={clsx(
               styles.actionBtn,
-              !focusedChapterMeta &&
-                activePreset === 'modules' &&
+              !focusedBranchNode &&
+                currentPreset === 'modules' &&
                 styles.actionBtnActive,
             )}
             onClick={handleCollapseToModules}>
@@ -997,8 +1249,8 @@ export default function MindMap({
             type="button"
             className={clsx(
               styles.actionBtn,
-              !focusedChapterMeta &&
-                activePreset === 'chapters' &&
+              !focusedBranchNode &&
+                currentPreset === 'chapters' &&
                 styles.actionBtnActive,
             )}
             onClick={handleChaptersOnly}>
@@ -1022,12 +1274,39 @@ export default function MindMap({
             <AlignLeft aria-hidden="true" />
             {showSummary ? '隐藏简介' : '显示简介'}
           </button>
+          {hasPractice && (
+            <button
+              type="button"
+              aria-pressed={practiceOnly}
+              className={clsx(
+                styles.actionBtn,
+                practiceOnly && styles.actionBtnPracticeActive,
+              )}
+              onClick={handleTogglePracticeOnly}
+              title={
+                practiceOnly
+                  ? '取消筛选，显示全部文章节点（含概念与实践）'
+                  : `仅展示含实操部署、生产配置模板、排障 SOP 或核心编码落地的重点文章（共 ${stats.practice} 篇）`
+              }>
+              <Star
+                className={clsx(
+                  styles.toolbarStarIcon,
+                  practiceOnly && styles.toolbarStarIconActive,
+                )}
+                aria-hidden="true"
+              />
+              仅看实践
+              <span className={styles.actionBtnCount}>{stats.practice}</span>
+            </button>
+          )}
         </div>
 
         <div className={styles.toolbarRight}>
           <span className={styles.statsText}>
-            {stats.chapters} 篇章 · {stats.modules} 模块 · {stats.leaves}{' '}
-            篇（已关联 {stats.linked} / 待补充 {stats.leaves - stats.linked}）
+            {practiceOnly ? '实践筛选：' : ''}
+            {activeStats.chapters} 篇章 · {activeStats.modules} 模块 ·{' '}
+            {activeStats.leaves} 篇（已关联 {activeStats.linked} / 待补充{' '}
+            {activeStats.leaves - activeStats.linked}）
           </span>
           <div className={styles.legend} aria-label="节点状态图例">
             <span className={styles.legendItem}>
@@ -1038,6 +1317,14 @@ export default function MindMap({
               <span className={styles.dotUnlinked} aria-hidden="true" />
               待补充
             </span>
+            {hasPractice && (
+              <span
+                className={styles.legendItem}
+                title="包含实际安装部署、生产配置模板、排障 SOP 或核心编码落地的重点文章">
+                <Star className={styles.legendStar} aria-hidden="true" />
+                实践重点
+              </span>
+            )}
           </div>
           <button
             type="button"
@@ -1068,24 +1355,35 @@ export default function MindMap({
               focusedChapterId === null && styles.chapterTabActive,
             )}
             onClick={() => handleSelectChapter(null)}>
-            <span>全部全景</span>
+            <span>{practiceOnly ? '全部实践' : '全部全景'}</span>
             <span className={styles.chapterTabCount}>
-              {stats.linked}/{stats.leaves}
+              {activeStats.linked}/{activeStats.leaves}
             </span>
           </button>
           {chaptersMeta.map((chapter) => {
             const isSelected = focusedChapterId === chapter.node.id;
+            const isDisabled = practiceOnly && chapter.practice === 0;
+            const tabLinked = practiceOnly
+              ? chapter.practiceLinked
+              : chapter.linked;
+            const tabTotal = practiceOnly ? chapter.practice : chapter.leaves;
             return (
               <button
                 key={chapter.node.id}
                 type="button"
                 role="tab"
+                disabled={isDisabled}
                 aria-selected={isSelected}
-                title={chapter.node.title}
+                title={
+                  isDisabled
+                    ? `${chapter.node.title}（本篇章暂无实践重点文章）`
+                    : chapter.node.title
+                }
                 className={clsx(
                   styles.chapterTab,
                   chapter.paletteClass,
                   isSelected && styles.chapterTabActive,
+                  isDisabled && styles.chapterTabDisabled,
                 )}
                 onClick={() => handleSelectChapter(chapter.node.id)}>
                 <span className={styles.chapterTabDot} aria-hidden="true" />
@@ -1095,9 +1393,9 @@ export default function MindMap({
                 <span
                   className={clsx(
                     styles.chapterTabCount,
-                    chapter.linked > 0 && styles.chapterTabCountLinked,
+                    tabLinked > 0 && styles.chapterTabCountLinked,
                   )}>
-                  {chapter.linked}/{chapter.leaves}
+                  {tabLinked}/{tabTotal}
                 </span>
               </button>
             );
@@ -1111,9 +1409,13 @@ export default function MindMap({
         <FullscreenViewer
           title={viewerTitle}
           showSummary={showSummary}
+          hasPractice={hasPractice}
+          practiceOnly={practiceOnly}
+          practiceCount={stats.practice}
           onExpandAll={handleExpandAll}
           onExpandModules={handleCollapseToModules}
           onToggleSummary={handleToggleSummary}
+          onTogglePracticeOnly={handleTogglePracticeOnly}
           onDialogReady={setDialogEl}
           onClose={() => {
             clearHoverPreview();

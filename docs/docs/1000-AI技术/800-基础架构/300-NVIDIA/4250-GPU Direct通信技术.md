@@ -65,6 +65,7 @@ last_update:
 | `GPU Direct Storage` | `GPU ↔ 存储` | `GPU`直接访问`NVMe/SSD`，绕过`CPU`加载数据 |
 | `GPU Direct P2P` | `GPU ↔ GPU`（同节点） | 同服务器内`GPU`间点对点通信，共享`PCIe`通道 |
 | `GPU Direct RDMA` | `GPU ↔ 网络` | `GPU`直接与网卡通信，实现远程直接内存访问 |
+| `GPUDirect Async（IBGDA）` | `GPU SM → 网卡控制面` | `GPU`核函数直接敲响网卡门铃，消除`CPU Proxy`控制面瓶颈 |
 | `GPU Direct Video` | `GPU ↔ 视频设备` | `GPU`直接处理视频流（本文不涉及） |
 
 
@@ -78,19 +79,19 @@ last_update:
 - **I/O速度停滞**：传统`CPU`控制的`I/O`流程成为瓶颈
 - **数据加载时间**：加载训练数据的时间开始主导整体训练时长
 
-**传统I/O流程的问题：**
+**传统`I/O`流程的问题**：
 
-- 数据需要先拷贝到`CPU`的内核缓冲区（`Bounce Buffer`）
-- 再从`CPU`内存拷贝到`GPU`显存
+![未启用GPUDirect Storage时的传统存储中转路径动态示意：数据从NVMe经PCIe Switch与CPU绕道主机系统内存Bounce Buffer（Page Cache）暂存后，再二次拷贝至GPU显存，共历经2次拷贝](<assets/4250-GPU Direct通信技术/gpudirect-storage-off.gif>)
+
+- 数据需要先从`NVMe`经`PCIe Switch`与`CPU`拷贝到主机系统内存的内核缓冲区（`Bounce Buffer / Page Cache`）
+- 再从主机内存原路折返经`PCIe`拷贝到`GPU`显存
 - **两次拷贝 + `CPU`开销 = 严重的性能损失**
 
 ### GPU Direct Storage原理
 
-![GPU Direct Storage](<assets/4250-GPU Direct通信技术/image.webp>)
+![启用GPUDirect Storage后的存储零拷贝直通动态示意：数据从NVMe经PCIe Switch一步直达GPU显存，全程绕开CPU与主机系统内存，拷贝次数压缩为1次](<assets/4250-GPU Direct通信技术/gpudirect-storage-on.gif>)
 
-
-
-**核心思想**：让存储设备的`DMA`引擎直接访问`GPU`显存，完全绕过`CPU`和主机内存。
+**核心思想**：让存储设备的`DMA`引擎通过`PCIe Switch`直接访问`GPU`显存，完全绕过`CPU`和主机系统内存，将存储读取压缩为**唯一`1`次硬件直通拷贝**。
 
 **技术实现：**
 1. **存储控制器**支持`GPU Direct`（如`NVMe`驱动增强）
@@ -206,18 +207,22 @@ last_update:
 
 `GPU Direct P2P`和`NVLink`主要解决同一节点内的`GPU`通信。当训练任务扩展到多个节点时，梯度、参数和激活值需要通过`InfiniBand`或`RoCE`网络在节点之间传输，此时数据通常还要经过主机内存中转。
 
-**普通RDMA用于GPU通信时的数据路径：**
+**未启用`GPUDirect RDMA`时的跨节点数据传输**：
+
+![未启用GPUDirect RDMA时的跨节点多跳拷贝动态示意：数据从Server 1的GPU 0显存出发，经由两端CUDA与InfiniBand驱动缓冲区历经5次拷贝才抵达Server 2的GPU 0显存](<assets/4250-GPU Direct通信技术/gpudirect-rdma-off.gif>)
 
 ```text
 源GPU显存 → 源主机内存 → 源RDMA网卡 → 网络
           → 目标RDMA网卡 → 目标主机内存 → 目标GPU显存
 ```
 
-普通`RDMA`已经能够绕过操作系统内核，让`RDMA`网卡直接读写应用程序注册的主机内存；但它的通信端点通常仍是**主机内存**。对于`GPU`工作负载，发送端需要先把数据从显存复制到主机内存，接收端再将数据从主机内存复制到显存。这两次额外复制会占用`PCIe`和主机内存带宽，并增加端到端延迟。
+在早期未打通`GPUDirect`、且`CUDA`驱动缓冲区与`InfiniBand`驱动缓冲区相互隔离的路径下（如上动图所示），一次跨节点显存传输甚至需要历经**`5`次拷贝**。即便是已经绕过操作系统内核、共享主机锁页内存的普通`RDMA`，其通信端点通常仍是**主机内存**——对于`GPU`工作负载，发送端依然需要先把数据从显存复制到主机内存，接收端再将数据从主机内存复制到目标显存（合计`3`次拷贝）。这两次额外跨`PCIe`中转会占用`PCIe`和主机内存带宽，并显著增加端到端延迟。
 
 ### GPUDirect RDMA原理
 
-`GPUDirect RDMA`（简称`GDR`）允许`RDMA`网卡通过`PCIe P2P`直接读写`GPU`显存，不再使用主机内存作为网络传输的中转缓冲区。
+`GPUDirect RDMA`（简称`GDR`）允许`RDMA`网卡通过`PCIe P2P`直接读写`GPU`显存，不再使用主机内存作为网络传输的中转缓冲区，将跨节点显存传输压缩为**唯一`1`次硬件直通拷贝**：
+
+![启用GPUDirect RDMA后的跨节点零拷贝直通动态示意：数据从Server 1的GPU 0显存经PCIe与IB网卡跨网络一步直达Server 2的GPU 0显存，全程绕开两端CPU与系统内存，拷贝次数压缩为1次](<assets/4250-GPU Direct通信技术/gpudirect-rdma-on.gif>)
 
 ```text
 源GPU显存 → 源RDMA网卡 → InfiniBand/RoCE网络
@@ -276,6 +281,45 @@ last_update:
 - **GPU加速HPC**：让计算结果直接从显存进入高速网络，避免主机内存暂存
 
 `GPUDirect RDMA`与`NVLink/NVSwitch`是互补关系：`NVLink/NVSwitch`负责节点内的高速`GPU`互联，`GPUDirect RDMA`负责通过网卡和网络进行节点间通信。大规模训练集群通常同时使用这两类技术。
+
+
+
+## GPUDirect Async（GPU直控异步通信）
+
+### 技术背景：数据面零拷贝之后的控制面瓶颈
+
+`GPUDirect RDMA`虽然让网络传输的**数据面**绕开了`CPU`和主机内存，但在常规模式下，**控制面**仍依赖宿主机上的`CPU Proxy`代理线程：当`GPU SM`核函数需要发起一次跨机通信时，必须先向主机内存中的代理缓冲区（`Proxy Buffer`）写入通知，唤醒`CPU Proxy`线程组装工作队列（`WQ`）并跨`PCIe`敲响网卡门铃寄存器（`Doorbell`），网卡收到门铃后才通过`DMA`拉取显存数据外发。
+
+![仅启用常规GPUDirect RDMA时的CPU Proxy控制面路径动态示意：橙色WQ与Doorbell控制信号必须经PCIe Switch绕道CPU代理与主机控制队列后才敲响IB网卡门铃，随后深绿数据载荷才由DMA直通发往网络](<assets/4250-GPU Direct通信技术/gpudirect-async-off.gif>)
+
+在数十`MB`级别的大张量`AllReduce`场景下，几微秒的`CPU`控制面调度延迟尚可被摊薄；但在超大规模混合专家模型（`MoE`）的高频小包`All-to-All`动态路由中，成百上千个`GPU SM`同时发起微字节级通信，单靠`CPU Proxy`串行代理控制请求会迅速演变为延迟墙与吞吐瓶颈。
+
+### GPUDirect Async（IBGDA）原理
+
+**`GPUDirect Async`**（在`InfiniBand`生态中最典型的落地为**`IBGDA, InfiniBand GPUDirect Async`**）进一步打通了**控制面直连**：
+
+![启用GPUDirect Async（IBGDA）后的GPU直控路径动态示意：WQ与CQ下沉至GPU显存，GPU SM直接经PCIe Switch横向敲响IB网卡Doorbell门铃并触发DMA数据直发，实现控制面与数据面双重零CPU](<assets/4250-GPU Direct通信技术/gpudirect-async-on.gif>)
+
+**核心机制**：
+1. **队列下沉至显存**：网卡的工作队列（`WQ`）、门铃记录（`DBR`）与完成队列（`CQ`）直接分配在`GPU`显存中，不再驻留主机系统内存
+2. **门铃直接映射**：将`IB`网卡的硬件`Doorbell`（`MMIO`寄存器）直接映射到`GPU`地址空间
+3. **核函数自主发包**：`GPU SM`线程在计算核函数内部写完数据与`WQ`后，直接经`PCIe Switch`横向敲响网卡门铃，网卡随即将显存数据经`DMA`发往网络，实现**控制面与数据面双重零`CPU`**
+
+### 与常规GPUDirect RDMA的对比
+
+| 对比维度 | 常规`GPUDirect RDMA`（`CPU Proxy`） | `GPUDirect Async / IBGDA`（`GPU`直控） |
+| :---: | :--- | :--- |
+| **数据面是否绕过`CPU`** | 是 | 是 |
+| **控制面是否绕过`CPU`** | 否（需`CPU Proxy`轮询并敲门铃） | **是（`GPU SM`直接写`WQ`并敲门铃）** |
+| **控制队列（`WQ / CQ`）位置** | 主机系统内存（`Host RAM`） | **`GPU`显存（`HBM`）** |
+| **高频小包并发扩展性** | 易受`CPU`代理线程数与锁竞争限制 | 随`GPU SM`与`QP`数量线性扩展 |
+| **代表软件生态** | `NCCL`常规集合通信、`CUDA-aware MPI` | `NVIDIA NVSHMEM`、`DeepSeek DeepEP` |
+
+### 应用场景
+
+- **`MoE`大模型动态专家通信**：如`DeepSeek-V3 / R1`借助`DeepEP`实现跨机`All-to-All`超低延迟`Token`分发与聚合
+- **细粒度`HPC`分布式计算**：高并发小消息模板计算、图计算与物理仿真（基于`NVSHMEM`）
+- **计算与通信深度融合**：在单个持久化`CUDA Kernel`内直接穿插算子计算与网络收发，消除内核启动与`CPU`同步开销
 
 
 
@@ -422,6 +466,7 @@ last_update:
 | `GPU Direct Storage` | `GPU ↔ 存储` | `200+ GB/s` | 低 | 数据加载、`I/O`密集 |
 | `GPU Direct P2P` | `GPU ↔ GPU（PCIe）` | `128 GB/s` | 中 | 小规模多`GPU` |
 | `GPUDirect RDMA` | `GPU ↔ 网卡 ↔ 远端GPU` | 取决于`InfiniBand/RoCE`链路 | 低 | 多节点`GPU`通信 |
+| `GPUDirect Async（IBGDA）` | `GPU SM → 网卡控制面 + 数据面` | 跑满`IB`高频小包线速 | **超低** | `MoE All-to-All`、`NVSHMEM / DeepEP` |
 | `NVLink` | `GPU ↔ GPU（直连）` | `900 GB/s` | 极低 | 大规模多`GPU` |
 | `NVSwitch` | `GPU ↔ GPU（全互联）` | `900 GB/s` | 极低 | 超大规模AI训练 |
 
@@ -437,7 +482,7 @@ last_update:
 ```text
 存储到GPU：GPU Direct Storage → 解决I/O数据加载瓶颈
 节点内GPU：GPU Direct P2P → NVLink → NVSwitch
-节点间GPU：GPUDirect RDMA → 通过InfiniBand/RoCE直接传输显存数据
+节点间GPU：GPUDirect RDMA（数据面零CPU）→ GPUDirect Async / IBGDA（控制面+数据面双重零CPU）
 ```
 
 ### 应用价值

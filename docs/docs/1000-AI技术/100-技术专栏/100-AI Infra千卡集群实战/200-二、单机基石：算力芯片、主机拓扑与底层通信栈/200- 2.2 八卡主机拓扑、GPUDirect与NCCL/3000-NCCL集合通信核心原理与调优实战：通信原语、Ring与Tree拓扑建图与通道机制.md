@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/nccl-collective-communication-principles-and-tuning"
-title: "10 | NCCL集合通信核心原理与调优实战：通信原语、Ring/Tree拓扑建图与通道机制"
+title: "11 | NCCL集合通信核心原理与调优实战：通信原语、Ring/Tree拓扑建图与通道机制"
 hide_title: true
 keywords:
   - 千卡集群实战
@@ -36,7 +36,7 @@ last_update:
 
 ![NCCL集合通信核心脉络：覆盖六大集合通信原语、拓扑自动探测与四大建图架构、并发Channel与三级传输协议及压测变量治理](<assets/NCCL集合通信核心原理与调优实战：通信原语、Ring与Tree拓扑建图与通道机制/image.webp>)
 
-回顾前两篇文章，我们已经在硬件层铺好了机内`NVSwitch`全互联底板与`PCIe Switch`树（`2.2.1`），又在驱动层打通了绕开主机内存的`GPUDirect P2P`与`GPUDirect RDMA`零拷贝通道（`2.2.2`）。
+回顾前序内容，我们已经在硬件层铺好了机内`NVSwitch`全互联底板与`PCIe Switch`树（详见[八卡智算服务器内部拓扑详解](/ai/thousand-gpu-cluster/eight-gpu-server-internal-topology-numa-pcie-nvswitch)），又在驱动层打通了绕开主机内存的`GPUDirect P2P`与`GPUDirect RDMA`零拷贝通道（详见[GPUDirect零拷贝通信技术深度解析](/ai/thousand-gpu-cluster/gpudirect-zero-copy-p2p-rdma-gds)）。
 
 现在把视角抬升到算法工程师日常编写的`PyTorch`、`Megatron-LM`或`vLLM`代码中，你会发现一个反差极大的现象：无论是跑在单机`8`卡上，还是跑在`128`台服务器组成的`1,024`卡集群上，上层框架同步梯度往往只有轻描淡写的一行代码——`torch.distributed.all_reduce(tensor)`。业务代码既不关心机箱里有没有`NVSwitch`，也不必操心数据跨机时究竟该走哪张高速网卡。
 
@@ -267,7 +267,7 @@ flowchart TD
 用一道`10`秒口算题就能彻底算明白：假设**`4`张显卡**同步一份**`1 GB`**的梯度张量，实测耗时**`5`毫秒（`0.005`秒）**：
 
 - **站在上层业务视角看（`algbw`业务体感速度）**：“`1 GB`的同步活儿花了`0.005`秒干完”，所以`algbw = 1 GB ÷ 0.005s = 200 GB/s`；
-- **站在底层网卡视角看（`busbw`物理链路真实吞吐）**：别忘了第二章推导过的公式！做一次完整`AllReduce`要跑`ReduceScatter + AllGather`两轮，每张卡实际在网线上收发的数据量是`2 × (4 - 1) / 4 × 1 GB = 1.5 GB`！拿真实跑过网线的`1.5 GB`除以`0.005`秒，物理链路实际吞吐高达**`300 GB/s`**——这正是乘上拓扑系数换算出来的**`busbw`**！
+- **站在底层网卡视角看（`busbw`物理链路真实吞吐）**：别忘了前文集合通信原语部分推导过的公式！做一次完整`AllReduce`要跑`ReduceScatter + AllGather`两轮，每张卡实际在网线上收发的数据量是`2 × (4 - 1) / 4 × 1 GB = 1.5 GB`！拿真实跑过网线的`1.5 GB`除以`0.005`秒，物理链路实际吞吐高达**`300 GB/s`**——这正是乘上拓扑系数换算出来的**`busbw`**！
 
 因此，**验收硬件链路是否跑满线速，永远以`busbw`为准**：
 
@@ -301,11 +301,11 @@ flowchart TD
 
 ## 总结
 
-至此，我们已经完整打通了`2.2`节从“八卡物理骨架”到“零拷贝直通驱动”再到“集合通信调度引擎”的单机全栈闭环：
+至此，我们已经完整打通了从“八卡物理骨架”到“零拷贝直通驱动”再到“集合通信调度引擎”的单机全栈闭环：
 
-1. **八卡主机拓扑（`2.2.1`）**构建了双路`NUMA`分治、`PCIe Switch`网卡`1:1`就近配对与`NVSwitch`全互联的物理疆域；
-2. **`GPUDirect`零拷贝家族（`2.2.2`）**免除了横亘在显存、网卡与全闪存储之间的主机内存中转税，铺平了硬件`DMA`直通车道；
-3. **`NCCL`集合通信库（`2.2.3`）**充当总调度官，将上层并行策略映射为六大标准原语（牢记`AllReduce = ReduceScatter + AllGather`），按规模与硬件自动切换`Ring`、互补双二叉树、`NVLS`与`CollNet`拓扑，并借由并发`Channel`与`LL / LL128 / Simple`三级封箱协议跑满物理线速。
+1. **八卡主机拓扑**构建了双路`NUMA`分治、`PCIe Switch`网卡`1:1`就近配对与`NVSwitch`全互联的物理疆域；
+2. **`GPUDirect`零拷贝家族**免除了横亘在显存、网卡与全闪存储之间的主机内存中转税，铺平了硬件`DMA`直通车道；
+3. **`NCCL`集合通信库**充当总调度官，将上层并行策略映射为六大标准原语（牢记`AllReduce = ReduceScatter + AllGather`），按规模与硬件自动切换`Ring`、互补双二叉树、`NVLS`与`CollNet`拓扑，并借由并发`Channel`与`LL / LL128 / Simple`三级封箱协议跑满物理线速。
 
 打牢了单机八卡的物理拓扑、零拷贝直通与集合通信调度底座后，单节点内部的算力与互联潜能便得以充分释放，为向百机千卡规模的高速网络与分布式存储集群扩展奠定了坚实根基。
 

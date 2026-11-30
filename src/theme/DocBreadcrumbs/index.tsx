@@ -13,6 +13,7 @@ import {useHomePageRoute} from '@docusaurus/theme-common/internal';
 import Link from '@docusaurus/Link';
 import {translate} from '@docusaurus/Translate';
 import HomeBreadcrumbItem from '@theme/DocBreadcrumbs/Items/Home';
+import {useSidebarAwareHref} from '@site/src/sidebarContext';
 
 import styles from './styles.module.css';
 
@@ -29,6 +30,7 @@ function BreadcrumbsItemLink({
   href: string | undefined;
   isLast: boolean;
 }): JSX.Element {
+  const targetHref = useSidebarAwareHref(href);
   const className = 'breadcrumbs__link';
   const title = breadcrumbTitle(children);
   if (isLast) {
@@ -41,10 +43,10 @@ function BreadcrumbsItemLink({
       </span>
     );
   }
-  return href ? (
+  return targetHref ? (
     <Link
       className={clsx(className, styles.link)}
-      href={href}
+      href={targetHref}
       itemProp="item"
       title={title}>
       <span className={styles.label} itemProp="name">

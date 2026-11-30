@@ -2,10 +2,8 @@ import React from 'react';
 import clsx from 'clsx';
 import {useLocation} from '@docusaurus/router';
 import DefaultNavbarItem from '@theme/NavbarItem/DefaultNavbarItem';
-import {
-  isThousandGpuColumnPath,
-  useThousandGpuColumnMode,
-} from '@site/src/thousandGpuColumnMode';
+import {thousandGpuSidebarId} from '@site/src/thousandGpuColumn';
+import {useEffectiveSidebarName} from '@site/src/sidebarContext';
 import {SectionLabel} from './sectionLabel';
 
 type Props = {
@@ -21,18 +19,16 @@ function isAiSectionPath(pathname: string): boolean {
 }
 
 /**
- * Prefix-matches `/ai` like a plain nav link. While the 千卡专栏 item has
- * opened its own sidebar, this item stays inactive. A direct visit or the
- * full AI技术 sidebar still highlights it.
+ * Prefix-matches `/ai` like a plain nav link, except when the active page is
+ * rendered inside the 千卡专栏 sidebar (which highlights the column item).
  */
 export default function AiNavbarItem({
   mobile,
   label,
   className,
 }: Props): JSX.Element {
-  const columnMode = useThousandGpuColumnMode();
   const {pathname} = useLocation();
-  const openedColumn = columnMode && isThousandGpuColumnPath(pathname);
+  const inColumn = useEffectiveSidebarName() === thousandGpuSidebarId;
 
   return (
     <DefaultNavbarItem
@@ -40,7 +36,7 @@ export default function AiNavbarItem({
       label={<SectionLabel name="ai" text={label ?? 'AI技术'} />}
       to={aiSectionPath}
       className={clsx('navbar-column-link', className)}
-      isActive={() => !openedColumn && isAiSectionPath(pathname)}
+      isActive={() => !inColumn && isAiSectionPath(pathname)}
     />
   );
 }

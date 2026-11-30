@@ -1,13 +1,11 @@
 import React from 'react';
 import clsx from 'clsx';
-import {useLocation} from '@docusaurus/router';
 import DefaultNavbarItem from '@theme/NavbarItem/DefaultNavbarItem';
-import {thousandGpuHomePath} from '@site/src/thousandGpuColumn';
+import {thousandGpuSidebarId} from '@site/src/thousandGpuColumn';
 import {
-  enterThousandGpuColumn,
-  isThousandGpuColumnPath,
-  useThousandGpuColumnMode,
-} from '@site/src/thousandGpuColumnMode';
+  thousandGpuColumnHomeHref,
+  useEffectiveSidebarName,
+} from '@site/src/sidebarContext';
 import {SectionLabel} from './sectionLabel';
 
 type Props = {
@@ -21,9 +19,7 @@ export default function ColumnNavbarItem({
   label,
   className,
 }: Props): JSX.Element {
-  const columnMode = useThousandGpuColumnMode();
-  const {pathname} = useLocation();
-  const active = columnMode && isThousandGpuColumnPath(pathname);
+  const active = useEffectiveSidebarName() === thousandGpuSidebarId;
 
   return (
     <DefaultNavbarItem
@@ -31,10 +27,9 @@ export default function ColumnNavbarItem({
       label={
         <SectionLabel name="cluster" text={label ?? 'AI Infra千卡集群实战'} />
       }
-      to={thousandGpuHomePath}
+      to={thousandGpuColumnHomeHref}
       className={clsx('navbar-column-link', className)}
       isActive={() => active}
-      onClick={() => enterThousandGpuColumn()}
     />
   );
 }

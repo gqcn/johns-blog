@@ -291,6 +291,18 @@ html[data-theme='dark'] .header-linapro-link:before {
   font-size: 98%;
 }
 
+/* 左侧文档树形菜单展开后的层级引导竖线（专栏页与非专栏页统一样式） */
+.theme-doc-sidebar-menu.menu__list .menu__list {
+  margin-top: 0.15rem;
+  margin-left: 0.4rem;
+  padding-left: 0.45rem;
+  border-left: 1px solid rgba(59, 91, 134, 0.25);
+}
+
+html[data-theme='dark'] .theme-doc-sidebar-menu.menu__list .menu__list {
+  border-left-color: rgba(148, 163, 184, 0.28);
+}
+
 table th,
 table td {
   padding: 0.88rem;

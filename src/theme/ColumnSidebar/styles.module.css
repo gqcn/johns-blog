@@ -54,16 +54,3 @@
 .mobileFrame :global(.menu__caret) {
   margin-top: 0.2rem;
 }
-
-.frame :global(.menu__list .menu__list),
-.mobileFrame :global(.menu__list .menu__list) {
-  margin-top: 0.15rem;
-  margin-left: 0.4rem;
-  padding-left: 0.45rem;
-  border-left: 1px solid rgba(47, 128, 237, 0.18);
-}
-
-html[data-theme='dark'] .frame :global(.menu__list .menu__list),
-html[data-theme='dark'] .mobileFrame :global(.menu__list .menu__list) {
-  border-left-color: rgba(37, 194, 160, 0.28);
-}

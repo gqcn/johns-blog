@@ -69,6 +69,43 @@
   font-weight: 600;
 }
 
+.actionBtnPracticeActive {
+  color: #b45309;
+  background: #fffbeb;
+  border-color: #f59e0b;
+  font-weight: 600;
+}
+
+.actionBtnPracticeActive:hover {
+  color: #92400e;
+  background: #fef3c7;
+  border-color: #d97706;
+}
+
+.toolbarStarIcon {
+  color: #d97706;
+}
+
+.toolbarStarIconActive {
+  color: #d97706;
+  fill: #f59e0b;
+}
+
+.actionBtnCount {
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #92400e;
+  background: #fef3c7;
+  border-radius: 999px;
+}
+
+.actionBtnPracticeActive .actionBtnCount {
+  color: #ffffff;
+  background: #d97706;
+}
+
 .actionBtn:focus-visible {
   outline: 2px solid var(--ifm-color-primary);
   outline-offset: 2px;
@@ -115,6 +152,14 @@
   background: #9ca3af;
 }
 
+.legendStar {
+  width: 12.5px;
+  height: 12.5px;
+  color: #d97706;
+  fill: #f59e0b;
+  flex-shrink: 0;
+}
+
 /* ==================== 篇章快速聚焦筛选栏 ==================== */
 
 .chapterBar {
@@ -148,10 +193,15 @@
     box-shadow 140ms ease;
 }
 
-.chapterTab:hover {
+.chapterTab:hover:not(:disabled) {
   color: #1e293b;
   background: #f1f5f9;
   border-color: #cbd5e1;
+}
+
+.chapterTabDisabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .chapterTab:focus-visible {
@@ -612,6 +662,19 @@
   box-shadow: 0 3px 10px rgb(47 128 237 / 12%);
 }
 
+/* 实践重点文章：在保留蓝/灰关联语义前提下增加柔和暖金质感 */
+.leafPractice {
+  background: linear-gradient(90deg, #fffdf5 0%, #ffffff 42%);
+}
+
+.leafPractice:hover {
+  background: linear-gradient(90deg, #fffbeb 0%, #f8fbff 50%);
+}
+
+.leafPracticeUnlinked {
+  background: linear-gradient(90deg, #faf8f2 0%, #f4f5f7 45%);
+}
+
 .leafHeader {
   display: flex;
   align-items: flex-start;
@@ -633,8 +696,32 @@
   color: #1366d6;
 }
 
-.leafLinked:hover .leafTitle {
+.leafLinked:hover .leafTitleText {
   text-decoration: underline;
+}
+
+.practiceBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 5px;
+  vertical-align: -0.14em;
+  text-decoration: none;
+}
+
+.practiceStarIcon {
+  width: 13.5px;
+  height: 13.5px;
+  color: #d97706;
+  fill: #f59e0b;
+  stroke-width: 1.9;
+  flex-shrink: 0;
+}
+
+.practiceBadgeUnlinked .practiceStarIcon {
+  color: #b45309;
+  fill: #fcd34d;
+  opacity: 0.78;
 }
 
 .leafLinked .leafSummary {
@@ -753,7 +840,9 @@
 
 .hoverPopoverHeader {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 6px;
   margin-bottom: 5px;
 }
 
@@ -777,6 +866,28 @@
   color: #64748b;
   background: #f1f5f9;
   border: 1px solid #e2e8f0;
+}
+
+.hoverPopoverBadgePractice {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #b45309;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 999px;
+}
+
+.hoverPopoverStarIcon {
+  width: 11px;
+  height: 11px;
+  color: #d97706;
+  fill: #f59e0b;
+  flex-shrink: 0;
 }
 
 .hoverPopoverTitle {

@@ -1,0 +1,29 @@
+.menuExternalLink {
+  align-items: center;
+}
+
+.practiceLabel {
+  display: inline;
+}
+
+.practiceStar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 5px;
+  vertical-align: -0.14em;
+}
+
+.practiceStarIcon {
+  width: 12.5px;
+  height: 12.5px;
+  color: #d97706;
+  fill: #f59e0b;
+  stroke-width: 1.9;
+  flex-shrink: 0;
+}
+
+html[data-theme='dark'] .practiceStarIcon {
+  color: #fbbf24;
+  fill: #f59e0b;
+}
