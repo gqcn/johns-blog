@@ -5,6 +5,7 @@ const {
   isCategoryListMarkdown,
   loadArticleDates,
   resolveArticleDates,
+  shanghaiDay,
 } = require('./article-dates');
 
 const SITE_URL = 'https://johng.cn';
@@ -1139,6 +1140,280 @@ function permalinkToMdPath(outDir, permalink) {
   return path.join(outDir, `${rel}.md`);
 }
 
+const HOMEPAGE_COLUMN_HOME = '/ai/thousand-gpu-cluster-knowledge-graph';
+
+const HOMEPAGE_RECENT_TABS = [
+  {
+    id: 'all',
+    label: '全部',
+    match: () => true,
+  },
+  {
+    id: 'cluster',
+    label: '千卡集群实战',
+    match: (doc) => doc.isThousandGpu,
+  },
+  {
+    id: 'ai-app',
+    label: 'AI 应用',
+    match: (doc) =>
+      doc.relSource.startsWith('docs/docs/1000-AI技术/200-应用开发/'),
+  },
+  {
+    id: 'infra-cloud',
+    label: '基建与云原生',
+    match: (doc) =>
+      (!doc.isThousandGpu &&
+        doc.section === 'AI技术' &&
+        !doc.relSource.startsWith('docs/docs/1000-AI技术/200-应用开发/')) ||
+      doc.section === '云原生' ||
+      doc.section === '可观测性',
+  },
+];
+
+function isHomepageFeedIndexPage(doc) {
+  if (doc.isCategoryIndex) {
+    return true;
+  }
+  return /<DocCardList\b|<MindMap\b/.test(doc.rawBody || '');
+}
+
+function extractPlainExcerpt(doc, maxLen = 110) {
+  const rawDesc = String(doc.description || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (rawDesc) {
+    return rawDesc.length > maxLen
+      ? `${rawDesc.slice(0, maxLen).trimEnd()}…`
+      : rawDesc;
+  }
+  const source = String(doc.rawBody || '').split(/<!--\s*truncate\s*-->/i)[0];
+  const stripped = source
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/^import\s+[^\r\n]+$/gm, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/!\[[^\]]*\]\(<[^>]*>\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/^#{1,6}\s+.*$/gm, ' ')
+    .replace(/^>\s?/gm, '')
+    .replace(/[*_`~]/g, '');
+
+  const firstParagraph = stripped
+    .split(/\r?\n\s*\r?\n/)
+    .map((p) => p.replace(/\s+/g, ' ').trim())
+    .find((p) => p.length >= 12);
+  if (!firstParagraph) {
+    return '';
+  }
+  return firstParagraph.length > maxLen
+    ? `${firstParagraph.slice(0, maxLen).trimEnd()}…`
+    : firstParagraph;
+}
+
+function resolveHomepageEffectiveDate(doc) {
+  if (doc.updatedAt || doc.publishedAt) {
+    return doc.updatedAt || doc.publishedAt;
+  }
+  try {
+    const stat = fs.statSync(doc.absSource);
+    return shanghaiDay(stat.mtime.toISOString()) || '';
+  } catch {
+    return '';
+  }
+}
+
+function classifyHomepageDoc(doc) {
+  if (doc.isThousandGpu) {
+    return {
+      category: '千卡集群实战',
+      subCategory: doc.categoryPath[doc.categoryPath.length - 1] || '专栏文章',
+      tone: 'cluster',
+    };
+  }
+  if (doc.relSource.startsWith('docs/docs/1000-AI技术/200-应用开发/')) {
+    const sub = doc.categoryPath[2];
+    const leaf = doc.categoryPath[3];
+    return {
+      category: sub ? `AI技术 · ${sub}` : 'AI技术 · 应用开发',
+      subCategory: leaf || (sub ? '应用开发' : ''),
+      tone: 'ai-app',
+    };
+  }
+  if (doc.section === 'AI技术') {
+    const sub = doc.categoryPath[1];
+    return {
+      category: sub ? `AI技术 · ${sub}` : 'AI技术',
+      subCategory: doc.categoryPath[2] || '',
+      tone: 'infra',
+    };
+  }
+  return {
+    category: doc.section || '技术文档',
+    subCategory: doc.categoryPath[1] || '',
+    tone:
+      doc.section === '云原生' || doc.section === '可观测性'
+        ? 'infra'
+        : 'other',
+  };
+}
+
+function buildHomepageColumn(knowledgeGraph, docsList) {
+  const publishedPermalinks = new Set(docsList.map((d) => d.permalink));
+  const thousandGpuByTitle = new Map();
+  let columnHomeDoc = null;
+  for (const doc of docsList) {
+    if (doc.permalink === HOMEPAGE_COLUMN_HOME) {
+      columnHomeDoc = doc;
+    }
+    if (doc.isThousandGpu) {
+      thousandGpuByTitle.set(doc.title.trim(), doc);
+    }
+  }
+
+  function inspectChapterLeaves(node, acc) {
+    if (!node.children || node.children.length === 0) {
+      acc.totalCount += 1;
+      if (node.href) {
+        const normalized = normalizePermalink(node.href);
+        if (publishedPermalinks.has(normalized)) {
+          acc.liveCount += 1;
+          if (!acc.firstLiveHref) {
+            acc.firstLiveHref = normalized;
+          }
+        }
+      }
+      return acc;
+    }
+    for (const child of node.children) {
+      inspectChapterLeaves(child, acc);
+    }
+    return acc;
+  }
+
+  const rawChapters = Array.isArray(knowledgeGraph?.children)
+    ? knowledgeGraph.children
+    : [];
+
+  let totalLive = 0;
+  let totalPlanned = 0;
+
+  const chapters = rawChapters.map((chapter, idx) => {
+    const stats = inspectChapterLeaves(chapter, {
+      liveCount: 0,
+      totalCount: 0,
+      firstLiveHref: null,
+    });
+    totalLive += stats.liveCount;
+    totalPlanned += stats.totalCount;
+
+    const landingDoc = thousandGpuByTitle.get(String(chapter.title || '').trim());
+    const href =
+      (landingDoc && landingDoc.permalink) ||
+      stats.firstLiveHref ||
+      HOMEPAGE_COLUMN_HOME;
+
+    let status = 'plan';
+    if (stats.totalCount > 0 && stats.liveCount >= stats.totalCount) {
+      status = 'done';
+    } else if (stats.liveCount > 0) {
+      status = 'wip';
+    }
+
+    const cleanTitle = String(chapter.title || '')
+      .replace(/^[一二三四五六七八九十百]+[、.．]\s*/, '')
+      .trim();
+
+    return {
+      id: chapter.id || `c${idx + 1}`,
+      index: idx + 1,
+      code: `CHAPTER ${String(idx + 1).padStart(2, '0')}`,
+      title: cleanTitle,
+      summary: String(chapter.summary || '').trim(),
+      href,
+      liveCount: stats.liveCount,
+      totalCount: stats.totalCount,
+      status,
+    };
+  });
+
+  return {
+    title:
+      columnHomeDoc?.title ||
+      'AI Infra千卡集群实战：从智算集群建设到云原生训推平台研发',
+    subtitle:
+      columnHomeDoc?.description ||
+      String(knowledgeGraph?.summary || '').trim(),
+    href: HOMEPAGE_COLUMN_HOME,
+    liveCount: totalLive,
+    totalCount: totalPlanned,
+    chapters,
+  };
+}
+
+function buildHomepageData({knowledgeGraph, docsList, blogList}) {
+  const publicDocs = docsList.filter((d) => !d.isCategoryIndex);
+  const feedDocs = docsList
+    .filter((d) => !isHomepageFeedIndexPage(d))
+    .map((d) => ({
+      doc: d,
+      effectiveDate: resolveHomepageEffectiveDate(d),
+    }))
+    .sort((a, b) => {
+      if (b.effectiveDate !== a.effectiveDate) {
+        return b.effectiveDate.localeCompare(a.effectiveDate);
+      }
+      const pubA = a.doc.publishedAt || '';
+      const pubB = b.doc.publishedAt || '';
+      if (pubB !== pubA) {
+        return pubB.localeCompare(pubA);
+      }
+      return compareRelPaths(b.doc.relSource, a.doc.relSource);
+    });
+
+  const toArticleItem = ({doc, effectiveDate}) => {
+    const meta = classifyHomepageDoc(doc);
+    return {
+      title: doc.title,
+      permalink: doc.permalink,
+      excerpt: extractPlainExcerpt(doc, 110),
+      category: meta.category,
+      subCategory: meta.subCategory,
+      tone: meta.tone,
+      date: effectiveDate,
+    };
+  };
+
+  const recentTabs = HOMEPAGE_RECENT_TABS.map((tab) => ({
+    id: tab.id,
+    label: tab.label,
+    articles: feedDocs
+      .filter((entry) => tab.match(entry.doc))
+      .slice(0, 6)
+      .map(toArticleItem),
+  }));
+
+  const recentBlogs = blogList.slice(0, 6).map((post) => ({
+    title: post.title,
+    permalink: post.permalink,
+    excerpt: extractPlainExcerpt(post, 90),
+    date: post.publishedAt || post.updatedAt || '',
+  }));
+
+  const sectionCount = new Set(publicDocs.map((d) => d.section)).size;
+
+  return {
+    stats: {
+      docCount: publicDocs.length,
+      blogCount: blogList.length,
+      sectionCount,
+    },
+    column: buildHomepageColumn(knowledgeGraph, docsList),
+    recentTabs,
+    recentBlogs,
+  };
+}
+
 function aiReadyPlugin(context) {
   const siteDir = context.siteDir;
   let collectedDocs = [];
@@ -1458,11 +1733,18 @@ function aiReadyPlugin(context) {
           updatedAt: d.updatedAt,
         }));
 
+      const homepage = buildHomepageData({
+        knowledgeGraph: loadKnowledgeGraph(),
+        docsList,
+        blogList,
+      });
+
       actions.setGlobalData({
         totalDocuments: collectedDocs.length,
         totalArticles: articlesOnly.length,
         sectionCounts,
         recentArticles,
+        homepage,
       });
     },
 
