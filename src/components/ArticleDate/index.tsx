@@ -57,16 +57,21 @@ function dayFromFrontMatter(value: unknown): string | undefined {
 export function resolveDocDates(
   git: ArticleGitDate | undefined,
   frontMatter: {date?: unknown; last_update?: {date?: unknown}},
-): {updated?: string} {
+): {published?: string; updated?: string} {
+  const fmPublished = dayFromFrontMatter(frontMatter.date);
+  const fmUpdated = dayFromFrontMatter(frontMatter.last_update?.date);
+  const gitPublished = git && !git.bornInSnapshot ? git.published : undefined;
+  const gitUpdated = git?.updated;
+
+  const updated = fmUpdated ?? gitUpdated ?? fmPublished;
+  const rawPublished = fmPublished ?? gitPublished ?? fmUpdated ?? gitUpdated;
   const published =
-    dayFromFrontMatter(frontMatter.date) ??
-    (git && !git.bornInSnapshot ? git.published : undefined);
-  const updated =
-    dayFromFrontMatter(frontMatter.last_update?.date) ?? git?.updated;
-  // The corner shows one day: the last content edit. A page that was never
-  // edited after it appeared still uses that first day as the update day.
-  const day = updated ?? published;
-  return day ? {updated: day} : {};
+    rawPublished && updated && rawPublished > updated ? updated : rawPublished;
+
+  return {
+    ...(published ? {published} : {}),
+    ...(updated ? {updated} : {}),
+  };
 }
 
 function DateTime({day}: {day: string}) {
@@ -83,13 +88,13 @@ function isHeading(el: Element): el is HTMLElement {
 
 /**
  * Align only when the body actually opens with a heading.
- * A later heading must not pull the date down through the opening paragraphs.
+ * A later heading must not pull the chip down through the opening paragraphs.
  */
 function findLeadingHeading(
   scope: HTMLElement,
   chip: HTMLElement,
 ): HTMLElement | null {
-  for (const child of scope.children) {
+  for (const child of Array.from(scope.children)) {
     if (!(child instanceof HTMLElement) || child === chip) {
       continue;
     }
@@ -149,27 +154,40 @@ function useAlignTopWithHeading(
   }, [ref]);
 }
 
-function ArticleDateChip({updated}: {updated?: string}): JSX.Element | null {
+function ArticleDateChip({
+  updated,
+  actions,
+}: {
+  updated?: string;
+  actions?: React.ReactNode;
+}): JSX.Element | null {
   const ref = useRef<HTMLDivElement>(null);
   useAlignTopWithHeading(ref);
 
-  if (!updated) {
+  if (!updated && !actions) {
     return null;
   }
 
   return (
     <div ref={ref} className={`${styles.corner} articleDateCorner`}>
       <div className={styles.chip}>
-        <Calendar
-          className={styles.icon}
-          size={14}
-          strokeWidth={1.75}
-          aria-hidden="true"
-        />
-        <span className={styles.item}>
-          <span className={styles.label}>发布于</span>
-          <DateTime day={updated} />
-        </span>
+        {updated && (
+          <span
+            className={styles.datePart}
+            data-tooltip={`发布于 ${updated}`}
+            aria-label={`发布于 ${updated}`}
+            tabIndex={0}>
+            <Calendar
+              className={styles.icon}
+              size={13.5}
+              strokeWidth={1.85}
+              aria-hidden="true"
+            />
+            <DateTime day={updated} />
+          </span>
+        )}
+        {updated && actions && <span className={styles.sep} aria-hidden="true" />}
+        {actions}
       </div>
     </div>
   );
@@ -177,8 +195,10 @@ function ArticleDateChip({updated}: {updated?: string}): JSX.Element | null {
 
 export default function ArticleDate({
   updated,
+  actions,
 }: {
   updated?: string;
+  actions?: React.ReactNode;
 }): JSX.Element | null {
-  return <ArticleDateChip updated={updated} />;
+  return <ArticleDateChip updated={updated} actions={actions} />;
 }

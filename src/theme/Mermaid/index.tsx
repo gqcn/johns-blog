@@ -245,7 +245,13 @@ function MermaidRenderer({value}: Props): ReactNode {
   const renderResult = useMermaidRenderResult({text: value});
 
   if (renderResult === null) {
-    return null;
+    return (
+      <figure className={styles.fallback} data-mermaid-source="true">
+        <pre className={styles.fallbackCode}>
+          <code className="language-mermaid">{value}</code>
+        </pre>
+      </figure>
+    );
   }
 
   const openViewer = (event: MouseEvent<HTMLDivElement>) => {
@@ -279,6 +285,9 @@ function MermaidRenderer({value}: Props): ReactNode {
     <>
       <div className={styles.preview} onClick={openViewer}>
         <MermaidRenderResult renderResult={renderResult} />
+        <pre className={styles.srOnly} data-mermaid-source="true">
+          <code className="language-mermaid">{value}</code>
+        </pre>
         <button
           ref={expandButtonRef}
           type="button"

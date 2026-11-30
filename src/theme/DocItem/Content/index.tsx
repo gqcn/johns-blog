@@ -17,6 +17,7 @@ import ArticleDate, {
   useArticleGitDate,
   useIsCategoryListPage,
 } from '@site/src/components/ArticleDate';
+import CopyMarkdownButton from '@site/src/components/CopyMarkdownButton';
 
 /**
  Title can be declared inside md content or declared through
@@ -45,11 +46,19 @@ function DocArticleDate(): JSX.Element | null {
   if (isCategoryList) {
     return null;
   }
+  const isHidden = metadata.source.startsWith('@site/docs/hidden/');
   const dates = resolveDocDates(git, frontMatter);
-  if (!dates.updated) {
+  const copyAction = !isHidden ? (
+    <CopyMarkdownButton
+      permalink={metadata.permalink}
+      title={metadata.title}
+      variant="inline-icon"
+    />
+  ) : undefined;
+  if (!dates.updated && !copyAction) {
     return null;
   }
-  return <ArticleDate updated={dates.updated} />;
+  return <ArticleDate updated={dates.updated} actions={copyAction} />;
 }
 
 export default function DocItemContent({children}: Props): JSX.Element {

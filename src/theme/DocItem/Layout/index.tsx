@@ -1,5 +1,6 @@
 import React from 'react';
 import clsx from 'clsx';
+import Head from '@docusaurus/Head';
 import {useWindowSize} from '@docusaurus/theme-common';
 import {useDoc} from '@docusaurus/plugin-content-docs/client';
 import DocItemPaginator from '@theme/DocItem/Paginator';
@@ -12,6 +13,16 @@ import DocItemContent from '@theme/DocItem/Content';
 import DocBreadcrumbs from '@theme/DocBreadcrumbs';
 import ContentVisibility from '@theme/ContentVisibility';
 import type {Props} from '@theme/DocItem/Layout';
+import StructuredData from '@site/src/components/StructuredData';
+import {
+  resolveDocDates,
+  useArticleGitDate,
+  useIsCategoryListPage,
+} from '@site/src/components/ArticleDate';
+import {
+  thousandGpuDocIdPrefix,
+  thousandGpuHomePath,
+} from '@site/src/thousandGpuColumn';
 import {
   DesktopTOCPanel,
   DesktopTOCReopenButton,
@@ -20,6 +31,135 @@ import {
 } from '../../TOC/DesktopCollapse';
 
 import styles from './styles.module.css';
+
+const SITE_URL = 'https://johng.cn';
+const AUTHOR = {
+  '@type': 'Person',
+  name: 'John Guo',
+  url: `${SITE_URL}/aboutme`,
+};
+
+function normalizePermalink(permalink: string): string {
+  return permalink.length > 1 && permalink.endsWith('/')
+    ? permalink.slice(0, -1)
+    : permalink;
+}
+
+function normalizeKeywords(raw: unknown): string[] {
+  if (!raw) {
+    return [];
+  }
+  if (Array.isArray(raw)) {
+    return raw.map((item) => String(item).trim()).filter(Boolean);
+  }
+  if (typeof raw === 'string') {
+    return raw
+      .split(/[,，]/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function extractArticleSection(source: string): string {
+  const rel = source.replace(/^@site\/docs\/docs\//, '');
+  const firstSegment = rel.split('/')[0] || '';
+  return firstSegment.replace(/^\d+\s*[-_.\s]\s*/, '').trim() || '技术文档';
+}
+
+function DocSeoHead(): JSX.Element {
+  const {metadata, frontMatter} = useDoc();
+  const git = useArticleGitDate(metadata.source);
+  const isCategoryList = useIsCategoryListPage(metadata.source);
+
+  const isHidden = metadata.source.startsWith('@site/docs/hidden/');
+  if (isHidden) {
+    return (
+      <Head>
+        <meta name="robots" content="noindex, nofollow, noarchive" />
+      </Head>
+    );
+  }
+
+  const permalink = normalizePermalink(metadata.permalink);
+  const canonicalUrl = `${SITE_URL}${permalink}`;
+  const markdownUrl = `${canonicalUrl}.md`;
+  const dates = resolveDocDates(git, frontMatter);
+  const section = extractArticleSection(metadata.source);
+  const keywords = normalizeKeywords(frontMatter.keywords);
+  const isThousandGpu =
+    metadata.id.startsWith(thousandGpuDocIdPrefix) ||
+    permalink === thousandGpuHomePath ||
+    permalink.startsWith('/ai/thousand-gpu-cluster/');
+
+  if (isCategoryList) {
+    return (
+      <Head>
+        <link
+          rel="alternate"
+          type="text/markdown"
+          href={markdownUrl}
+          title={`${metadata.title} (Markdown)`}
+        />
+      </Head>
+    );
+  }
+
+  const structuredData: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'TechArticle',
+    headline: metadata.title,
+    description: metadata.description || frontMatter.description || metadata.title,
+    url: canonicalUrl,
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': canonicalUrl,
+    },
+    author: AUTHOR,
+    publisher: AUTHOR,
+    inLanguage: 'zh-CN',
+    articleSection: section,
+  };
+
+  if (dates.published) {
+    structuredData.datePublished = dates.published;
+  }
+  if (dates.updated) {
+    structuredData.dateModified = dates.updated;
+  }
+  if (keywords.length > 0) {
+    structuredData.keywords = keywords;
+  }
+  if (isThousandGpu) {
+    structuredData.isPartOf = {
+      '@type': 'CreativeWorkSeries',
+      name: '专栏：AI Infra 千卡集群实战',
+      url: `${SITE_URL}${thousandGpuHomePath}`,
+    };
+  }
+
+  return (
+    <>
+      <Head>
+        <link
+          rel="alternate"
+          type="text/markdown"
+          href={markdownUrl}
+          title={`${metadata.title} (Markdown)`}
+        />
+        <meta property="og:type" content="article" />
+        <meta property="article:section" content={section} />
+        {dates.published && (
+          <meta property="article:published_time" content={dates.published} />
+        )}
+        {dates.updated && (
+          <meta property="article:modified_time" content={dates.updated} />
+        )}
+      </Head>
+      <StructuredData data={structuredData} />
+    </>
+  );
+}
 
 function useDocTOC() {
   const {frontMatter, toc} = useDoc();
@@ -51,6 +191,7 @@ export default function DocItemLayout({children}: Props): JSX.Element {
 
   return (
     <div className={clsx('row', styles.docItemRow)}>
+      <DocSeoHead />
       <div
         className={clsx(
           'col',

@@ -2,8 +2,17 @@ const {execFileSync} = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-const COMMIT_LINE = /^---(\d{4}-\d{2}-\d{2}T[^\t]*)\t(.*)$/;
+const COMMIT_LINE = /^---([0-9a-f]{7,40})\t(\d{4}-\d{2}-\d{2}T[^\t]*)\t(.*)$/;
 const SNAPSHOT_SUBJECT = 'reinit';
+
+/**
+ * Commits that touched many articles purely for metadata/tooling backfills
+ * (not real content edits) are ignored so article timestamps stay accurate.
+ */
+const IGNORED_BULK_COMMITS = new Set([
+  // 2026-11-13: backfilled frontmatter `last_update.date` across 372 files.
+  '00ae58ddf7b8a5f9ba78f4d21f6327533bef0767',
+]);
 
 function shanghaiDay(iso) {
   const date = new Date(iso);
@@ -24,13 +33,49 @@ function isArticlePath(filePath) {
   return filePath.endsWith('.md') || filePath.endsWith('.mdx');
 }
 
+function dayFromFrontMatter(value) {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime())
+      ? undefined
+      : value.toISOString().slice(0, 10);
+  }
+  if (typeof value === 'string') {
+    const match = /^(\d{4}-\d{2}-\d{2})/.exec(value.trim());
+    return match ? match[1] : undefined;
+  }
+  return undefined;
+}
+
+function parseFrontMatterDates(content) {
+  const normalized = content.replace(/^\uFEFF/, '');
+  if (!normalized.startsWith('---')) {
+    return {};
+  }
+  const end = normalized.indexOf('\n---', 3);
+  if (end === -1) {
+    return {};
+  }
+  const fm = normalized.slice(3, end);
+  const dateMatch = /^date:\s*["']?(\d{4}-\d{2}-\d{2})/m.exec(fm);
+  const lastUpdateMatch =
+    /^last_update:\s*\r?\n(?:[ \t]+[^\r\n]+\r?\n)*?[ \t]+date:\s*["']?(\d{4}-\d{2}-\d{2})/m.exec(
+      fm,
+    );
+  const slugMatch = /^slug:\s*["']?([^"'\r\n]+)["']?/m.exec(fm);
+  return {
+    date: dateMatch ? dateMatch[1] : undefined,
+    lastUpdate: lastUpdateMatch ? lastUpdateMatch[1] : undefined,
+    slug: slugMatch ? slugMatch[1].trim() : undefined,
+  };
+}
+
 /**
  * `git log --name-status` is newest-first. Renames are followed so a moved
  * article keeps the dates of its earlier path. A pure rename (R100) does not
  * count as a content edit.
  *
  * The 2026-09-18 `reinit` commit replaced earlier history, so that commit is not
- * a real publish or edit date.
+ * a real publish or edit date. Bulk metadata backfill commits are skipped.
  */
 function parseGitLog(output) {
   const dates = {};
@@ -42,7 +87,7 @@ function parseGitLog(output) {
   }
 
   function touch(filePath) {
-    if (!current || !isArticlePath(filePath)) {
+    if (!current || current.ignored || !isArticlePath(filePath)) {
       return;
     }
     const id = fileId(filePath);
@@ -77,9 +122,15 @@ function parseGitLog(output) {
     }
     const commit = COMMIT_LINE.exec(line);
     if (commit) {
-      const day = shanghaiDay(commit[1]);
+      const hash = commit[1];
+      const day = shanghaiDay(commit[2]);
       current = day
-        ? {day, snapshot: commit[2].trim() === SNAPSHOT_SUBJECT}
+        ? {
+            hash,
+            day,
+            snapshot: commit[3].trim() === SNAPSHOT_SUBJECT,
+            ignored: IGNORED_BULK_COMMITS.has(hash),
+          }
         : undefined;
       continue;
     }
@@ -190,7 +241,13 @@ function findCategoryListPages(siteDir) {
   return listPages;
 }
 
+let cachedSiteDir;
+let cachedGitDates;
+
 function loadArticleDates(siteDir) {
+  if (cachedSiteDir === siteDir && cachedGitDates) {
+    return cachedGitDates;
+  }
   try {
     const output = execFileSync(
       'git',
@@ -199,7 +256,7 @@ function loadArticleDates(siteDir) {
         'core.quotepath=false',
         'log',
         '--name-status',
-        '--pretty=format:---%cI%x09%s',
+        '--pretty=format:---%H%x09%cI%x09%s',
         '--',
         'docs',
         'blog',
@@ -210,7 +267,9 @@ function loadArticleDates(siteDir) {
         maxBuffer: 64 * 1024 * 1024,
       },
     );
-    return parseGitLog(output);
+    cachedSiteDir = siteDir;
+    cachedGitDates = parseGitLog(output);
+    return cachedGitDates;
   } catch (error) {
     console.warn(
       `[article-dates] 无法从 Git 读取文章日期：${
@@ -219,6 +278,104 @@ function loadArticleDates(siteDir) {
     );
     return {};
   }
+}
+
+/**
+ * Resolve canonical `{published, updated}` dates (YYYY-MM-DD) for a doc/blog file.
+ */
+function resolveArticleDates(git, frontMatter = {}, fallbackFileDate) {
+  const fmPublished =
+    dayFromFrontMatter(frontMatter.date) || dayFromFrontMatter(fallbackFileDate);
+  const fmUpdated = dayFromFrontMatter(
+    frontMatter.last_update && frontMatter.last_update.date,
+  );
+  const gitPublished = git && !git.bornInSnapshot ? git.published : undefined;
+  const gitUpdated = git ? git.updated : undefined;
+
+  const updated = fmUpdated || gitUpdated || fmPublished;
+  const published = fmPublished || gitPublished || fmUpdated || gitUpdated;
+
+  // Ensure published <= updated when both exist
+  if (published && updated && published > updated) {
+    return {published: updated, updated};
+  }
+  return {
+    ...(published ? {published} : {}),
+    ...(updated ? {updated} : {}),
+  };
+}
+
+function normalizePermalink(slug, isBlog) {
+  if (!slug) {
+    return undefined;
+  }
+  let clean = slug.trim();
+  if (isBlog) {
+    clean = clean.replace(/^\/+/, '');
+    clean = clean.startsWith('blog/') ? `/${clean}` : `/blog/${clean}`;
+  } else if (!clean.startsWith('/')) {
+    clean = `/${clean}`;
+  }
+  return clean.length > 1 && clean.endsWith('/') ? clean.slice(0, -1) : clean;
+}
+
+/**
+ * Scan docs/ and blog/ to build:
+ * - `permalinkDates`: permalink -> { published, updated }
+ * - `hiddenPermalinks`: Set of all permalinks sourced from `docs/hidden/**`
+ * Shared by sitemap `createSitemapItems` so sitemap lastmod & hidden exclusion
+ * stay 100% consistent with `article-dates` and `ai-ready`.
+ */
+function buildSitemapMetadata(siteDir) {
+  const gitDates = loadArticleDates(siteDir);
+  const permalinkDates = new Map();
+  const hiddenPermalinks = new Set();
+
+  for (const file of walkMarkdown(path.join(siteDir, 'docs'), [])) {
+    const rel = path.relative(siteDir, file).split(path.sep).join('/');
+    const content = fs.readFileSync(file, 'utf8');
+    const fm = parseFrontMatterDates(content);
+    const permalink = normalizePermalink(fm.slug, false);
+    if (!permalink) {
+      continue;
+    }
+    if (rel.startsWith('docs/hidden/')) {
+      hiddenPermalinks.add(permalink);
+      continue;
+    }
+    const resolved = resolveArticleDates(gitDates[rel], {
+      date: fm.date,
+      last_update: fm.lastUpdate ? {date: fm.lastUpdate} : undefined,
+    });
+    if (resolved.updated) {
+      permalinkDates.set(permalink, resolved);
+    }
+  }
+
+  for (const file of walkMarkdown(path.join(siteDir, 'blog'), [])) {
+    const rel = path.relative(siteDir, file).split(path.sep).join('/');
+    const content = fs.readFileSync(file, 'utf8');
+    const fm = parseFrontMatterDates(content);
+    const base = path.basename(file);
+    const fileDateMatch = /^(\d{4}-\d{2}-\d{2})/.exec(base);
+    const permalink = normalizePermalink(fm.slug, true);
+    if (!permalink) {
+      continue;
+    }
+    const resolved = resolveArticleDates(
+      gitDates[rel],
+      {
+        date: fm.date,
+        last_update: fm.lastUpdate ? {date: fm.lastUpdate} : undefined,
+      },
+      fileDateMatch ? fileDateMatch[1] : undefined,
+    );
+    if (resolved.updated) {
+      permalinkDates.set(permalink, resolved);
+    }
+  }
+
+  return {permalinkDates, hiddenPermalinks};
 }
 
 function articleDatesPlugin(context) {
@@ -244,3 +401,6 @@ module.exports.parseGitLog = parseGitLog;
 module.exports.shanghaiDay = shanghaiDay;
 module.exports.isCategoryListMarkdown = isCategoryListMarkdown;
 module.exports.findCategoryListPages = findCategoryListPages;
+module.exports.loadArticleDates = loadArticleDates;
+module.exports.resolveArticleDates = resolveArticleDates;
+module.exports.buildSitemapMetadata = buildSitemapMetadata;

@@ -1,0 +1,297 @@
+/* Standalone variant (used in blog post header) */
+.pill {
+  display: inline-flex;
+  align-items: stretch;
+  height: 28px;
+  border: 1px solid rgba(23, 43, 77, 0.12);
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(23, 43, 77, 0.04);
+  font-size: 12.5px;
+  line-height: 1;
+  overflow: visible;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.pill:hover {
+  border-color: rgba(47, 128, 237, 0.4);
+  box-shadow: 0 1px 2px rgba(47, 128, 237, 0.08);
+}
+
+.pillCopied {
+  border-color: rgba(22, 163, 74, 0.4);
+  background: rgba(240, 253, 244, 0.96);
+}
+
+.copyBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  padding: 0 0.58rem;
+  border: 0;
+  border-radius: 6px 0 0 6px;
+  background: transparent;
+  color: #3d4f6f;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+}
+
+.copyBtn:hover {
+  color: var(--ifm-color-primary);
+  background: rgba(47, 128, 237, 0.05);
+}
+
+.copyBtn:disabled {
+  cursor: wait;
+  opacity: 0.8;
+}
+
+/* Inline icon-only variant (embedded seamlessly inside the top-right date chip) */
+.inlineGroup {
+  display: inline-flex;
+  align-items: stretch;
+  height: 100%;
+}
+
+.inlineIconBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #505f79;
+  cursor: pointer;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease;
+}
+
+/* If the chip has no date segment, round the left edge of the copy button */
+.inlineGroup:first-child .inlineIconBtn {
+  border-radius: 999px 0 0 999px;
+}
+
+.inlineIconBtn:hover {
+  color: var(--ifm-color-primary);
+  background: rgba(47, 128, 237, 0.07);
+}
+
+.inlineIconBtn:disabled {
+  cursor: wait;
+  opacity: 0.8;
+}
+
+.inlineIconBtnCopied {
+  background: rgba(22, 163, 74, 0.1);
+}
+
+.inlineIconBtnError {
+  color: #dc2626;
+}
+
+.inlineRawLink {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  padding: 0 2px 0 0;
+  border-radius: 0 999px 999px 0;
+  color: #6b778c !important;
+  text-decoration: none !important;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease;
+}
+
+.inlineRawLink:hover {
+  color: var(--ifm-color-primary) !important;
+  background: rgba(47, 128, 237, 0.07);
+}
+
+/* Instant zero-delay tooltips for icon buttons (right-aligned so they never overflow viewport) */
+.inlineIconBtn::after,
+.inlineRawLink::after,
+.rawLink::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 7px);
+  right: -2px;
+  z-index: 60;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: #172b4d;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(23, 43, 77, 0.22);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 80ms ease 0ms, visibility 0ms linear 80ms;
+}
+
+.inlineIconBtn::before,
+.inlineRawLink::before,
+.rawLink::before {
+  content: '';
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  border: 5px solid transparent;
+  border-bottom-color: #172b4d;
+  border-top: 0;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 80ms ease 0ms, visibility 0ms linear 80ms;
+}
+
+.inlineIconBtnCopied::after {
+  background: #15803d;
+}
+
+.inlineIconBtnCopied::before {
+  border-bottom-color: #15803d;
+}
+
+.inlineIconBtnError::after {
+  background: #b91c1c;
+}
+
+.inlineIconBtnError::before {
+  border-bottom-color: #b91c1c;
+}
+
+.inlineIconBtn:hover::after,
+.inlineIconBtn:hover::before,
+.inlineIconBtn:focus-visible::after,
+.inlineIconBtn:focus-visible::before,
+.inlineIconBtn[data-tooltip-force='true']::after,
+.inlineIconBtn[data-tooltip-force='true']::before,
+.inlineRawLink:hover::after,
+.inlineRawLink:hover::before,
+.inlineRawLink:focus-visible::after,
+.inlineRawLink:focus-visible::before,
+.rawLink:hover::after,
+.rawLink:hover::before,
+.rawLink:focus-visible::after,
+.rawLink:focus-visible::before {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 80ms ease 0ms, visibility 0ms linear 0ms;
+}
+
+.copyBtn:focus-visible,
+.rawLink:focus-visible,
+.inlineIconBtn:focus-visible,
+.inlineRawLink:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: -2px;
+}
+
+.icon {
+  flex: 0 0 auto;
+  color: var(--ifm-color-primary);
+  opacity: 0.85;
+}
+
+.copyBtn:hover .icon,
+.inlineIconBtn:hover .icon {
+  opacity: 1;
+}
+
+.iconCopied {
+  color: #16a34a;
+  opacity: 1;
+}
+
+.label {
+  letter-spacing: 0.01em;
+}
+
+.divider {
+  width: 1px;
+  align-self: stretch;
+  margin: 6px 0;
+  background: rgba(23, 43, 77, 0.12);
+  flex: 0 0 auto;
+}
+
+.rawLink {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.48rem;
+  border-radius: 0 6px 6px 0;
+  color: #6b778c !important;
+  text-decoration: none !important;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+}
+
+.rawLink:hover {
+  color: var(--ifm-color-primary) !important;
+  background: rgba(47, 128, 237, 0.05);
+}
+
+.spin {
+  animation: copyMdSpin 800ms linear infinite;
+}
+
+@keyframes copyMdSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 576px) {
+  .pill {
+    height: 27px;
+    font-size: 12px;
+  }
+
+  .copyBtn {
+    padding: 0 0.48rem;
+  }
+
+  .rawLink {
+    padding: 0 0.42rem;
+  }
+
+  .inlineIconBtn,
+  .inlineRawLink {
+    width: 26px;
+  }
+}
+
+@media print {
+  .pill,
+  .inlineGroup,
+  .inlineIconBtn::before,
+  .inlineIconBtn::after,
+  .inlineRawLink::before,
+  .inlineRawLink::after {
+    display: none !important;
+  }
+}

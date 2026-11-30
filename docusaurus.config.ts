@@ -7,6 +7,8 @@ import { themes as prismThemes, type PrismTheme } from 'prism-react-renderer';
 import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly';
 import remarkCjkFriendlyGfmStrikethrough from 'remark-cjk-friendly-gfm-strikethrough/parseOnly';
 import { sidebarItemsGenerator } from './sidebars-base-components';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { buildSitemapMetadata } = require('./src/plugins/article-dates.js');
 
 
 // CommonMark treats CJK letters as neither spaces nor punctuation, so ** fails
@@ -51,6 +53,39 @@ const config: Config = {
   url: 'https://johng.cn/',
   baseUrl: '/',
   trailingSlash: false,
+  i18n: {
+    defaultLocale: 'zh-CN',
+    locales: ['zh-CN'],
+  },
+  headTags: [
+    {
+      tagName: 'link',
+      attributes: {
+        rel: 'alternate',
+        type: 'application/atom+xml',
+        href: 'https://johng.cn/feed.xml',
+        title: "John's Blog Full Atom Feed",
+      },
+    },
+    {
+      tagName: 'link',
+      attributes: {
+        rel: 'alternate',
+        type: 'application/feed+json',
+        href: 'https://johng.cn/feed.json',
+        title: "John's Blog Full JSON Feed",
+      },
+    },
+    {
+      tagName: 'link',
+      attributes: {
+        rel: 'alternate',
+        type: 'text/plain',
+        href: 'https://johng.cn/llms.txt',
+        title: "John's Blog LLMs.txt Index",
+      },
+    },
+  ],
   organizationName: '',
   projectName: '',
   onBrokenLinks: 'warn',
@@ -98,8 +133,56 @@ const config: Config = {
           lastmod: 'date',
           changefreq: 'weekly',
           priority: 0.5,
-          ignorePatterns: ['/hidden/**', '/tags/**', '/search', '/blog/tags/**', '/blog/authors', '/blog/archive'],
+          ignorePatterns: [
+            '/hidden/**',
+            '/goframe/**',
+            '/data-structures-and-algorithms/**',
+            '/tags/**',
+            '/search',
+            '/blog/tags/**',
+            '/blog/authors',
+            '/blog/archive',
+          ],
           filename: 'sitemap.xml',
+          createSitemapItems: async (params) => {
+            const { defaultCreateSitemapItems, ...rest } = params;
+            const items = await defaultCreateSitemapItems(rest);
+            const { permalinkDates, hiddenPermalinks } = buildSitemapMetadata(__dirname);
+            const result = [];
+            for (const item of items) {
+              let pathname = '/';
+              try {
+                pathname = new URL(item.url).pathname;
+              } catch {
+                pathname = '/';
+              }
+              const normalized =
+                pathname.length > 1 && pathname.endsWith('/')
+                  ? pathname.slice(0, -1)
+                  : pathname;
+              if (hiddenPermalinks.has(normalized)) {
+                continue;
+              }
+              const dates = permalinkDates.get(normalized);
+              let priority = item.priority;
+              if (normalized === '/') {
+                priority = 1.0;
+              } else if (
+                normalized === '/ai/thousand-gpu-cluster-knowledge-graph' ||
+                normalized.startsWith('/ai/thousand-gpu-cluster/')
+              ) {
+                priority = 0.8;
+              } else if (dates) {
+                priority = 0.7;
+              }
+              result.push({
+                ...item,
+                priority,
+                ...(dates?.updated ? { lastmod: dates.updated } : {}),
+              });
+            }
+            return result;
+          },
         },
       } satisfies Preset.Options,
     ],
@@ -108,6 +191,7 @@ const config: Config = {
   themes: ['@docusaurus/theme-mermaid'],
   plugins: [
     require.resolve('./src/plugins/article-dates.js'),
+    require.resolve('./src/plugins/ai-ready.js'),
     "docusaurus-numbered-headings",
     require.resolve('docusaurus-plugin-image-zoom')
   ],
@@ -278,8 +362,10 @@ const config: Config = {
 
       indexName: 'johng',
 
-      // Optional: see doc section below
-      contextualSearch: true,
+      // Temporarily disabled while migrating site locale from `en` to `zh-CN`
+      // so existing `language:en` Algolia records remain searchable until the
+      // next DocSearch recrawl indexes `language:zh-CN`. Restore to `true` after recrawl.
+      contextualSearch: false,
 
       // Optional: Algolia search parameters
       searchParameters: {},

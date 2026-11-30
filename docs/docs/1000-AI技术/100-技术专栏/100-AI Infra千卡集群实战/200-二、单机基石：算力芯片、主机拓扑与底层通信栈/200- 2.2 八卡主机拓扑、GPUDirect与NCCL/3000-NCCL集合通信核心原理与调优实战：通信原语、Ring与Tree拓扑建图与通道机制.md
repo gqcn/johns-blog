@@ -36,7 +36,7 @@ last_update:
 
 ![NCCL集合通信核心脉络：覆盖六大集合通信原语、拓扑自动探测与四大建图架构、并发Channel与三级传输协议及压测变量治理](<assets/NCCL集合通信核心原理与调优实战：通信原语、Ring与Tree拓扑建图与通道机制/image.webp>)
 
-回顾前序内容，我们已经在硬件层铺好了机内`NVSwitch`全互联底板与`PCIe Switch`树（详见[八卡智算服务器内部拓扑详解](/ai/thousand-gpu-cluster/eight-gpu-server-internal-topology-numa-pcie-nvswitch)），又在驱动层打通了绕开主机内存的`GPUDirect P2P`与`GPUDirect RDMA`零拷贝通道（详见[GPUDirect零拷贝通信技术深度解析](/ai/thousand-gpu-cluster/gpudirect-zero-copy-p2p-rdma-gds)）。
+回顾前序内容，我们已经在硬件层铺好了机内`NVSwitch`全互联底板与`PCIe Switch`树，又在驱动层打通了绕开主机内存的`GPUDirect P2P`与`GPUDirect RDMA`零拷贝通道。
 
 现在把视角抬升到算法工程师日常编写的`PyTorch`、`Megatron-LM`或`vLLM`代码中，你会发现一个反差极大的现象：无论是跑在单机`8`卡上，还是跑在`128`台服务器组成的`1,024`卡集群上，上层框架同步梯度往往只有轻描淡写的一行代码——`torch.distributed.all_reduce(tensor)`。业务代码既不关心机箱里有没有`NVSwitch`，也不必操心数据跨机时究竟该走哪张高速网卡。
 

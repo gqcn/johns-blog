@@ -1,0 +1,1635 @@
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const {
+  isCategoryListMarkdown,
+  loadArticleDates,
+  resolveArticleDates,
+} = require('./article-dates');
+
+const SITE_URL = 'https://johng.cn';
+const SITE_TITLE = "John's Blog";
+const SITE_DESCRIPTION =
+  'John Guo 的中文技术博客，聚焦 AI Infra（千卡智算集群、GPU 虚拟化、RDMA/NCCL、大模型训推与 AI Agent）、云原生（Kubernetes / Volcano）、可观测性（Prometheus / OpenTelemetry）与 Go 工程架构。';
+const AUTHOR_NAME = 'John Guo';
+const AUTHOR_URL = `${SITE_URL}/aboutme`;
+const SCHEMA_VERSION = '1.0';
+const THOUSAND_GPU_DIR_MARKER = '100-AI Infra千卡集群实战';
+const THOUSAND_GPU_COLUMN_NAME = '专栏：AI Infra 千卡集群实战';
+const THOUSAND_GPU_KG_ENDPOINT =
+  '/api/knowledge-graph/thousand-gpu-cluster.json';
+
+/**
+ * 8 个语义内聚的主题分片定义（固定顺序）。
+ * 每篇公开文章按 match 规则精确归入唯一分片，避免生成超大单文件被 Agent 截断。
+ */
+const TOPIC_BUNDLES = [
+  {
+    id: 'thousand-gpu-cluster',
+    title: '专栏：AI Infra 千卡集群实战',
+    description:
+      '系统化千卡智算集群建设与云原生 AI 平台研发全栈专栏（引言、单机基石、高速组网与并行存储等）',
+    match: (doc) => doc.isThousandGpu,
+  },
+  {
+    id: 'ai-app-dev',
+    title: 'AI 应用开发与 Agent 工程',
+    description:
+      '涵盖 AI Agents 认知架构、MCP 协议、Agent Skills、RAG、Prompt 与主流 AI Coding 工具指南',
+    match: (doc) =>
+      doc.relSource.startsWith('docs/docs/1000-AI技术/200-应用开发/'),
+  },
+  {
+    id: 'ai-training',
+    title: '大模型训练微调与模型开发',
+    description:
+      '涵盖分布式并行训练、微调对齐、模型结构、注意力机制与 AI 基础知识',
+    match: (doc) =>
+      doc.relSource.startsWith('docs/docs/1000-AI技术/600-训练微调/') ||
+      doc.relSource.startsWith('docs/docs/1000-AI技术/700-模型开发/') ||
+      doc.relSource.startsWith('docs/docs/1000-AI技术/900-基础知识/'),
+  },
+  {
+    id: 'ai-infra',
+    title: 'AI 基础架构、推理服务与可观测性',
+    description:
+      '涵盖 GPU 虚拟化与切分、CUDA/NCCL、RDMA/InfiniBand/RoCE、3FS 并行存储、推理服务路由与 DCGM 监控',
+    match: (doc) => doc.relSource.startsWith('docs/docs/1000-AI技术/'),
+  },
+  {
+    id: 'cloud-native',
+    title: '云原生与调度',
+    description:
+      '涵盖 Kubernetes 架构与实战、Volcano 批处理与 AI 调度、容器运行时与云原生网络存储',
+    match: (doc) => doc.relSource.startsWith('docs/docs/2000-云原生/'),
+  },
+  {
+    id: 'observability',
+    title: '可观测性',
+    description:
+      '涵盖 Prometheus 指标与告警、OpenTelemetry 链路与指标架构、节点与任务监控实践',
+    match: (doc) => doc.relSource.startsWith('docs/docs/5000-可观测性/'),
+  },
+  {
+    id: 'engineering',
+    title: '工程架构、开发语言、数据库与网络',
+    description:
+      '涵盖分布式架构设计、Go 语言底层与性能调优、数据库与中间件、操作系统与 TCP/网络协议',
+    match: (doc) =>
+      doc.relSource.startsWith('docs/docs/2800-开发语言/') ||
+      doc.relSource.startsWith('docs/docs/3000-技术架构/') ||
+      doc.relSource.startsWith('docs/docs/6000-数据库与中间件/') ||
+      doc.relSource.startsWith('docs/docs/7000-操作系统和网络/'),
+  },
+  {
+    id: 'notes-and-blog',
+    title: '日常笔记、技术管理、生活笔记与个人博客',
+    description: '涵盖日常工程笔记、研发与技术管理思考、生活实用指南与个人随笔',
+    match: () => true,
+  },
+];
+
+function toPosix(filePath) {
+  return filePath.split(path.sep).join('/').normalize('NFC');
+}
+
+function normalizePermalink(permalink) {
+  if (!permalink) {
+    return '/';
+  }
+  const clean = permalink.trim();
+  return clean.length > 1 && clean.endsWith('/') ? clean.slice(0, -1) : clean;
+}
+
+function stripNumberPrefix(segment) {
+  return segment.replace(/^\d+\s*[-_.\s]\s*/, '').trim();
+}
+
+function parseLeadingNumber(segment) {
+  const m = /^(\d+)/.exec(segment);
+  return m ? Number(m[1]) : Number.POSITIVE_INFINITY;
+}
+
+function compareRelPaths(a, b) {
+  const aParts = a.split('/');
+  const bParts = b.split('/');
+  const len = Math.min(aParts.length, bParts.length);
+  for (let i = 0; i < len; i += 1) {
+    if (aParts[i] === bParts[i]) {
+      continue;
+    }
+    const aNum = parseLeadingNumber(aParts[i]);
+    const bNum = parseLeadingNumber(bParts[i]);
+    if (aNum !== bNum) {
+      return aNum - bNum;
+    }
+    return aParts[i].localeCompare(bParts[i], 'zh-CN');
+  }
+  return aParts.length - bParts.length;
+}
+
+function stripFrontMatter(raw) {
+  const normalized = raw.replace(/^\uFEFF/, '');
+  if (!normalized.startsWith('---')) {
+    return normalized;
+  }
+  const end = normalized.indexOf('\n---', 3);
+  if (end === -1) {
+    return normalized;
+  }
+  return normalized.slice(end + 4).replace(/^\r?\n/, '');
+}
+
+function normalizeKeywords(raw) {
+  if (!raw) {
+    return [];
+  }
+  if (Array.isArray(raw)) {
+    return raw.map((item) => String(item).trim()).filter(Boolean);
+  }
+  if (typeof raw === 'string') {
+    return raw
+      .split(/[,，]/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function estimateTokens(text) {
+  let cjk = 0;
+  let other = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (
+      (code >= 0x4e00 && code <= 0x9fff) ||
+      (code >= 0x3000 && code <= 0x303f) ||
+      (code >= 0xff00 && code <= 0xffef)
+    ) {
+      cjk += 1;
+    } else if (!/\s/.test(text[i])) {
+      other += 1;
+    }
+  }
+  return Math.max(1, Math.round(cjk * 0.65 + other * 0.28));
+}
+
+function decodeHtmlEntities(str) {
+  return str
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&#x27;/g, "'")
+    .replace(/&nbsp;/g, ' ');
+}
+
+function escapeXml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function yamlScalar(value) {
+  const str = String(value ?? '')
+    .replace(/\r?\n/g, ' ')
+    .trim();
+  return JSON.stringify(str);
+}
+
+function formatBytes(bytes) {
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
+  return `${Math.round(bytes / 1024)} KB`;
+}
+
+function formatDateRfc3339(day) {
+  if (!day) {
+    return new Date().toISOString();
+  }
+  return `${day}T00:00:00+08:00`;
+}
+
+function encodeUrlPath(rawPath) {
+  return rawPath
+    .split('/')
+    .map((segment) => {
+      try {
+        return encodeURIComponent(decodeURIComponent(segment));
+      } catch {
+        return encodeURIComponent(segment);
+      }
+    })
+    .join('/');
+}
+
+function extractAttr(tag, attrName) {
+  const re = new RegExp(
+    `\\b${attrName}=(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`,
+    'i',
+  );
+  const m = re.exec(tag);
+  if (!m) {
+    return undefined;
+  }
+  return decodeHtmlEntities(m[1] ?? m[2] ?? m[3] ?? '');
+}
+
+/**
+ * Extract the rendered markdown container HTML slice from a built page so we
+ * can obtain exact hashed image src URLs and real heading anchor IDs.
+ */
+function extractMarkdownHtmlSlice(html, type) {
+  let start = -1;
+  if (type === 'blog') {
+    start = html.indexOf('id=__blog-post-container');
+    if (start === -1) {
+      start = html.indexOf('id="__blog-post-container"');
+    }
+  } else {
+    start = html.indexOf('theme-doc-markdown markdown');
+  }
+  if (start === -1) {
+    return '';
+  }
+  let end = html.indexOf('<footer', start);
+  if (end === -1) {
+    end = html.indexOf('</article>', start);
+  }
+  if (end === -1) {
+    end = html.length;
+  }
+  return html.slice(start, end);
+}
+
+function extractHtmlRelativeImages(markdownHtml) {
+  const relImages = [];
+  for (const m of markdownHtml.matchAll(/<img\b[^>]*>/gi)) {
+    const src = extractAttr(m[0], 'src');
+    if (!src) {
+      continue;
+    }
+    // Keep both webpack-emitted `/assets/images/...` and inlined `data:image/...`
+    // in exact DOM order so sequential matching with Markdown relative images
+    // never drifts out of sync.
+    if (src.startsWith('/assets/images/') || src.startsWith('data:image/')) {
+      relImages.push(src);
+    }
+  }
+  return relImages;
+}
+
+function extractHtmlHeadings(markdownHtml) {
+  const headings = [];
+  const re = /<h([23])\b([^>]*)>([\s\S]*?)<\/h\1>/gi;
+  for (const m of markdownHtml.matchAll(re)) {
+    const level = Number(m[1]);
+    const attrs = m[2];
+    const rawId = extractAttr(attrs, 'id');
+    const id = rawId ? rawId.replace(/\uFFFD/g, '') : undefined;
+    if (!id) {
+      continue;
+    }
+    const inner = m[3]
+      .replace(/<a\b[^>]*class=(?:"[^"]*hash-link[^"]*"|hash-link)[^>]*>[\s\S]*?<\/a>/gi, '')
+      .replace(/<[^>]+>/g, '')
+      .replace(/[\u200b\uFFFD]/g, '');
+    const text = decodeHtmlEntities(inner).replace(/\s+/g, ' ').trim();
+    if (!text) {
+      continue;
+    }
+    headings.push({level, id, text});
+  }
+  return headings;
+}
+
+function extractMarkdownHeadingsFallback(body) {
+  const headings = [];
+  let fence = null;
+  for (const line of body.split(/\r?\n/)) {
+    const fenceMatch = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (fenceMatch) {
+      const marker = fenceMatch[1][0];
+      const len = fenceMatch[1].length;
+      if (!fence) {
+        fence = {marker, len};
+      } else if (fence.marker === marker && len >= fence.len) {
+        fence = null;
+      }
+      continue;
+    }
+    if (fence) {
+      continue;
+    }
+    const hm = /^(#{2,3})\s+(.+?)\s*#*$/.exec(line);
+    if (!hm) {
+      continue;
+    }
+    const text = hm[2].replace(/`([^`]+)`/g, '$1').trim();
+    const id = text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s-]/gu, '')
+      .replace(/\s+/g, '-');
+    headings.push({level: hm[1].length, id, text});
+  }
+  return headings;
+}
+
+function detectMermaid(body) {
+  let fence = null;
+  for (const line of body.split(/\r?\n/)) {
+    const fenceMatch = /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
+    if (fenceMatch) {
+      const marker = fenceMatch[1][0];
+      const len = fenceMatch[1].length;
+      if (!fence) {
+        fence = {marker, len};
+        if (/^\s*mermaid\b/i.test(fenceMatch[2])) {
+          return true;
+        }
+      } else if (fence.marker === marker && len >= fence.len) {
+        fence = null;
+      }
+    }
+  }
+  return false;
+}
+
+function bodyStartsWithH1(body) {
+  let fence = null;
+  for (const line of body.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      continue;
+    }
+    const fenceMatch = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (fenceMatch) {
+      const marker = fenceMatch[1][0];
+      const len = fenceMatch[1].length;
+      if (!fence) {
+        fence = {marker, len};
+      } else if (fence.marker === marker && len >= fence.len) {
+        fence = null;
+      }
+      continue;
+    }
+    if (fence) {
+      continue;
+    }
+    if (/^#\s+/.test(trimmed)) {
+      return true;
+    }
+    // Only check before the first non-empty block
+    return false;
+  }
+  return false;
+}
+
+function serializeKnowledgeGraphMarkdown(node, depth = 0) {
+  const lines = [];
+  if (depth === 0) {
+    lines.push(`## ${node.title}`);
+    if (node.summary) {
+      lines.push('');
+      lines.push(`> ${node.summary}`);
+    }
+    lines.push('');
+    for (const child of node.children || []) {
+      lines.push(serializeKnowledgeGraphMarkdown(child, 1));
+    }
+    return lines.join('\n').trim();
+  }
+
+  const hasChildren = Array.isArray(node.children) && node.children.length > 0;
+  if (hasChildren) {
+    const headingPrefix = depth === 1 ? '###' : '####';
+    lines.push(`${headingPrefix} ${node.title}`);
+    if (node.summary) {
+      lines.push('');
+      lines.push(`> ${node.summary}`);
+    }
+    lines.push('');
+    for (const child of node.children) {
+      lines.push(serializeKnowledgeGraphMarkdown(child, depth + 1));
+    }
+    lines.push('');
+    return lines.join('\n');
+  }
+
+  const practiceTag = node.practice ? ' **[实践重点]**' : '';
+  const summaryText = node.summary ? `：${node.summary}` : '';
+  if (node.href && node.href.trim()) {
+    const href = normalizePermalink(node.href);
+    lines.push(`- [${node.title}](${SITE_URL}${href}.md)${practiceTag}${summaryText}`);
+  } else {
+    lines.push(`- ${node.title}（规划中，待补充）${practiceTag}${summaryText}`);
+  }
+  return lines.join('\n');
+}
+
+function enrichKnowledgeGraphJson(rootNode, docsByPermalink, generatedAt) {
+  let order = 0;
+  let chapters = 0;
+  let modules = 0;
+  let totalArticles = 0;
+  let publishedArticles = 0;
+  let practiceArticles = 0;
+
+  function transform(node, depth) {
+    const hasChildren = Array.isArray(node.children) && node.children.length > 0;
+    if (hasChildren) {
+      if (depth === 1) {
+        chapters += 1;
+      } else if (depth === 2) {
+        modules += 1;
+      }
+      return {
+        id: node.id,
+        title: node.title,
+        ...(node.summary ? {summary: node.summary} : {}),
+        children: node.children.map((child) => transform(child, depth + 1)),
+      };
+    }
+
+    order += 1;
+    totalArticles += 1;
+    if (node.practice) {
+      practiceArticles += 1;
+    }
+
+    const cleanHref = node.href ? normalizePermalink(node.href) : undefined;
+    const matchedDoc = cleanHref ? docsByPermalink.get(cleanHref) : undefined;
+    if (cleanHref) {
+      publishedArticles += 1;
+    }
+
+    return {
+      id: node.id,
+      order,
+      title: node.title,
+      ...(node.summary ? {summary: node.summary} : {}),
+      practice: Boolean(node.practice),
+      status: cleanHref ? 'published' : 'planned',
+      ...(cleanHref
+        ? {
+            slug: cleanHref,
+            url: `${SITE_URL}${cleanHref}`,
+            markdownUrl: `${SITE_URL}${cleanHref}.md`,
+          }
+        : {}),
+      ...(matchedDoc
+        ? {
+            publishedAt: matchedDoc.publishedAt || null,
+            updatedAt: matchedDoc.updatedAt || null,
+            estimatedTokens: matchedDoc.estimatedTokens,
+          }
+        : {}),
+    };
+  }
+
+  const graph = transform(rootNode, 0);
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    column: THOUSAND_GPU_COLUMN_NAME,
+    homeUrl: `${SITE_URL}/ai/thousand-gpu-cluster-knowledge-graph`,
+    homeMarkdownUrl: `${SITE_URL}/ai/thousand-gpu-cluster-knowledge-graph.md`,
+    bundleUrl: `${SITE_URL}/llms/thousand-gpu-cluster.txt`,
+    generatedAt,
+    stats: {
+      chapters,
+      modules,
+      totalArticles,
+      publishedArticles,
+      plannedArticles: totalArticles - publishedArticles,
+      practiceArticles,
+    },
+    graph,
+  };
+}
+
+/**
+ * Expand `<DocCardList />` into a clean Markdown directory listing of children
+ * under the same source directory.
+ */
+function expandDocCardList(doc, allDocs) {
+  const dir = path.posix.dirname(doc.relSource);
+  const prefix = `${dir}/`;
+  const descendants = allDocs.filter(
+    (other) => other.relSource !== doc.relSource && other.relSource.startsWith(prefix),
+  );
+  if (descendants.length === 0) {
+    return '';
+  }
+
+  // Group direct children vs immediate subdirectories
+  const directFiles = [];
+  const subDirs = new Map();
+
+  for (const item of descendants) {
+    const rest = item.relSource.slice(prefix.length);
+    const slashIdx = rest.indexOf('/');
+    if (slashIdx === -1) {
+      directFiles.push(item);
+    } else {
+      const subDirName = rest.slice(0, slashIdx);
+      if (!subDirs.has(subDirName)) {
+        subDirs.set(subDirName, []);
+      }
+      subDirs.get(subDirName).push(item);
+    }
+  }
+
+  const lines = ['## 目录导航', ''];
+
+  // Combine direct files and subdirectories ordered by numeric prefix
+  const entries = [];
+  for (const fileDoc of directFiles) {
+    entries.push({
+      sortKey: path.posix.basename(fileDoc.relSource),
+      type: 'doc',
+      doc: fileDoc,
+    });
+  }
+  for (const [subDirName, items] of subDirs.entries()) {
+    entries.push({
+      sortKey: subDirName,
+      type: 'dir',
+      name: stripNumberPrefix(subDirName),
+      items,
+    });
+  }
+  entries.sort((a, b) => compareRelPaths(a.sortKey, b.sortKey));
+
+  for (const entry of entries) {
+    if (entry.type === 'doc') {
+      const desc = entry.doc.description ? `：${entry.doc.description}` : '';
+      lines.push(
+        `- [${entry.doc.title}](${SITE_URL}${entry.doc.permalink}.md)${desc}`,
+      );
+      continue;
+    }
+
+    const sortedItems = [...entry.items].sort((a, b) =>
+      compareRelPaths(a.relSource, b.relSource),
+    );
+    const indexDoc = sortedItems.find(
+      (item) =>
+        item.isCategoryIndex &&
+        path.posix.dirname(item.relSource) === `${dir}/${entry.sortKey}`,
+    );
+    if (indexDoc) {
+      const desc = indexDoc.description ? `：${indexDoc.description}` : '';
+      lines.push(
+        `- **[${entry.name}](${SITE_URL}${indexDoc.permalink}.md)**（共 ${sortedItems.filter((x) => !x.isCategoryIndex).length} 篇）${desc}`,
+      );
+    } else {
+      lines.push(`### ${entry.name}`);
+      lines.push('');
+      for (const child of sortedItems.filter((x) => !x.isCategoryIndex)) {
+        const desc = child.description ? `：${child.description}` : '';
+        lines.push(`- [${child.title}](${SITE_URL}${child.permalink}.md)${desc}`);
+      }
+      lines.push('');
+    }
+  }
+
+  return lines.join('\n').trim();
+}
+
+/**
+ * Build lookup maps for emitted images under `build/assets/images`:
+ * - `byHash`: exact 32-hex asset hash -> canonical `/assets/images/<realFile>`
+ *   (immune to occasional U+FFFD replacement chars injected by @docusaurus/faster
+ *    HTML minifier at multi-byte UTF-8 chunk boundaries)
+ * - `byStem`: lowercase filename stem -> array of `/assets/images/<realFile>`
+ */
+function buildAssetImageIndex(outDir) {
+  const imgDir = path.join(outDir, 'assets', 'images');
+  const byHash = new Map();
+  const byStem = new Map();
+  if (!fs.existsSync(imgDir)) {
+    return {byHash, byStem};
+  }
+  for (const fileName of fs.readdirSync(imgDir)) {
+    const ext = path.extname(fileName);
+    const base = path.basename(fileName, ext);
+    const relUrl = `/assets/images/${fileName}`;
+    // Docusaurus/Rspack format: <name>-<8..32 hex hash><ext>
+    const hashMatch = /^(.*)-([0-9a-f]{8,32})$/i.exec(base);
+    if (hashMatch) {
+      byHash.set(`${hashMatch[2].toLowerCase()}${ext.toLowerCase()}`, relUrl);
+    }
+    const stem = (hashMatch ? hashMatch[1] : base).toLowerCase();
+    if (!byStem.has(stem)) {
+      byStem.set(stem, []);
+    }
+    byStem.get(stem).push(relUrl);
+  }
+  return {byHash, byStem};
+}
+
+function canonicalizeAssetImageSrc(rawSrc, assetImageIndex, outDir) {
+  const cleaned = rawSrc.replace(/\uFFFD/g, '');
+  let decoded = cleaned;
+  try {
+    decoded = decodeURIComponent(cleaned);
+  } catch {
+    // keep cleaned
+  }
+  const relFile = decoded.replace(/^\/+/, '');
+  if (fs.existsSync(path.join(outDir, relFile))) {
+    return `/${relFile}`;
+  }
+  // Recover exact filename on disk via ASCII hash + extension
+  const ext = path.extname(decoded).toLowerCase();
+  const base = path.basename(decoded, path.extname(decoded));
+  const hashMatch = /-([0-9a-f]{8,32})$/i.exec(base);
+  if (hashMatch) {
+    const exact = assetImageIndex.byHash.get(
+      `${hashMatch[1].toLowerCase()}${ext}`,
+    );
+    if (exact) {
+      return exact;
+    }
+  }
+  return cleaned;
+}
+
+function emitInlinedImageToBuild(doc, decodedRelPath, outDir) {
+  const absImg = path.resolve(path.dirname(doc.absSource), decodedRelPath);
+  if (!fs.existsSync(absImg) || !fs.statSync(absImg).isFile()) {
+    return null;
+  }
+  const buf = fs.readFileSync(absImg);
+  const hash = crypto.createHash('md5').update(buf).digest('hex').slice(0, 16);
+  const ext = path.extname(absImg) || '.webp';
+  const rawStem = path.basename(absImg, ext);
+  const safeStem =
+    rawStem.replace(/[^a-zA-Z0-9_-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') ||
+    'image';
+  const fileName = `${safeStem}-${hash}${ext}`;
+  const outPath = path.join(outDir, 'assets', 'images', fileName);
+  if (!fs.existsSync(outPath)) {
+    fs.mkdirSync(path.dirname(outPath), {recursive: true});
+    fs.writeFileSync(outPath, buf);
+  }
+  return `/assets/images/${fileName}`;
+}
+
+function cleanMarkdownBody({
+  doc,
+  rawBody,
+  allDocs,
+  absPathToDoc,
+  htmlRelativeImages,
+  assetImageIndex,
+  knowledgeGraph,
+  outDir,
+}) {
+  const lines = rawBody.split(/\r?\n/);
+  const outputLines = [];
+  let fence = null;
+  let assetImgCursor = 0;
+
+  const resolveImageUrl = (rawTarget) => {
+    const unwrapped = rawTarget.trim().replace(/^<|>$/g, '').trim();
+    if (/^https?:\/\//i.test(unwrapped)) {
+      return unwrapped;
+    }
+    if (unwrapped.startsWith('/')) {
+      return `${SITE_URL}${encodeUrlPath(unwrapped)}`;
+    }
+    let decoded = unwrapped;
+    try {
+      decoded = decodeURIComponent(unwrapped);
+    } catch {
+      // keep raw
+    }
+
+    // Relative image (e.g. assets/.../image.webp)
+    if (assetImgCursor < htmlRelativeImages.length) {
+      const resolvedSrc = htmlRelativeImages[assetImgCursor];
+      assetImgCursor += 1;
+      if (resolvedSrc.startsWith('/assets/images/')) {
+        const canonical = canonicalizeAssetImageSrc(
+          resolvedSrc,
+          assetImageIndex,
+          outDir,
+        );
+        return `${SITE_URL}${encodeUrlPath(canonical)}`;
+      }
+      // Small images (<10KB) are inlined by webpack/rspack as data URIs;
+      // copy the original asset into build/assets/images/ so `.md` stays clean.
+      if (resolvedSrc.startsWith('data:image/')) {
+        const emitted = emitInlinedImageToBuild(doc, decoded, outDir);
+        if (emitted) {
+          return `${SITE_URL}${emitted}`;
+        }
+      }
+    }
+
+    // Fallback: emit directly from source disk if available, else match existing asset stem
+    const emittedDirect = emitInlinedImageToBuild(doc, decoded, outDir);
+    if (emittedDirect) {
+      return `${SITE_URL}${emittedDirect}`;
+    }
+    const baseNoExt = path.basename(decoded, path.extname(decoded)).toLowerCase();
+    const candidates = assetImageIndex.byStem.get(baseNoExt);
+    if (candidates && candidates.length > 0) {
+      return `${SITE_URL}${encodeUrlPath(candidates[0])}`;
+    }
+    return unwrapped;
+  };
+
+  const resolveLinkUrl = (rawTarget) => {
+    const trimmed = rawTarget.trim();
+    const unwrapped = trimmed.replace(/^<|>$/g, '').trim();
+    if (
+      !unwrapped ||
+      unwrapped.startsWith('#') ||
+      /^(https?:|mailto:|tel:)/i.test(unwrapped)
+    ) {
+      return rawTarget;
+    }
+    if (unwrapped.startsWith('/')) {
+      return `${SITE_URL}${unwrapped}`;
+    }
+
+    // Relative .md / .mdx link -> map to public canonical URL
+    const hashIdx = unwrapped.indexOf('#');
+    const pathPart = hashIdx >= 0 ? unwrapped.slice(0, hashIdx) : unwrapped;
+    const hashPart = hashIdx >= 0 ? unwrapped.slice(hashIdx) : '';
+    if (/\.mdx?$/i.test(pathPart)) {
+      let decodedPath = pathPart;
+      try {
+        decodedPath = decodeURIComponent(pathPart);
+      } catch {
+        // ignore malformed escapes
+      }
+      const absTarget = toPosix(
+        path.resolve(path.dirname(doc.absSource), decodedPath),
+      );
+      const targetDoc = absPathToDoc.get(absTarget);
+      if (targetDoc) {
+        return `${SITE_URL}${targetDoc.permalink}${hashPart}`;
+      }
+    }
+    return rawTarget;
+  };
+
+  for (const line of lines) {
+    const fenceMatch = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (fenceMatch) {
+      const marker = fenceMatch[1][0];
+      const len = fenceMatch[1].length;
+      if (!fence) {
+        fence = {marker, len};
+      } else if (fence.marker === marker && len >= fence.len) {
+        fence = null;
+      }
+      outputLines.push(line);
+      continue;
+    }
+
+    if (fence) {
+      outputLines.push(line);
+      continue;
+    }
+
+    // Strip top-level MDX imports outside code fences
+    if (
+      /^\s*import\s+.+\s+from\s+['"](?:@theme\/|@site\/|@docusaurus\/)[^'"]+['"];?\s*$/.test(
+        line,
+      )
+    ) {
+      continue;
+    }
+
+    // Strip blog truncate marker
+    if (/^\s*<!--\s*truncate\s*-->\s*$/i.test(line)) {
+      continue;
+    }
+
+    // Expand <DocCardList />
+    if (/^\s*<DocCardList(?:\s[^<>]*)?(?:\s*\/>|>\s*<\/DocCardList>)\s*$/.test(line)) {
+      const expanded = expandDocCardList(doc, allDocs);
+      if (expanded) {
+        outputLines.push(expanded);
+      }
+      continue;
+    }
+
+    // Expand <MindMap ... />
+    if (/^\s*<MindMap\b[^>]*\/>\s*$/.test(line)) {
+      outputLines.push(serializeKnowledgeGraphMarkdown(knowledgeGraph, 0));
+      continue;
+    }
+
+    // Rewrite Markdown images (outside code fences)
+    let transformed = line.replace(
+      /!\[([^\]]*)\]\((<[^>]+>|[^)\s]+)(\s+"[^"]*")?\)/g,
+      (_match, alt, target, titlePart) => {
+        const resolved = resolveImageUrl(target);
+        return `![${alt}](${resolved}${titlePart || ''})`;
+      },
+    );
+
+    // Rewrite internal Markdown links (outside code fences, skipping images)
+    transformed = transformed.replace(
+      /(?<!!)\[([^\]]+)\]\((<[^>]+>|[^)\s]+)(\s+"[^"]*")?\)/g,
+      (_match, text, target, titlePart) => {
+        const resolved = resolveLinkUrl(target);
+        return `[${text}](${resolved}${titlePart || ''})`;
+      },
+    );
+
+    outputLines.push(transformed);
+  }
+
+  return outputLines
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function buildStandaloneMarkdown(doc, cleanBody) {
+  const fmLines = [
+    '---',
+    `title: ${yamlScalar(doc.title)}`,
+    `url: ${yamlScalar(doc.url)}`,
+    `markdown_url: ${yamlScalar(doc.markdownUrl)}`,
+    `type: ${yamlScalar(doc.type)}`,
+    `section: ${yamlScalar(doc.section)}`,
+    `category: ${yamlScalar(doc.categoryPath.join(' / '))}`,
+  ];
+  if (doc.column) {
+    fmLines.push(`column: ${yamlScalar(doc.column)}`);
+  }
+  if (doc.publishedAt) {
+    fmLines.push(`published: ${yamlScalar(doc.publishedAt)}`);
+  }
+  if (doc.updatedAt) {
+    fmLines.push(`updated: ${yamlScalar(doc.updatedAt)}`);
+  }
+  if (doc.description) {
+    fmLines.push(`description: ${yamlScalar(doc.description)}`);
+  }
+  if (doc.keywords.length > 0) {
+    fmLines.push(
+      `keywords: [${doc.keywords.map((kw) => yamlScalar(kw)).join(', ')}]`,
+    );
+  }
+  fmLines.push('---');
+
+  const bodyParts = [fmLines.join('\n'), ''];
+  if (!bodyStartsWithH1(cleanBody)) {
+    bodyParts.push(`# ${doc.title}`, '');
+  }
+  bodyParts.push(cleanBody, '');
+  return bodyParts.join('\n');
+}
+
+function buildBundleText(bundle, docs) {
+  const header = [
+    `# ${SITE_TITLE} — ${bundle.title}`,
+    '',
+    `> ${bundle.description}`,
+    `> 站点主页：${SITE_URL}`,
+    `> 全站索引：${SITE_URL}/llms.txt`,
+    `> 包含文章数：${docs.length}`,
+    '',
+  ];
+
+  const sections = docs.map((doc) => {
+    const meta = [
+      '================================================================================',
+      `TITLE: ${doc.title}`,
+      `URL: ${doc.url}`,
+      `MARKDOWN: ${doc.markdownUrl}`,
+      `CATEGORY: ${doc.categoryPath.join(' / ')}`,
+    ];
+    if (doc.publishedAt) {
+      meta.push(`PUBLISHED: ${doc.publishedAt}`);
+    }
+    if (doc.updatedAt) {
+      meta.push(`UPDATED: ${doc.updatedAt}`);
+    }
+    if (doc.keywords.length > 0) {
+      meta.push(`KEYWORDS: ${doc.keywords.join(', ')}`);
+    }
+    meta.push(
+      '================================================================================',
+      '',
+      doc.cleanBody,
+      '',
+    );
+    return meta.join('\n');
+  });
+
+  return `${header.join('\n')}\n${sections.join('\n')}`;
+}
+
+function buildLlmsTxt({allDocs, bundleSummaries}) {
+  const lines = [
+    `# ${SITE_TITLE} (johng.cn)`,
+    '',
+    `> ${SITE_DESCRIPTION}`,
+    '',
+    '## 机器可读入口 (Machine-Readable Endpoints)',
+    '',
+    `- [全站搜索索引 (JSON)](${SITE_URL}/search-index.json): 包含全部 ${allDocs.length} 篇公开内容的 URL、Markdown 链接、分类、H2/H3 章节大纲、关键词、估算 Token 与更新时间（schemaVersion: ${SCHEMA_VERSION}）`,
+    `- [千卡集群实战知识图谱 (JSON)](${SITE_URL}${THOUSAND_GPU_KG_ENDPOINT}): 专栏章节依赖关系、已发布/规划状态与实践重点结构化图谱`,
+    `- [全站更新订阅 (Atom XML)](${SITE_URL}/feed.xml) / [JSON Feed](${SITE_URL}/feed.json): 覆盖全部公开技术文档与博客随笔`,
+    `- 约定：任意公开文章页面 URL 追加 \`.md\` 即可直接获取对应的纯净 Markdown 原文（例如 \`${SITE_URL}/ai/agents-deep-dive-from-llm-to-autonomous-agents.md\`）。`,
+    '',
+    '## 按主题打包的全文上下文 (Topic Bundles)',
+    '',
+    '> 为避免单文件过大超过上下文限制，全站公开正文按主题拆分为 8 个可直接载入的聚合文本：',
+    '',
+  ];
+
+  for (const b of bundleSummaries) {
+    lines.push(
+      `- [${b.title}](${b.url}): ${b.description}（${b.docCount} 篇，${formatBytes(b.bytes)}）`,
+    );
+  }
+  lines.push('');
+
+  const formatDocLine = (doc) => {
+    const desc = doc.description ? `: ${doc.description}` : '';
+    return `- [${doc.title}](${doc.markdownUrl})${desc}`;
+  };
+
+  // 1. 专栏：AI Infra 千卡集群实战
+  const thousandGpuDocs = allDocs.filter((d) => d.isThousandGpu && !d.isCategoryIndex);
+  if (thousandGpuDocs.length > 0) {
+    lines.push(`## ${THOUSAND_GPU_COLUMN_NAME}`, '');
+    for (const doc of thousandGpuDocs) {
+      lines.push(formatDocLine(doc));
+    }
+    lines.push('');
+  }
+
+  // 2. 技术主栏目（除千卡专栏、生活笔记、个人博客外）
+  const technicalSections = [
+    'AI技术',
+    '云原生',
+    '可观测性',
+    '技术架构',
+    '开发语言',
+    '数据库与中间件',
+    '操作系统和网络',
+    '技术管理',
+    '日常笔记',
+  ];
+
+  for (const sectionName of technicalSections) {
+    const sectionDocs = allDocs.filter(
+      (d) =>
+        d.type === 'doc' &&
+        !d.isThousandGpu &&
+        !d.isCategoryIndex &&
+        d.section === sectionName,
+    );
+    if (sectionDocs.length === 0) {
+      continue;
+    }
+    lines.push(`## ${sectionName}`, '');
+    if (sectionName === 'AI技术') {
+      // Group AI技术 by second-level subcategory for fast navigation
+      const groups = new Map();
+      for (const doc of sectionDocs) {
+        const sub = doc.categoryPath[1] || '其他';
+        if (!groups.has(sub)) {
+          groups.set(sub, []);
+        }
+        groups.get(sub).push(doc);
+      }
+      for (const [subName, items] of groups.entries()) {
+        lines.push(`### ${subName}`, '');
+        for (const doc of items) {
+          lines.push(formatDocLine(doc));
+        }
+        lines.push('');
+      }
+    } else {
+      for (const doc of sectionDocs) {
+        lines.push(formatDocLine(doc));
+      }
+      lines.push('');
+    }
+  }
+
+  // 3. Optional（遵循 llmstxt.org 规范，放置生活笔记与个人随笔）
+  const optionalDocs = allDocs.filter(
+    (d) =>
+      !d.isCategoryIndex && (d.section === '生活笔记' || d.type === 'blog'),
+  );
+  if (optionalDocs.length > 0) {
+    lines.push('## Optional', '');
+    lines.push('### 生活笔记与个人博客', '');
+    for (const doc of optionalDocs) {
+      lines.push(formatDocLine(doc));
+    }
+    lines.push('');
+  }
+
+  return `${lines.join('\n').trim()}\n`;
+}
+
+function buildAtomFeed(articles, generatedAt) {
+  const recent = articles.slice(0, 60);
+  const latestUpdated =
+    (recent[0] && formatDateRfc3339(recent[0].updatedAt || recent[0].publishedAt)) ||
+    generatedAt;
+
+  const entries = recent
+    .map((doc) => {
+      const updated = formatDateRfc3339(doc.updatedAt || doc.publishedAt);
+      const published = formatDateRfc3339(doc.publishedAt || doc.updatedAt);
+      const categories = [doc.section, ...doc.keywords.slice(0, 5)]
+        .filter(Boolean)
+        .map((term) => `    <category term="${escapeXml(term)}"/>`)
+        .join('\n');
+      return [
+        '  <entry>',
+        `    <id>${escapeXml(doc.url)}</id>`,
+        `    <title>${escapeXml(doc.title)}</title>`,
+        `    <link rel="alternate" type="text/html" href="${escapeXml(doc.url)}"/>`,
+        `    <link rel="alternate" type="text/markdown" href="${escapeXml(doc.markdownUrl)}"/>`,
+        `    <published>${escapeXml(published)}</published>`,
+        `    <updated>${escapeXml(updated)}</updated>`,
+        `    <author><name>${escapeXml(AUTHOR_NAME)}</name><uri>${escapeXml(AUTHOR_URL)}</uri></author>`,
+        `    <summary type="text">${escapeXml(doc.description || doc.title)}</summary>`,
+        categories,
+        '  </entry>',
+      ]
+        .filter(Boolean)
+        .join('\n');
+    })
+    .join('\n');
+
+  return [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="zh-CN">',
+    `  <id>${SITE_URL}/</id>`,
+    `  <title>${escapeXml(SITE_TITLE)}</title>`,
+    `  <subtitle>${escapeXml(SITE_DESCRIPTION)}</subtitle>`,
+    `  <updated>${escapeXml(latestUpdated)}</updated>`,
+    `  <link rel="self" type="application/atom+xml" href="${SITE_URL}/feed.xml"/>`,
+    `  <link rel="alternate" type="text/html" href="${SITE_URL}/"/>`,
+    `  <author><name>${escapeXml(AUTHOR_NAME)}</name><uri>${escapeXml(AUTHOR_URL)}</uri></author>`,
+    entries,
+    '</feed>',
+    '',
+  ].join('\n');
+}
+
+function buildJsonFeed(articles) {
+  return {
+    version: 'https://jsonfeed.org/version/1.1',
+    title: SITE_TITLE,
+    home_page_url: `${SITE_URL}/`,
+    feed_url: `${SITE_URL}/feed.json`,
+    description: SITE_DESCRIPTION,
+    language: 'zh-CN',
+    authors: [{name: AUTHOR_NAME, url: AUTHOR_URL}],
+    items: articles.map((doc) => ({
+      id: doc.url,
+      url: doc.url,
+      title: doc.title,
+      summary: doc.description || '',
+      date_published: doc.publishedAt ? formatDateRfc3339(doc.publishedAt) : undefined,
+      date_modified: doc.updatedAt ? formatDateRfc3339(doc.updatedAt) : undefined,
+      tags: doc.keywords.length > 0 ? doc.keywords : [doc.section],
+      _johng_markdown_url: doc.markdownUrl,
+      _johng_section: doc.section,
+      _johng_category_path: doc.categoryPath,
+      _johng_estimated_tokens: doc.estimatedTokens,
+    })),
+  };
+}
+
+function ensureWriteFile(targetPath, content) {
+  fs.mkdirSync(path.dirname(targetPath), {recursive: true});
+  fs.writeFileSync(targetPath, content, 'utf8');
+}
+
+function permalinkToHtmlPath(outDir, permalink) {
+  if (permalink === '/') {
+    return path.join(outDir, 'index.html');
+  }
+  const rel = permalink.replace(/^\/+/, '');
+  const flatHtml = path.join(outDir, `${rel}.html`);
+  if (fs.existsSync(flatHtml)) {
+    return flatHtml;
+  }
+  return path.join(outDir, rel, 'index.html');
+}
+
+function permalinkToMdPath(outDir, permalink) {
+  if (permalink === '/') {
+    return path.join(outDir, 'index.md');
+  }
+  const rel = permalink.replace(/^\/+/, '');
+  return path.join(outDir, `${rel}.md`);
+}
+
+function aiReadyPlugin(context) {
+  const siteDir = context.siteDir;
+  let collectedDocs = [];
+
+  function loadKnowledgeGraph() {
+    const knowledgeGraphPath = path.join(
+      siteDir,
+      'src/data/thousandGpuKnowledgeGraph.json',
+    );
+    return JSON.parse(fs.readFileSync(knowledgeGraphPath, 'utf8'));
+  }
+
+  function renderDevDocumentMarkdown(doc) {
+    const knowledgeGraph = loadKnowledgeGraph();
+    const absPathToDoc = new Map(collectedDocs.map((d) => [d.absSource, d]));
+    const buildDir = path.join(siteDir, 'build');
+    const assetImageIndex = buildAssetImageIndex(buildDir);
+    let htmlRelativeImages = [];
+    const htmlPath = permalinkToHtmlPath(buildDir, doc.permalink);
+    if (fs.existsSync(htmlPath)) {
+      const html = fs.readFileSync(htmlPath, 'utf8');
+      htmlRelativeImages = extractHtmlRelativeImages(
+        extractMarkdownHtmlSlice(html, doc.type),
+      );
+    }
+    const freshRaw = fs.existsSync(doc.absSource)
+      ? stripFrontMatter(fs.readFileSync(doc.absSource, 'utf8'))
+      : doc.rawBody;
+    const cleanBody = cleanMarkdownBody({
+      doc,
+      rawBody: freshRaw,
+      allDocs: collectedDocs,
+      absPathToDoc,
+      htmlRelativeImages,
+      assetImageIndex,
+      knowledgeGraph,
+      outDir: buildDir,
+    });
+    return buildStandaloneMarkdown(doc, cleanBody);
+  }
+
+  return {
+    name: 'ai-ready',
+
+    configureWebpack(_config, isServer) {
+      if (isServer || process.env.NODE_ENV !== 'development') {
+        return {};
+      }
+      return {
+        devServer: {
+          setupMiddlewares: (middlewares, devServer) => {
+            middlewares.unshift({
+              name: 'ai-ready-dev-endpoints',
+              middleware: (req, res, next) => {
+                if (req.method !== 'GET' && req.method !== 'HEAD') {
+                  next();
+                  return;
+                }
+                const rawUrl = req.url || '';
+                const pathnameOnly = rawUrl.split('?')[0];
+                let decodedPath = pathnameOnly;
+                try {
+                  decodedPath = decodeURIComponent(pathnameOnly);
+                } catch {
+                  // keep raw
+                }
+
+                const sendText = (contentType, body) => {
+                  res.statusCode = 200;
+                  res.setHeader('Content-Type', `${contentType}; charset=utf-8`);
+                  res.setHeader('Cache-Control', 'no-store');
+                  if (req.method === 'HEAD') {
+                    res.end();
+                  } else {
+                    res.end(body);
+                  }
+                };
+
+                // 1. Single article `GET /<permalink>.md` (live from source Markdown)
+                if (decodedPath.endsWith('.md')) {
+                  const targetPermalink = normalizePermalink(
+                    decodedPath.slice(0, -3) || '/',
+                  );
+                  const matched = collectedDocs.find(
+                    (d) => d.permalink === targetPermalink,
+                  );
+                  if (matched) {
+                    try {
+                      sendText(
+                        'text/markdown',
+                        renderDevDocumentMarkdown(matched),
+                      );
+                      return;
+                    } catch (err) {
+                      console.error(
+                        `[ai-ready] Dev markdown render failed for ${decodedPath}:`,
+                        err,
+                      );
+                    }
+                  }
+                }
+
+                // 2. Static AI index endpoints (serve built copy if present in build/)
+                const buildBacked = {
+                  '/llms.txt': 'text/plain',
+                  '/search-index.json': 'application/json',
+                  '/feed.xml': 'application/atom+xml',
+                  '/feed.json': 'application/feed+json',
+                  [THOUSAND_GPU_KG_ENDPOINT]: 'application/json',
+                };
+                if (buildBacked[decodedPath]) {
+                  const diskPath = path.join(
+                    siteDir,
+                    'build',
+                    decodedPath.replace(/^\/+/, ''),
+                  );
+                  if (fs.existsSync(diskPath)) {
+                    sendText(
+                      buildBacked[decodedPath],
+                      fs.readFileSync(diskPath, 'utf8'),
+                    );
+                    return;
+                  }
+                }
+                if (/^\/llms\/[a-z0-9-]+\.txt$/i.test(decodedPath)) {
+                  const diskPath = path.join(
+                    siteDir,
+                    'build',
+                    decodedPath.replace(/^\/+/, ''),
+                  );
+                  if (fs.existsSync(diskPath)) {
+                    sendText('text/plain', fs.readFileSync(diskPath, 'utf8'));
+                    return;
+                  }
+                }
+
+                next();
+              },
+            });
+            // Keep Docusaurus source-map error overlay middleware active.
+            try {
+              const evalSourceMapMiddleware = require('react-dev-utils/evalSourceMapMiddleware');
+              middlewares.unshift(evalSourceMapMiddleware(devServer));
+            } catch {
+              // optional
+            }
+            return middlewares;
+          },
+        },
+      };
+    },
+
+    getPathsToWatch() {
+      return [
+        path.join(siteDir, 'src/plugins/ai-ready.js'),
+        path.join(siteDir, 'src/data/thousandGpuKnowledgeGraph.json'),
+      ];
+    },
+
+    async allContentLoaded({allContent, actions}) {
+      const gitDates = loadArticleDates(siteDir);
+      const docsPluginData = allContent['docusaurus-plugin-content-docs']?.default;
+      const blogPluginData = allContent['docusaurus-plugin-content-blog']?.default;
+
+      const records = [];
+
+      // 1. Collect public docs (strictly exclude docs/hidden/**, draft, unlisted)
+      const version = docsPluginData?.loadedVersions?.[0];
+      if (version && Array.isArray(version.docs)) {
+        for (const doc of version.docs) {
+          if (doc.draft || doc.unlisted) {
+            continue;
+          }
+          const relSource = toPosix(doc.source.replace(/^@site\//, ''));
+          if (relSource.startsWith('docs/hidden/')) {
+            continue;
+          }
+          const absSource = toPosix(path.resolve(siteDir, relSource));
+          if (!fs.existsSync(absSource)) {
+            continue;
+          }
+          const rawFile = fs.readFileSync(absSource, 'utf8');
+          const rawBody = stripFrontMatter(rawFile);
+          const permalink = normalizePermalink(doc.permalink);
+          const fm = doc.frontMatter || {};
+          const resolvedDates = resolveArticleDates(gitDates[relSource], fm);
+
+          const rawDirSegments = toPosix(doc.sourceDirName || '')
+            .replace(/^docs\/?/, '')
+            .split('/')
+            .filter(Boolean);
+          const categoryPath = rawDirSegments.map(stripNumberPrefix);
+          const section = categoryPath[0] || '文档';
+          const isThousandGpu = relSource.includes(THOUSAND_GPU_DIR_MARKER);
+
+          const rec = {
+            id: permalink.replace(/^\/+/, ''),
+            slug: permalink,
+            type: 'doc',
+            title: doc.title,
+            description: (doc.description || fm.description || '').trim(),
+            url: `${SITE_URL}${permalink}`,
+            markdownUrl: `${SITE_URL}${permalink}.md`,
+            permalink,
+            relSource,
+            absSource,
+            section,
+            categoryPath,
+            column: isThousandGpu ? THOUSAND_GPU_COLUMN_NAME : null,
+            isThousandGpu,
+            keywords: normalizeKeywords(fm.keywords),
+            publishedAt: resolvedDates.published || null,
+            updatedAt: resolvedDates.updated || resolvedDates.published || null,
+            isCategoryIndex: isCategoryListMarkdown(rawFile),
+            hasMermaid: detectMermaid(rawBody),
+            rawBody,
+          };
+          rec.topicBundle = TOPIC_BUNDLES.find((b) => b.match(rec)).id;
+          records.push(rec);
+        }
+      }
+
+      // 2. Collect public blog posts
+      if (blogPluginData && Array.isArray(blogPluginData.blogPosts)) {
+        for (const post of blogPluginData.blogPosts) {
+          const meta = post.metadata;
+          if (!meta || meta.unlisted) {
+            continue;
+          }
+          const relSource = toPosix(meta.source.replace(/^@site\//, ''));
+          const absSource = toPosix(path.resolve(siteDir, relSource));
+          if (!fs.existsSync(absSource)) {
+            continue;
+          }
+          const rawFile = fs.readFileSync(absSource, 'utf8');
+          const rawBody = stripFrontMatter(rawFile);
+          const permalink = normalizePermalink(meta.permalink);
+          const fm = meta.frontMatter || {};
+          const blogFileDate =
+            typeof meta.date === 'string'
+              ? meta.date.slice(0, 10)
+              : meta.date instanceof Date
+                ? meta.date.toISOString().slice(0, 10)
+                : undefined;
+          const resolvedDates = resolveArticleDates(
+            gitDates[relSource],
+            fm,
+            blogFileDate,
+          );
+
+          const rec = {
+            id: permalink.replace(/^\/+/, ''),
+            slug: permalink,
+            type: 'blog',
+            title: meta.title,
+            description: (meta.description || fm.description || '').trim(),
+            url: `${SITE_URL}${permalink}`,
+            markdownUrl: `${SITE_URL}${permalink}.md`,
+            permalink,
+            relSource,
+            absSource,
+            section: '博客',
+            categoryPath: ['博客'],
+            column: null,
+            isThousandGpu: false,
+            keywords: normalizeKeywords(fm.keywords),
+            publishedAt: resolvedDates.published || blogFileDate || null,
+            updatedAt:
+              resolvedDates.updated ||
+              resolvedDates.published ||
+              blogFileDate ||
+              null,
+            isCategoryIndex: false,
+            hasMermaid: detectMermaid(rawBody),
+            rawBody,
+          };
+          rec.topicBundle = 'notes-and-blog';
+          records.push(rec);
+        }
+      }
+
+      // Deterministic reading order: docs by numeric path order, blogs newest-first
+      const docsList = records
+        .filter((r) => r.type === 'doc')
+        .sort((a, b) => compareRelPaths(a.relSource, b.relSource));
+      const blogList = records
+        .filter((r) => r.type === 'blog')
+        .sort((a, b) =>
+          String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')),
+        );
+      collectedDocs = [...docsList, ...blogList];
+
+      // Expose lightweight summary to frontend (for Phase 2 homepage & stats)
+      const articlesOnly = collectedDocs.filter((d) => !d.isCategoryIndex);
+      const sectionCounts = {};
+      for (const doc of articlesOnly) {
+        sectionCounts[doc.section] = (sectionCounts[doc.section] || 0) + 1;
+      }
+      const recentArticles = [...articlesOnly]
+        .sort((a, b) => {
+          const da = a.updatedAt || a.publishedAt || '';
+          const db = b.updatedAt || b.publishedAt || '';
+          if (db !== da) {
+            return db.localeCompare(da);
+          }
+          return a.title.localeCompare(b.title, 'zh-CN');
+        })
+        .slice(0, 12)
+        .map((d) => ({
+          title: d.title,
+          permalink: d.permalink,
+          markdownUrl: d.markdownUrl,
+          description: d.description,
+          section: d.section,
+          type: d.type,
+          publishedAt: d.publishedAt,
+          updatedAt: d.updatedAt,
+        }));
+
+      actions.setGlobalData({
+        totalDocuments: collectedDocs.length,
+        totalArticles: articlesOnly.length,
+        sectionCounts,
+        recentArticles,
+      });
+    },
+
+    async postBuild({outDir}) {
+      if (collectedDocs.length === 0) {
+        return;
+      }
+
+      const generatedAt = new Date().toISOString();
+      const knowledgeGraphPath = path.join(
+        siteDir,
+        'src/data/thousandGpuKnowledgeGraph.json',
+      );
+      const knowledgeGraph = JSON.parse(
+        fs.readFileSync(knowledgeGraphPath, 'utf8'),
+      );
+      const assetImageIndex = buildAssetImageIndex(outDir);
+
+      const absPathToDoc = new Map();
+      const docsByPermalink = new Map();
+      for (const doc of collectedDocs) {
+        absPathToDoc.set(doc.absSource, doc);
+        docsByPermalink.set(doc.permalink, doc);
+      }
+
+      // 1. Clean Markdown & emit per-page `<permalink>.md`
+      for (const doc of collectedDocs) {
+        const htmlPath = permalinkToHtmlPath(outDir, doc.permalink);
+        let htmlRelativeImages = [];
+        let headings = [];
+        if (fs.existsSync(htmlPath)) {
+          const html = fs.readFileSync(htmlPath, 'utf8');
+          const mdHtml = extractMarkdownHtmlSlice(html, doc.type);
+          htmlRelativeImages = extractHtmlRelativeImages(mdHtml);
+          headings = extractHtmlHeadings(mdHtml);
+        }
+
+        const cleanBody = cleanMarkdownBody({
+          doc,
+          rawBody: doc.rawBody,
+          allDocs: collectedDocs,
+          absPathToDoc,
+          htmlRelativeImages,
+          assetImageIndex,
+          knowledgeGraph,
+          outDir,
+        });
+
+        doc.cleanBody = cleanBody;
+        doc.headings =
+          headings.length > 0 ? headings : extractMarkdownHeadingsFallback(cleanBody);
+        doc.charCount = cleanBody.length;
+        doc.estimatedTokens = estimateTokens(cleanBody);
+
+        const standaloneMd = buildStandaloneMarkdown(doc, cleanBody);
+        ensureWriteFile(permalinkToMdPath(outDir, doc.permalink), standaloneMd);
+      }
+
+      // 2. Emit 8 topic bundles `/llms/<bundleId>.txt`
+      const bundleSummaries = [];
+      for (const bundle of TOPIC_BUNDLES) {
+        const bundleDocs = collectedDocs.filter(
+          (doc) => doc.topicBundle === bundle.id && !doc.isCategoryIndex,
+        );
+        const content = buildBundleText(bundle, bundleDocs);
+        const filePath = path.join(outDir, 'llms', `${bundle.id}.txt`);
+        ensureWriteFile(filePath, content);
+        bundleSummaries.push({
+          id: bundle.id,
+          title: bundle.title,
+          description: bundle.description,
+          url: `${SITE_URL}/llms/${bundle.id}.txt`,
+          docCount: bundleDocs.length,
+          bytes: Buffer.byteLength(content, 'utf8'),
+        });
+      }
+
+      // 3. Emit `/llms.txt`
+      const llmsTxt = buildLlmsTxt({
+        allDocs: collectedDocs,
+        bundleSummaries,
+      });
+      ensureWriteFile(path.join(outDir, 'llms.txt'), llmsTxt);
+
+      // 4. Emit `/search-index.json` (v1.0 contract for Agents & future MCP/Skill)
+      const searchIndex = {
+        schemaVersion: SCHEMA_VERSION,
+        site: {
+          title: SITE_TITLE,
+          url: SITE_URL,
+          language: 'zh-CN',
+          llmsTxt: `${SITE_URL}/llms.txt`,
+          feeds: {
+            atom: `${SITE_URL}/feed.xml`,
+            json: `${SITE_URL}/feed.json`,
+          },
+          knowledgeGraphs: {
+            'thousand-gpu-cluster': `${SITE_URL}${THOUSAND_GPU_KG_ENDPOINT}`,
+          },
+          topicBundles: bundleSummaries,
+          generatedAt,
+          totalDocuments: collectedDocs.length,
+        },
+        documents: collectedDocs.map((doc) => ({
+          id: doc.id,
+          slug: doc.slug,
+          type: doc.type,
+          title: doc.title,
+          description: doc.description,
+          url: doc.url,
+          markdownUrl: doc.markdownUrl,
+          section: doc.section,
+          categoryPath: doc.categoryPath,
+          column: doc.column,
+          topicBundle: doc.topicBundle,
+          keywords: doc.keywords,
+          headings: doc.headings,
+          publishedAt: doc.publishedAt,
+          updatedAt: doc.updatedAt,
+          charCount: doc.charCount,
+          estimatedTokens: doc.estimatedTokens,
+          hasMermaid: doc.hasMermaid,
+          isCategoryIndex: doc.isCategoryIndex,
+        })),
+      };
+      ensureWriteFile(
+        path.join(outDir, 'search-index.json'),
+        `${JSON.stringify(searchIndex, null, 2)}\n`,
+      );
+
+      // 5. Emit `/feed.xml` (Atom) & `/feed.json` (JSON Feed 1.1)
+      const sortedArticles = collectedDocs
+        .filter((doc) => !doc.isCategoryIndex)
+        .sort((a, b) => {
+          const da = a.updatedAt || a.publishedAt || '';
+          const db = b.updatedAt || b.publishedAt || '';
+          if (db !== da) {
+            return db.localeCompare(da);
+          }
+          return a.title.localeCompare(b.title, 'zh-CN');
+        });
+
+      ensureWriteFile(
+        path.join(outDir, 'feed.xml'),
+        buildAtomFeed(sortedArticles, generatedAt),
+      );
+      ensureWriteFile(
+        path.join(outDir, 'feed.json'),
+        `${JSON.stringify(buildJsonFeed(sortedArticles), null, 2)}\n`,
+      );
+
+      // 6. Emit `/api/knowledge-graph/thousand-gpu-cluster.json`
+      const kgPayload = enrichKnowledgeGraphJson(
+        knowledgeGraph,
+        docsByPermalink,
+        generatedAt,
+      );
+      ensureWriteFile(
+        path.join(outDir, THOUSAND_GPU_KG_ENDPOINT.replace(/^\/+/, '')),
+        `${JSON.stringify(kgPayload, null, 2)}\n`,
+      );
+
+      console.log(
+        `[ai-ready] Generated ${collectedDocs.length} .md files, /llms.txt, ${bundleSummaries.length} topic bundles, /search-index.json, /feed.xml, /feed.json, and knowledge graph JSON.`,
+      );
+    },
+  };
+}
+
+module.exports = aiReadyPlugin;
