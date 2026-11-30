@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/rdma-principles-and-lossless-network-architecture"
-title: "10 | RDMA通信原理与千卡无损网络架构：Verbs双通道、路线选型、同轨组网与拥塞治理"
+title: "12 | RDMA通信原理与千卡无损网络架构：Verbs双通道、路线选型、同轨组网与拥塞治理"
 hide_title: true
 keywords:
   - 千卡集群实战
@@ -35,7 +35,7 @@ last_update:
 
 ![RDMA通信原理与千卡无损网络架构全景：串联内核旁路与Verbs双通道、IB对比RoCEv2核心差异、四网隔离与Rail同轨组网、Incast与ECMP拥塞治理及端网分工边界](<assets/RDMA通信原理与千卡无损网络架构：Verbs双通道、路线选型、同轨组网与拥塞治理/image.webp>)
 
-在[八卡主机拓扑与GPUDirect零拷贝直通](/ai/thousand-gpu-cluster/eight-gpu-server-topology-and-gpudirect-zero-copy)中，我们拆掉了`GPU`显存与网卡之间的“主机内存中转税”。但跨机通信想把`400Gb/s ~ 800Gb/s`高速光纤真正喂饱，还得搬开横在宿主机里的另一座收费站——**`Linux`内核`TCP/IP`协议栈**。
+在[GPUDirect零拷贝通信技术深度解析](/ai/thousand-gpu-cluster/gpudirect-zero-copy-p2p-rdma-gds)中，我们拆掉了`GPU`显存与网卡之间的“主机内存中转税”。但跨机通信想把`400Gb/s ~ 800Gb/s`高速光纤真正喂饱，还得搬开横在宿主机里的另一座收费站——**`Linux`内核`TCP/IP`协议栈**。
 
 先算一笔扎心的“包处理时间账”：单口`400Gb/s`（`50 GB/s`）网卡满速发普通以太网包时，留给系统处理单个数据包的时间只有**几十纳秒**；一台八卡服务器背后挂着`8`张这样的网卡，整机外发速率高达`3.2 Tb/s`。可传统`TCP/IP`怎么干活？每发一个包，进程先敲系统调用陷入内核，`CPU`忙着把数据拷进`sk_buff`、做分段校验再丢给网卡；收包时网卡又连环触发硬中断与`ksoftirqd`软中断风暴。拿`CPU`硬扛`3.2 Tb/s`光纤，就像让小区门卫挨个拆封查验呼啸而过的高铁集装箱——单颗现代`CPU`核拼尽全力也只能推出`25 ~ 40 Gb/s`，端到端延迟动辄`20 ~ 50`微秒。
 
