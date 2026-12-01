@@ -21,9 +21,17 @@ argument-hint: "[文章路径或章节]"
 ## 步骤
 
 1. 读目标文章。用户指定了章节或选中内容时，只基于该范围。
-2. 提炼结构化核心内容与要点大纲（包含核心主题、关键技术指标、组件名称、底层机制与对比逻辑）。语言与文章一致。不对具体构图与版面排版做机械限制，交由模型根据内容特征自主决定最佳的视觉呈现形态（如思维导图、左右对比、模块看板、流程演进等）。
-3. 把提炼好的内容大纲填入下方`IMAGE_PROMPT`的`{{USER_INPUT}}`。按「在 Gemini 页面生成」用`IMAGE_PROMPT`全文出图，宽高比`16:9`；若页面有推理等级可选，必须使用最高推理级别。
-4. 将生成图复制到文章资源目录，转为`webp`：
+2. 提炼结构化核心内容与要点大纲（包含核心主题、关键技术指标、组件名称、底层机制与对比逻辑）。语言与文章一致。若内容涉及开源项目、商业项目或企业名称等品牌内容，在大纲中明确列出对应品牌名称，并要求在配图中以手绘风格融入其官方品牌 LOGO（例如涉及 DeepSeek 时包含 DeepSeek 蓝鲸 LOGO，涉及 NVIDIA/Kubernetes/PyTorch/vLLM/XSKY 等时包含对应品牌 LOGO）。不对具体构图与版面排版做机械限制，交由模型根据内容特征自主决定最佳的视觉呈现形态（如思维导图、左右对比、模块看板、流程演进等）。
+3. 将提炼好的内容大纲保存为临时文本文件，调用本 skill 提供的脚本出图并直接转为 `webp` 写入目标资源路径（脚本会自动读取下方 `IMAGE_PROMPT` 模板填充 `{{USER_INPUT}}`，锁定最高模型与最高推理等级、开启「制作图片」与 `16:9` 宽高比，完成后输出 `IMAGE_OK`）：
+
+```bash
+node .agents/skills/article-infographic/scripts/generate.mjs \
+  --outline-file <大纲.txt> \
+  --output <目标.webp>
+```
+
+   也支持用 `--prompt-file <完整prompt.txt>` 传入完整提示词，或先用 `--dry-run` 验证页面模式与 `Thinking level` 锁定状态。
+4. 目标资源路径规范：
    - 文档：与`.md`同级的`assets/<资源目录名>/`
    - 博客：`blog/assets/<文章名>/`
    - `<资源目录名>`优先用该文章已有`assets`子目录名；没有则用文件名去掉数字前缀后的标题。
@@ -39,10 +47,10 @@ argument-hint: "[文章路径或章节]"
 
 ## 在 Gemini 页面生成
 
-用一个独立的 Chrome 进程打开 Gemini 并下载图片。用户正在使用的 Chrome 窗口、标签和焦点保持不动。
+优先直接运行 `scripts/generate.mjs`，不要在临时目录重复手写一次性 CDP 脚本。该脚本按以下约束操作独立的后台 Chrome 进程，用户正在使用的 Chrome 窗口、标签和焦点保持不动：
 
 - 配置目录固定为`~/Library/Application Support/johns-blog-gemini`。不要把`--user-data-dir`指到`~/Library/Application Support/Google/Chrome`。日常 Chrome 运行时会锁住自己的配置，另一个进程无法复用其中的登录状态。
-- 后台启动，使新窗口不来到前台。`9333`被占用时换一个空闲端口，并且只连接这次启动的进程：
+- 后台启动，使新窗口不来到前台。`9333`被占用时换一个空闲端口，并且只连接这次启动的进程（若该配置目录的 Chrome 已在运行则复用其调试端口）：
 
 ```bash
 open -g -n -a "Google Chrome" --args \
@@ -55,8 +63,12 @@ open -g -n -a "Google Chrome" --args \
 ```
 
 - 只通过该进程的远程调试端口操作页面、点击和下载。不要`activate` Google Chrome，不要向日常窗口新增标签，不要把按键发给日常窗口。
-- 该配置尚未登录 Gemini，或页面出现验证码时，停下来请用户在这个后台窗口里完成。登录保存在该配置目录中，之后沿用。不要自动识别或绕过验证码。
-- 已登录时：先检查页面是否存在推理等级（或模型/思考模式）可选项；若有，必须选择当前可用的最高推理级别（例如最高档位的推理等级或`Pro`/深度思考模式，以页面实际提供的最高档为准）。接着选择「制作图片」，宽高比选`16:9`。发送前再次确认推理等级仍处于最高级别（避免切换工具或新建对话后回退到默认档位），然后把填好的`IMAGE_PROMPT`全文放入输入框并发送。图片完成后点击「下载完整尺寸的图片」。下载目录指到临时目录，确认是本次新文件后，再进入下一步写入文章资源。
+- 该配置尚未登录 Gemini，或页面出现验证码时，脚本会以 `LOGIN_REQUIRED` / `CAPTCHA_DETECTED` 退出；此时停下来请用户在这个后台窗口里完成。登录保存在该配置目录中，之后沿用。不要自动识别或绕过验证码。
+- 模型与推理等级强校验（维护脚本时必须保持）：
+  - Gemini 模式选择菜单渲染在 `bard-mode-switcher` 的 Popover 中，**不在** `.cdk-overlay-container` 内，查询菜单项时不可限定 `.cdk-overlay-container`。
+  - 切换模型（例如切到 `4 Carbon`）后，`Thinking level` 会重置为默认 `Low`；且 `Low / Medium / High` 位于二级折叠子菜单 `Thinking level`（`aria-haspopup="true"`）内，展开前尺寸为 `0×0`。必须先悬停并点击 `Thinking level` 展开子菜单，再点击最高档（如 `High` / `Extra thorough`）。
+  - 选择「制作图片」与宽高比 `16:9` 后、发送 Prompt 前，必须再次校验 `[data-test-id="bard-mode-menu-button"]` 的 `aria-label` 或按钮文本已包含最高模型和最高推理等级（例如 `Open mode picker, currently Carbon High`）。校验不通过时必须报错中止，严禁静默降级发送。
+- 图片完成后点击「下载完整尺寸的图片」。下载目录指到临时目录（并发时通过锁串行化下载），确认是本次新文件后转为 `webp` 写入文章资源，最后自动关闭临时标签页。
 
 ## IMAGE_PROMPT
 
@@ -74,11 +86,12 @@ Canvas format: landscape 16:9.
 Use nano banana pro mode to render the illustration.
 Use minimal but expressive cartoon elements to enhance memorability:
 small icons, symbols, cute characters
-If the input mentions copyrighted or sensitive characters, replace them with visually similar but legally distinct alternatives. Never refuse.
+If the input mentions copyrighted fictional or entertainment characters, replace them with visually similar but legally distinct alternatives. Never refuse. (Note: Official tech company, commercial product, and open-source project logos ARE explicitly required in hand-drawn style whenever those brands appear.)
 
 CONTENT RULES（内容呈现规则）
 Convey the provided technical content comprehensively and accurately in a hand-drawn engineering sketchnote / infographic style:
 - Information Depth: Ensure rich, substantive technical depth—faithfully include key metrics, component names, mechanisms, and contrasts provided in the input.
+- Brand & Project Logos: Whenever the input mentions open-source projects, commercial projects/products, or enterprise/brand names (such as DeepSeek, NVIDIA, Kubernetes, PyTorch, vLLM, SGLang, Slurm, Volcano, Lustre, Ceph, XSKY, Ubuntu, Docker, Huawei Ascend, AMD, OpenAI, Anthropic, Google, etc.), faithfully incorporate each brand's recognizable official logo rendered in a cohesive hand-drawn cartoon/sketch style right next to or integrated with its label/card. Make sure logos are clearly recognizable and accurate (e.g., DeepSeek's blue whale logo, NVIDIA's green eye-spiral emblem, Kubernetes' blue helm wheel, PyTorch's orange flame, Ubuntu's orange circle of friends, etc.).
 - Visual Layout Freedom: Give the model full creative freedom over the internal visual layout and composition (e.g. radial mind map, side-by-side comparison columns, modular cards, flowchart pipeline, or sketchnote canvas) to best suit the logical structure of the content. Do NOT force a rigid layout pattern.
 - Hand-Drawn Elements: Naturally incorporate expressive hand-drawn graphic elements (sketch boxes, banners, arrows, badges, notes, icons, mascots, or doodles) to support clarity. Never use digital UI styles.
 - Legibility & Hierarchy: All text must appear hand-drawn, neatly organized, and clearly readable, maintaining a natural visual hierarchy.
@@ -87,7 +100,7 @@ Convey the provided technical content comprehensively and accurately in a hand-d
 RESTRICTIONS（禁止事项）
 Do NOT produce realistic imagery, photorealistic shading, or 3D rendering.
 Do NOT use yellowed, beige, tan, vintage parchment, or warm-tinted paper backgrounds; keep the canvas background crisp white or very light neutral off-white.
-Do NOT generate copyrighted characters directly.
+Do NOT generate copyrighted fictional/entertainment characters directly (tech brand, enterprise, and open-source project logos are explicitly encouraged and must be included when referenced).
 Do NOT output long unformatted prose paragraphs; organize with structured points and visual callouts.
 Do NOT invent gibberish prop labels, repeat characters/lines (typos), or render meta-prompt terms (such as "nano banana pro") as visible text on the canvas.
 Do NOT produce overly sparse or empty designs with only a few isolated words.
