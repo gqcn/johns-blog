@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import Layout from '@theme/Layout';
 import Head from '@docusaurus/Head';
 import Link from '@docusaurus/Link';
@@ -95,6 +95,100 @@ const EMPTY_HOMEPAGE: HomepageData = {
   recentTabs: [{id: 'all', label: '全部', articles: []}],
   recentBlogs: [],
 };
+
+const useIsoLayoutEffect =
+  typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+function RecentFilterPills({
+  tabs,
+  activeId,
+  onSelect,
+}: {
+  tabs: HomepageTab[];
+  activeId: string;
+  onSelect: (id: string) => void;
+}): JSX.Element {
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useIsoLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) {
+      return undefined;
+    }
+
+    const fit = () => {
+      const buttons = [...list.querySelectorAll('button')];
+      if (list.clientWidth <= 0) {
+        return;
+      }
+      buttons.forEach((button) => {
+        button.hidden = false;
+      });
+      const gap = Number.parseFloat(getComputedStyle(list).columnGap) || 0;
+      const maxWidth = list.clientWidth;
+      let used = 0;
+      buttons.forEach((button, index) => {
+        const next = index === 0 ? button.offsetWidth : used + gap + button.offsetWidth;
+        const fits = index === 0 || next <= maxWidth + 0.5;
+        button.hidden = !fits;
+        if (fits) {
+          used = next;
+        }
+      });
+      const active = buttons.find(
+        (button) => button.getAttribute('aria-selected') === 'true',
+      );
+      if (active?.hidden) {
+        onSelect(tabs[0]?.id ?? 'all');
+      }
+    };
+
+    fit();
+    let cancelled = false;
+    const observed = list.parentElement ?? list;
+    const observer = new ResizeObserver(() => {
+      if (!cancelled) {
+        fit();
+      }
+    });
+    observer.observe(observed);
+    const fonts = document.fonts;
+    if (fonts) {
+      fonts.ready.then(() => {
+        if (!cancelled) {
+          fit();
+        }
+      }).catch(() => undefined);
+    }
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [tabs, activeId, onSelect]);
+
+  return (
+    <div
+      ref={listRef}
+      className={styles.filterPills}
+      role="tablist"
+      aria-label="文档分类筛选">
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          role="tab"
+          aria-selected={activeId === tab.id}
+          className={clsx(
+            styles.filterPill,
+            activeId === tab.id && styles.filterPillActive,
+          )}
+          onClick={() => onSelect(tab.id)}>
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function getCategoryToneClass(tone: HomepageArticleItem['tone']): string {
   switch (tone) {
@@ -369,25 +463,14 @@ export default function Home(): JSX.Element {
             {/* Left: Recent Technical Docs */}
             <div className={styles.feedPanel}>
               <div className={styles.feedPanelHeader}>
-                <div>
-                  <div className={styles.sectionEyebrow}>Recent Updates</div>
+                <div className={styles.sectionEyebrow}>Recent Updates</div>
+                <div className={styles.sectionTitleRow}>
                   <h2 className={styles.sectionTitle}>近期更新</h2>
-                </div>
-                <div className={styles.filterPills} role="tablist" aria-label="文档分类筛选">
-                  {recentTabs.map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={activeTab?.id === tab.id}
-                      className={clsx(
-                        styles.filterPill,
-                        activeTab?.id === tab.id && styles.filterPillActive,
-                      )}
-                      onClick={() => setActiveTabId(tab.id)}>
-                      {tab.label}
-                    </button>
-                  ))}
+                  <RecentFilterPills
+                    tabs={recentTabs}
+                    activeId={activeTab?.id ?? 'all'}
+                    onSelect={setActiveTabId}
+                  />
                 </div>
               </div>
 

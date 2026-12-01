@@ -1142,34 +1142,28 @@ function permalinkToMdPath(outDir, permalink) {
 
 const HOMEPAGE_COLUMN_HOME = '/ai/thousand-gpu-cluster-knowledge-graph';
 
-const HOMEPAGE_RECENT_TABS = [
-  {
-    id: 'all',
-    label: '全部',
-    match: () => true,
-  },
-  {
-    id: 'cluster',
-    label: '千卡集群实战',
-    match: (doc) => doc.isThousandGpu,
-  },
-  {
-    id: 'ai-app',
-    label: 'AI 应用',
-    match: (doc) =>
-      doc.relSource.startsWith('docs/docs/1000-AI技术/200-应用开发/'),
-  },
-  {
-    id: 'infra-cloud',
-    label: '基建与云原生',
-    match: (doc) =>
-      (!doc.isThousandGpu &&
-        doc.section === 'AI技术' &&
-        !doc.relSource.startsWith('docs/docs/1000-AI技术/200-应用开发/')) ||
-      doc.section === '云原生' ||
-      doc.section === '可观测性',
-  },
-];
+const HOMEPAGE_RECENT_LIMIT = 6;
+// A column gets a button only when one of its articles is inside this
+// window. The homepage then drops the older buttons that do not fit on
+// the title row. Each button still lists that column's own latest articles.
+const HOMEPAGE_RECENT_POOL = 24;
+
+function homepageFilterColumn(doc) {
+  if (doc.isThousandGpu) {
+    return {id: 'thousand-gpu', label: '千卡集群实战'};
+  }
+  const section = doc.section || '技术文档';
+  // AI技术 is one navbar item but several large sibling columns. The pill
+  // shows only the column name; the article row still carries the full
+  // "AI技术 · …" chip. Other sections are already a single column.
+  if (section === 'AI技术') {
+    const sub = doc.categoryPath[1];
+    if (sub) {
+      return {id: `ai:${sub}`, label: sub};
+    }
+  }
+  return {id: `section:${section}`, label: section};
+}
 
 function isHomepageFeedIndexPage(doc) {
   if (doc.isCategoryIndex) {
@@ -1384,14 +1378,67 @@ function buildHomepageData({knowledgeGraph, docsList, blogList}) {
     };
   };
 
-  const recentTabs = HOMEPAGE_RECENT_TABS.map((tab) => ({
-    id: tab.id,
-    label: tab.label,
-    articles: feedDocs
-      .filter((entry) => tab.match(entry.doc))
-      .slice(0, 6)
-      .map(toArticleItem),
-  }));
+  const articlesByColumn = new Map();
+  for (const entry of feedDocs) {
+    const column = homepageFilterColumn(entry.doc);
+    let articles = articlesByColumn.get(column.id);
+    if (!articles) {
+      articles = [];
+      articlesByColumn.set(column.id, articles);
+    }
+    if (articles.length < HOMEPAGE_RECENT_LIMIT) {
+      articles.push(entry);
+    }
+  }
+
+  const recentPool = feedDocs.slice(0, HOMEPAGE_RECENT_POOL);
+  const recentGroups = new Map();
+  for (const entry of recentPool) {
+    const column = homepageFilterColumn(entry.doc);
+    if (recentGroups.has(column.id)) {
+      continue;
+    }
+    recentGroups.set(column.id, {
+      id: column.id,
+      label: column.label,
+      newest: entry.effectiveDate || '',
+      order: recentGroups.size,
+    });
+  }
+  const groupsByLabel = new Map();
+  for (const group of recentGroups.values()) {
+    const same = groupsByLabel.get(group.label) || [];
+    same.push(group);
+    groupsByLabel.set(group.label, same);
+  }
+  for (const same of groupsByLabel.values()) {
+    if (same.length < 2) {
+      continue;
+    }
+    for (const group of same) {
+      if (group.id.startsWith('ai:')) {
+        group.label = `AI · ${group.label}`;
+      }
+    }
+  }
+  const recentCategoryTabs = [...recentGroups.values()].sort((a, b) => {
+    if (a.newest !== b.newest) {
+      return b.newest.localeCompare(a.newest);
+    }
+    return a.order - b.order;
+  });
+  const recentTabs = [
+    {
+      id: 'all',
+      label: '全部',
+      articles: feedDocs.slice(0, HOMEPAGE_RECENT_LIMIT).map(toArticleItem),
+    },
+    ...recentCategoryTabs.map((tab) => ({
+      id: tab.id,
+      label: tab.label,
+      articles: (articlesByColumn.get(tab.id) || []).map(toArticleItem),
+    })),
+  ];
 
   const recentBlogs = blogList.slice(0, 6).map((post) => ({
     title: post.title,
