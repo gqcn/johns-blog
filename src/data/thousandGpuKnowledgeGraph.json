@@ -138,15 +138,15 @@
           "children": [
             {
               "id": "a3-2-1",
-              "title": "14 | AI训推存储I/O画像与RDMA并行文件系统架构选型（以3FS/Lustre为例）",
-              "summary": "量化剖析数据集随机小文件读、预训练流式读、千卡TB级Checkpoint突发写与推理权重秒级分发四类I/O特征，横向对比Lustre、GPFS、CephFS及新一代RDMA原生并行文件系统（3FS/MeshFS）元数据解耦与CRAQ复制架构。",
-              "href": ""
+              "title": "14 | AI训推存储I/O画像与高性能分布式存储选型：从Lustre、3FS到XSKY商业全栈方案",
+              "summary": "量化拆解多模态小文件随机读、预训练流式读、千卡TB级Checkpoint突发写与推理权重分发及KV Cache卸载四类I/O画像，剖析传统NAS与CephFS性能边界，横向对比Lustre与DeepSeek 3FS开源架构，并深入解析WEKA、VAST及XSKY星飞全栈商业方案选型。",
+              "href": "/ai/thousand-gpu-cluster/ai-storage-io-profile-and-parallel-fs-architecture"
             },
             {
               "id": "a3-2-2",
               "title": "15 | 并行存储客户端调优与节点本地NVMe分布式缓存实战",
-              "summary": "聚焦物理存储集群交付后的计算侧落地，实操RDMA并行文件系统挂载调优、GDS显存直通校验与NVMe条带化并发加速，并充分盘活八卡服务器本地NVMe SSD构建计算亲和分布式数据缓存层，消除权重与热数据集重复跨网拉取开销。",
-              "href": "",
+              "summary": "聚焦物理存储交付后的Ubuntu 26.04 LTS计算侧落地，实操本地NVMe阵列RAID 0条带化与内核调优、MeshFS与Lustre（PFL）客户端RDMA挂载、GDS显存直通防回退验收，并对接XEOS构建一致性哈希分布式NVMe缓存环与两阶段异步快照体系。",
+              "href": "/ai/thousand-gpu-cluster/parallel-storage-client-tuning-gds-and-nvme-cache-practice",
               "practice": true
             }
           ]
