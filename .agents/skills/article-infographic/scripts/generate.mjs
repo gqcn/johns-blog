@@ -22,7 +22,9 @@
  *   --thinking <level>      Preferred thinking level or "highest" (default: highest)
  *   --port <num>            Preferred Chrome CDP port (default: 9333)
  *   --quality <1-100>       WebP quality (default: 90)
- *   --timeout <sec>         Generation timeout in seconds (default: 240)
+ *   --timeout <sec>         Generation timeout per attempt in seconds (default: 240)
+ *   --max-retries <num>     Max on-page retry clicks on failure before closing tab (default: 10)
+ *   --retry-interval <sec>  Seconds to wait before each on-page retry click (default: 5)
  *   --keep-tab              Do not close the created Gemini tab when finished
  *   --dry-run               Verify model/thinking/tool/aspect setup without sending
  */
@@ -53,6 +55,8 @@ function parseArgs(argv) {
     port: 9333,
     quality: 90,
     timeout: 240,
+    maxRetries: 10,
+    retryInterval: 5,
     keepTab: false,
     dryRun: false,
     help: false,
@@ -73,6 +77,8 @@ function parseArgs(argv) {
       case '--port': opts.port = Number(next()); break;
       case '--quality': opts.quality = Number(next()); break;
       case '--timeout': opts.timeout = Number(next()); break;
+      case '--max-retries': opts.maxRetries = Number(next()); break;
+      case '--retry-interval': opts.retryInterval = Number(next()); break;
       case '--keep-tab': opts.keepTab = true; break;
       case '--dry-run': opts.dryRun = true; break;
       case '-h':
@@ -80,6 +86,12 @@ function parseArgs(argv) {
       default:
         throw new Error(`Unknown argument: ${a}`);
     }
+  }
+  if (!Number.isInteger(opts.maxRetries) || opts.maxRetries < 0) {
+    throw new Error(`Invalid --max-retries value: ${opts.maxRetries} (must be a non-negative integer)`);
+  }
+  if (!Number.isFinite(opts.retryInterval) || opts.retryInterval < 0) {
+    throw new Error(`Invalid --retry-interval value: ${opts.retryInterval} (must be a non-negative number)`);
   }
   return opts;
 }
@@ -715,64 +727,528 @@ async function insertPromptAndSend(cdp, promptText) {
   console.log(`[send] Submitted (${sendBtn.aria || 'click'})`);
 }
 
-async function waitForImageReady(cdp, timeoutSec) {
+class RetryableGenerationError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = 'RetryableGenerationError';
+    this.code = code;
+    this.retryable = true;
+  }
+}
+
+const FIND_RETRY_BUTTON_HELPER = `
+  function isElementVisibleEnabled(el) {
+    if (!el) return false;
+    if (el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
+    if (el.closest('input-area-v2, bard-sidenav, side-navigation, mat-sidenav, user-query, header, nav')) return false;
+    const style = getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.pointerEvents === 'none') return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+
+  function describeRetryBtn(el, tier) {
+    const r = el.getBoundingClientRect();
+    const parent = el.parentElement;
+    const icon = el.querySelector('mat-icon')?.getAttribute('fonticon') ||
+      el.querySelector('mat-icon')?.getAttribute('data-mat-icon-name') ||
+      el.querySelector('mat-icon')?.textContent?.trim() || '';
+    return {
+      tier,
+      x: r.left + r.width / 2,
+      y: r.top + r.height / 2,
+      w: Math.round(r.width),
+      h: Math.round(r.height),
+      text: (el.innerText || '').trim().replace(/\\s+/g, ' '),
+      aria: el.getAttribute('aria-label') || parent?.getAttribute('arialabel') || '',
+      tooltip: el.getAttribute('mattooltip') || parent?.getAttribute('gemtooltip') || '',
+      testId: el.getAttribute('data-test-id') || parent?.getAttribute('data-test-id') || '',
+      icon,
+    };
+  }
+
+  function findBestRetryButton() {
+    const mrNodes = [...document.querySelectorAll('model-response')];
+    const lastMr = mrNodes[mrNodes.length - 1] || null;
+    const excludeLabelRe = /Update location|Refresh page|Reload page|更新位置/i;
+
+    const getLabel = (el) => {
+      const p = el.parentElement;
+      return [
+        el.innerText || '',
+        el.getAttribute('aria-label') || '',
+        el.getAttribute('mattooltip') || '',
+        el.getAttribute('gemtooltip') || '',
+        p?.getAttribute('arialabel') || '',
+        p?.getAttribute('gemtooltip') || '',
+      ].join(' ').trim();
+    };
+
+    // Tier 1: Explicit inline Retry / Try again button inside latest response, error card, or snackbar
+    const inlineScopes = [];
+    if (lastMr) inlineScopes.push(lastMr);
+    for (const el of document.querySelectorAll('error-card, .error-card, .error-container, mat-snack-bar-container, [role="alert"], generated-image')) {
+      if (!inlineScopes.includes(el)) inlineScopes.push(el);
+    }
+    const tier1 = [];
+    for (const scope of inlineScopes) {
+      for (const el of scope.querySelectorAll('button, [role="button"]')) {
+        if (!isElementVisibleEnabled(el)) continue;
+        if (el.closest('regenerate-button, [data-test-id="regenerate-button"]')) continue;
+        const label = getLabel(el);
+        if (excludeLabelRe.test(label)) continue;
+        if (/\\b(Try again|Retry)\\b|重试|再试一次|重新尝试/i.test(label)) {
+          tier1.push(el);
+        }
+      }
+    }
+    if (tier1.length > 0) {
+      return { el: tier1[tier1.length - 1], tier: 'inline-retry' };
+    }
+
+    // Tier 2: Gemini's <regenerate-button> / [data-test-id="regenerate-button"] (Redo) in latest response
+    const regenScopes = lastMr ? [lastMr, document] : [document];
+    for (const scope of regenScopes) {
+      const regenCandidates = [...scope.querySelectorAll(
+        '[data-test-id="regenerate-button"] button, button[data-test-id="regenerate-button"], regenerate-button button'
+      )].filter(isElementVisibleEnabled);
+      if (regenCandidates.length > 0) {
+        return { el: regenCandidates[regenCandidates.length - 1], tier: 'regenerate-button' };
+      }
+    }
+
+    // Tier 3: Action bar Redo / Regenerate / refresh-icon button inside latest response / message-actions
+    const actionScopes = [];
+    if (lastMr) actionScopes.push(lastMr);
+    for (const el of document.querySelectorAll('message-actions, response-container')) {
+      if (!actionScopes.includes(el)) actionScopes.push(el);
+    }
+    const tier3 = [];
+    for (const scope of actionScopes) {
+      for (const el of scope.querySelectorAll('button, [role="button"]')) {
+        if (!isElementVisibleEnabled(el)) continue;
+        const label = getLabel(el);
+        if (excludeLabelRe.test(label)) continue;
+        const icon = el.querySelector('mat-icon')?.getAttribute('fonticon') ||
+          el.querySelector('mat-icon')?.getAttribute('data-mat-icon-name') ||
+          el.querySelector('mat-icon')?.textContent?.trim() || '';
+        const inActions = !!el.closest('message-actions, regenerate-button');
+        if (
+          /\\b(Redo|Regenerate|Retry|Try again)\\b|重做|重试|重新生成|再试一次/i.test(label) ||
+          (inActions && icon === 'refresh')
+        ) {
+          tier3.push(el);
+        }
+      }
+    }
+    if (tier3.length > 0) {
+      return { el: tier3[tier3.length - 1], tier: 'action-redo' };
+    }
+    return null;
+  }
+`;
+
+async function inspectGenerationState(cdp) {
+  return await cdp.eval(`(() => {
+    ${FIND_RETRY_BUTTON_HELPER}
+    const url = location.href;
+    if (/accounts\\.google\\.com|ServiceLogin|signin|challenge/i.test(url)) {
+      return { needLogin: true, captcha: false };
+    }
+    const bodyText = document.body?.innerText || '';
+    if (/Verify you are human|I'm not a robot|unusual traffic|reCAPTCHA/i.test(bodyText)) {
+      return { needLogin: false, captcha: true };
+    }
+
+    const mrNodes = [...document.querySelectorAll('model-response')];
+    const mrNode = mrNodes[mrNodes.length - 1] || document.querySelector('.model-response-text');
+    const rawResponseText = (mrNode?.innerText || '').trim();
+    const cleanResponseText = rawResponseText.replace(/^(Gemini said|Gemini\\s*说)\\s*/i, '').trim();
+
+    const dlScope = mrNode || document;
+    const dlBtns = [...dlScope.querySelectorAll('button, [role="button"]')].filter(b => {
+      const r = b.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return false;
+      const label = (b.getAttribute('aria-label') || '') + ' ' + (b.innerText || '') + ' ' + (b.getAttribute('mattooltip') || '');
+      return /Download full size|下载完整尺寸/i.test(label);
+    });
+
+    const stopBtn = [...document.querySelectorAll('button[aria-label*="Stop"], button[aria-label*="停止"]')].find(b => {
+      if (b.disabled || b.getAttribute('aria-disabled') === 'true') return false;
+      if (b.closest('bard-sidenav, side-navigation, mat-sidenav')) return false;
+      const r = b.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    });
+
+    const creating = !!stopBtn && /Creating your image|Generating image|正在生成|正在制作图片/i.test(bodyText);
+
+    const imgScope = mrNode || document;
+    const imgQuery = mrNode ? 'generated-image img, single-image img, img' : 'generated-image img, single-image img, model-response img, img';
+    const imgs = [...imgScope.querySelectorAll(imgQuery)].filter(img =>
+      img.naturalWidth >= 512 && img.naturalHeight >= 300 &&
+      !img.src.includes('avatar') && !img.src.includes('gstatic') &&
+      img.getBoundingClientRect().width > 100
+    );
+
+    const errorReplyRe = /Sorry,\\s*something went wrong|Something went wrong|encounter(?:ed|ing)\\s+an\\s+error|hard time fulfilling|Unable to (?:create|generate)|(?:can't|cannot|couldn't|not able to)\\s+(?:create|generate)|error generating|failed to generate|try your request again|Could you try again|无法生成|无法创建|无法满足您的请求|无法完成您的请求|无法处理您的请求|出了点问题|遇到错误|出现错误|发生错误|生成(?:图片|图像)?失败|请重试|请再试一次|请稍后再试/i;
+    const errorReply = !stopBtn && !creating && cleanResponseText.length > 0 && cleanResponseText.length <= 500 && errorReplyRe.test(cleanResponseText);
+
+    const errorBannerEl = [...document.querySelectorAll('mat-snack-bar-container, [role="alert"], error-card, .error-card, .error-container')].find(el => {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return false;
+      const t = (el.innerText || '').trim();
+      return /something went wrong|encounter(?:ed|ing)\\s+an\\s+error|try again|failed to generate|unable to (?:create|generate)|出了点问题|遇到错误|出现错误|生成失败|请重试|稍后再试/i.test(t);
+    });
+    const errorBannerText = (errorBannerEl?.innerText || '').trim().slice(0, 200);
+
+    const retryMatch = findBestRetryButton();
+    const retryBtn = retryMatch ? describeRetryBtn(retryMatch.el, retryMatch.tier) : null;
+
+    return {
+      needLogin: false,
+      captcha: false,
+      dlCount: dlBtns.length,
+      hasStop: !!stopBtn,
+      creating,
+      errorReply,
+      hasInlineRetry: retryMatch?.tier === 'inline-retry',
+      hasRegenerateBtn: retryMatch?.tier === 'regenerate-button' || retryMatch?.tier === 'action-redo',
+      hasRetryBtn: !!retryMatch,
+      retryTier: retryMatch?.tier || null,
+      retryAria: retryBtn?.aria || retryBtn?.text || '',
+      imgDims: imgs.map(i => i.naturalWidth + 'x' + i.naturalHeight),
+      mrCount: mrNodes.length,
+      responseLen: cleanResponseText.length,
+      responseSnippet: cleanResponseText.slice(0, 300),
+      errorBannerText,
+    };
+  })()`);
+}
+
+async function handleRedoDropdownIfOpened(cdp) {
+  await sleep(600);
+  const menuInfo = await cdp.eval(`(() => {
+    const menus = [...document.querySelectorAll('.cdk-overlay-container [role="menu"], .mat-mdc-menu-panel, gem-menu[data-visible="true"], [role="menu"]')]
+      .filter(el => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      });
+    if (menus.length === 0) return { opened: false, items: [] };
+    const items = [];
+    for (const m of menus) {
+      for (const it of m.querySelectorAll('button, [role="menuitem"], [role="menuitemradio"], gem-menu-item')) {
+        if (it.disabled || it.getAttribute('aria-disabled') === 'true') continue;
+        const r = it.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        const icon = it.querySelector('mat-icon')?.getAttribute('fonticon') ||
+          it.querySelector('mat-icon')?.getAttribute('data-mat-icon-name') ||
+          it.querySelector('mat-icon')?.textContent?.trim() || '';
+        items.push({
+          text: (it.innerText || '').trim().replace(/\\s+/g, ' '),
+          aria: it.getAttribute('aria-label') || '',
+          icon,
+          x: r.left + r.width / 2,
+          y: r.top + r.height / 2,
+        });
+      }
+    }
+    return { opened: true, items };
+  })()`);
+
+  if (!menuInfo?.opened) {
+    return { opened: false, selected: null };
+  }
+
+  const items = menuInfo.items || [];
+  const labelOf = (it) => `${it.text} ${it.aria}`.trim();
+  const downgradeRe = /\b(Flash|Fast|Hydrogen|Quick)\b|快速/i;
+  const target =
+    items.find((it) => /^(Try again|Redo|Regenerate|重试|重新生成|再试一次|重做)$/i.test(it.text)) ||
+    items.find((it) => /\b(Try again|Redo|Regenerate)\b|重试|重新生成|再试一次/i.test(labelOf(it)) && !downgradeRe.test(labelOf(it))) ||
+    items.find((it) => it.icon === 'refresh' && !downgradeRe.test(labelOf(it))) ||
+    items.find((it) => /\b(Try again|Redo|Regenerate)\b|重试|重新生成|再试一次/i.test(labelOf(it)));
+
+  if (!target) {
+    await cdp.pressEscape(1);
+    return { opened: true, selected: null };
+  }
+  await cdp.clickXY(target.x, target.y);
+  return { opened: true, selected: target.text || target.aria || 'menu-item' };
+}
+
+async function waitForRegenTransition(cdp, beforeText, maxWaitMs) {
+  const deadline = Date.now() + maxWaitMs;
+  while (Date.now() < deadline) {
+    await sleep(250);
+    const st = await inspectGenerationState(cdp);
+    if (st?.needLogin) {
+      throw new Error('LOGIN_REQUIRED: Please log in to Gemini in the isolated background Chrome window');
+    }
+    if (st?.captcha) {
+      throw new Error('CAPTCHA_DETECTED: Please complete verification in the isolated background Chrome window');
+    }
+    if (!st.hasStop && !st.creating && (st.dlCount > 0 || st.imgDims.length > 0)) {
+      return { started: true, alreadyReady: true, signal: 'image_ready' };
+    }
+    if (st.hasStop || st.creating) {
+      return { started: true, alreadyReady: false, signal: 'stop_button' };
+    }
+    if (!st.hasRetryBtn) {
+      return { started: true, alreadyReady: false, signal: 'retry_button_hidden' };
+    }
+    if (beforeText && st.responseSnippet !== beforeText) {
+      return { started: true, alreadyReady: false, signal: 'response_changed' };
+    }
+  }
+  return { started: false, alreadyReady: false, signal: 'no_transition' };
+}
+
+async function clickOnPageRetryButton(cdp, label) {
+  // If generation is still stuck with Stop button active (e.g. after timeout), stop it first so retry button can render
+  const initialSt = await inspectGenerationState(cdp);
+  if (initialSt?.hasStop && !initialSt?.hasRetryBtn) {
+    const stopped = await cdp.eval(`(() => {
+      const b = [...document.querySelectorAll('button[aria-label*="Stop"], button[aria-label*="停止"]')].find(el => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && !el.disabled && !el.closest('bard-sidenav, side-navigation');
+      });
+      if (!b) return false;
+      b.click();
+      return true;
+    })()`);
+    if (stopped) {
+      console.log(`[${label}] Stopped hung generation before looking for retry button`);
+      await sleep(1500);
+    }
+  }
+
+  // Poll up to 5s for a visible enabled on-page retry button, scrolling it into viewport center before reading coords
+  let targetBtn = null;
+  for (let i = 0; i < 10; i++) {
+    const scrolled = await cdp.eval(`(() => {
+      ${FIND_RETRY_BUTTON_HELPER}
+      const match = findBestRetryButton();
+      if (!match) return false;
+      match.el.scrollIntoView({ block: 'center', inline: 'center' });
+      return true;
+    })()`);
+    if (scrolled) {
+      await sleep(200);
+      targetBtn = await cdp.eval(`(() => {
+        ${FIND_RETRY_BUTTON_HELPER}
+        const match = findBestRetryButton();
+        if (!match) return null;
+        return describeRetryBtn(match.el, match.tier);
+      })()`);
+      if (targetBtn) break;
+    }
+    await sleep(500);
+  }
+
+  if (!targetBtn) {
+    return { clicked: false, started: false, alreadyReady: false, reason: 'RETRY_BUTTON_NOT_FOUND' };
+  }
+
+  const preState = await inspectGenerationState(cdp);
+  const beforeText = preState?.responseSnippet || '';
+  const btnDesc = `${targetBtn.tier}(aria="${targetBtn.aria}", text="${targetBtn.text}")`;
+
+  // Primary click: synthetic mouse click at viewport coordinates
+  await cdp.clickXY(targetBtn.x, targetBtn.y);
+  let menuRes = await handleRedoDropdownIfOpened(cdp);
+  let trans = await waitForRegenTransition(cdp, beforeText, 3000);
+
+  // Fallback click: direct DOM .click() if coordinates click produced no state transition
+  if (!trans.started) {
+    const domClicked = await cdp.eval(`(() => {
+      ${FIND_RETRY_BUTTON_HELPER}
+      const match = findBestRetryButton();
+      if (!match) return false;
+      match.el.click();
+      return true;
+    })()`);
+    if (domClicked) {
+      const menuRes2 = await handleRedoDropdownIfOpened(cdp);
+      if (menuRes2.opened) menuRes = menuRes2;
+      trans = await waitForRegenTransition(cdp, beforeText, 4000);
+    }
+  }
+
+  const menuNote = menuRes.opened ? ` + menu="${menuRes.selected || 'none'}"` : '';
+  console.log(`[${label}] Clicked on-page retry button ${btnDesc}${menuNote} -> ${trans.signal}`);
+  return {
+    clicked: true,
+    started: trans.started,
+    alreadyReady: trans.alreadyReady,
+    signal: trans.signal,
+    btnDesc,
+  };
+}
+
+async function waitForImageReady(
+  cdp,
+  timeoutSec,
+  { attemptLabel = 'initial', startedRegen = false, pollIntervalMs = 3000, settleMs = 2500, minErrorElapsedSec = 6, minNoImageElapsedSec = 18 } = {},
+) {
   const start = Date.now();
+  let sawInProgress = Boolean(startedRegen);
   let noImageStableTicks = 0;
+  let errorStableTicks = 0;
 
   while ((Date.now() - start) / 1000 < timeoutSec) {
-    await sleep(3000);
-    const st = await cdp.eval(`(() => {
-      const bodyText = document.body?.innerText || '';
-      if (/Verify you are human|I'm not a robot|unusual traffic/i.test(bodyText)) {
-        return { captcha: true };
-      }
-      const dlBtns = [...document.querySelectorAll('button, [role="button"]')].filter(b => {
-        const label = (b.getAttribute('aria-label') || '') + ' ' + (b.innerText || '') + ' ' + (b.getAttribute('mattooltip') || '');
-        return /Download full size|下载完整尺寸/i.test(label) && b.getBoundingClientRect().width > 0;
-      });
-      const stopBtn = document.querySelector('button[aria-label*="Stop"], button[aria-label*="停止"]');
-      const creating = /Creating your image|Generating image|正在生成/i.test(bodyText);
-      const imgs = [...document.querySelectorAll('generated-image img, single-image img, model-response img, img')].filter(img =>
-        img.naturalWidth >= 512 && img.naturalHeight >= 300 &&
-        !img.src.includes('avatar') && !img.src.includes('gstatic') &&
-        img.getBoundingClientRect().width > 100
-      );
-      const responseText = (document.querySelector('model-response, .model-response-text')?.innerText || '').trim();
-      return {
-        captcha: false,
-        dlCount: dlBtns.length,
-        hasStop: !!stopBtn,
-        creating,
-        imgDims: imgs.map(i => i.naturalWidth + 'x' + i.naturalHeight),
-        responseLen: responseText.length,
-        responseSnippet: responseText.slice(0, 300),
-      };
-    })()`);
+    await sleep(pollIntervalMs);
+    const st = await inspectGenerationState(cdp);
 
+    if (st?.needLogin) {
+      throw new Error('LOGIN_REQUIRED: Please log in to Gemini in the isolated background Chrome window');
+    }
     if (st?.captcha) {
       throw new Error('CAPTCHA_DETECTED: Please complete verification in the isolated background Chrome window');
     }
 
+    if (st.hasStop || st.creating) {
+      sawInProgress = true;
+      noImageStableTicks = 0;
+      errorStableTicks = 0;
+    }
+
     const elapsed = Math.round((Date.now() - start) / 1000);
-    if (elapsed % 15 < 3 || st.dlCount > 0) {
-      console.log(`[wait ${elapsed}s] dl=${st.dlCount} stop=${st.hasStop} creating=${st.creating} imgs=${JSON.stringify(st.imgDims)}`);
+    if (elapsed % 15 < 3 || st.dlCount > 0 || st.errorReply || st.hasInlineRetry) {
+      console.log(
+        `[wait ${attemptLabel} ${elapsed}s] dl=${st.dlCount} stop=${st.hasStop} creating=${st.creating} err=${st.errorReply} retryBtn=${st.hasRetryBtn} imgs=${JSON.stringify(st.imgDims)}`,
+      );
     }
 
     if (!st.hasStop && !st.creating && (st.dlCount > 0 || st.imgDims.length > 0)) {
-      await sleep(2500);
+      if (settleMs > 0) await sleep(settleMs);
       return st;
     }
 
-    if (elapsed > 20 && !st.hasStop && !st.creating && st.dlCount === 0 && st.imgDims.length === 0 && st.responseLen > 30) {
+    const hasExplicitError =
+      !st.hasStop &&
+      !st.creating &&
+      st.dlCount === 0 &&
+      st.imgDims.length === 0 &&
+      (st.errorReply || st.hasInlineRetry || Boolean(st.errorBannerText));
+    if (hasExplicitError && (elapsed >= minErrorElapsedSec || (sawInProgress && st.hasRetryBtn))) {
+      errorStableTicks++;
+      const requiredTicks = sawInProgress && elapsed >= minErrorElapsedSec ? 1 : 2;
+      if (errorStableTicks >= requiredTicks) {
+        const detail = st.responseSnippet || st.errorBannerText || 'Inline error/retry state detected';
+        throw new RetryableGenerationError('GEMINI_BACKEND_ERROR', `GEMINI_BACKEND_ERROR: ${detail}`);
+      }
+    } else {
+      errorStableTicks = 0;
+    }
+
+    if (
+      elapsed >= minNoImageElapsedSec &&
+      !st.hasStop &&
+      !st.creating &&
+      st.dlCount === 0 &&
+      st.imgDims.length === 0 &&
+      (st.responseLen > 10 || st.hasRetryBtn)
+    ) {
       noImageStableTicks++;
       if (noImageStableTicks >= 3) {
-        throw new Error(`Model finished without producing an image. Response snippet: ${st.responseSnippet}`);
+        throw new RetryableGenerationError(
+          'NO_IMAGE_GENERATED',
+          `Model finished without producing an image. Response snippet: ${st.responseSnippet || '(empty)'}`,
+        );
       }
     } else {
       noImageStableTicks = 0;
     }
   }
-  throw new Error(`Timed out after ${timeoutSec}s waiting for Gemini image generation`);
+  throw new RetryableGenerationError(
+    'GENERATION_TIMEOUT',
+    `Timed out after ${timeoutSec}s waiting for Gemini image generation`,
+  );
+}
+
+async function waitForImageWithRetries(
+  cdp,
+  { timeout = 240, maxRetries = 10, retryInterval = 5, pollIntervalMs = 3000, settleMs = 2500, minErrorElapsedSec = 6, minNoImageElapsedSec = 18, clickRetryFn = clickOnPageRetryButton } = {},
+) {
+  let lastError = null;
+  const waitOpts = { pollIntervalMs, settleMs, minErrorElapsedSec, minNoImageElapsedSec };
+
+  try {
+    const st = await waitForImageReady(cdp, timeout, { ...waitOpts, attemptLabel: 'initial', startedRegen: false });
+    return { state: st, retriesUsed: 0 };
+  } catch (err) {
+    if (!err?.retryable || maxRetries <= 0) {
+      throw err;
+    }
+    lastError = err;
+    console.warn(`[retry] Initial image generation failed (${err.message}); keeping tab open for up to ${maxRetries} on-page retries`);
+  }
+
+  for (let retry = 1; retry <= maxRetries; retry++) {
+    const label = `retry ${retry}/${maxRetries}`;
+    console.log(`[${label}] Waiting ${retryInterval}s before clicking on-page retry button...`);
+    if (retryInterval > 0) {
+      await sleep(retryInterval * 1000);
+    }
+
+    // Re-check state after interval in case image arrived late or CAPTCHA/login appeared
+    const preCheck = await inspectGenerationState(cdp);
+    if (preCheck?.needLogin) {
+      throw new Error('LOGIN_REQUIRED: Please log in to Gemini in the isolated background Chrome window');
+    }
+    if (preCheck?.captcha) {
+      throw new Error('CAPTCHA_DETECTED: Please complete verification in the isolated background Chrome window');
+    }
+    if (!preCheck.hasStop && !preCheck.creating && (preCheck.dlCount > 0 || preCheck.imgDims.length > 0)) {
+      console.log(`[${label}] Image became ready during wait interval; skipping retry click`);
+      if (settleMs > 0) await sleep(Math.min(settleMs, 2000));
+      return { state: preCheck, retriesUsed: retry - 1 };
+    }
+
+    let clickRes;
+    if (preCheck.hasStop && !preCheck.hasRetryBtn && lastError?.code !== 'GENERATION_TIMEOUT') {
+      console.log(`[${label}] Generation is currently active on page; waiting for it to finish...`);
+      clickRes = { clicked: false, started: true, alreadyReady: false };
+    } else {
+      clickRes = await clickRetryFn(cdp, label);
+    }
+
+    if (clickRes.alreadyReady) {
+      console.log(`[${label}] Image ready immediately after retry click`);
+      if (settleMs > 0) await sleep(Math.min(settleMs, 2000));
+      const finalSt = await inspectGenerationState(cdp);
+      return { state: finalSt, retriesUsed: retry };
+    }
+
+    if (!clickRes.clicked && !clickRes.started) {
+      lastError = new RetryableGenerationError(
+        'RETRY_BUTTON_NOT_FOUND',
+        `On-page retry button not found (previous failure: ${lastError?.message || 'unknown'})`,
+      );
+      console.warn(`[${label}] ${lastError.message}`);
+      continue;
+    }
+
+    try {
+      const st = await waitForImageReady(cdp, timeout, {
+        ...waitOpts,
+        attemptLabel: label,
+        startedRegen: clickRes.started,
+      });
+      console.log(`[${label}] Image generation succeeded on retry ${retry}/${maxRetries}`);
+      return { state: st, retriesUsed: retry };
+    } catch (err) {
+      if (!err?.retryable) {
+        throw err;
+      }
+      lastError = err;
+      console.warn(`[${label}] Failed: ${err.message}`);
+    }
+  }
+
+  throw new Error(
+    `IMAGE_GENERATION_FAILED_AFTER_RETRIES: Exhausted all ${maxRetries} on-page retries. Last error: ${lastError?.message || 'unknown'}`,
+  );
 }
 
 async function withDownloadLock(fn) {
@@ -909,7 +1385,7 @@ async function convertToWebp(srcFile, outWebp, quality = 90) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) {
-    console.log('Usage: node .agents/skills/article-infographic/scripts/generate.mjs --outline-file <file>|--prompt-file <file> --output <file.webp> [--aspect 16:9] [--model auto] [--thinking highest] [--port 9333] [--dry-run]');
+    console.log('Usage: node .agents/skills/article-infographic/scripts/generate.mjs --outline-file <file>|--prompt-file <file> --output <file.webp> [--aspect 16:9] [--model auto] [--thinking highest] [--max-retries 10] [--retry-interval 5] [--timeout 240] [--port 9333] [--keep-tab] [--dry-run]');
     return;
   }
   if (!opts.dryRun && !opts.output) {
@@ -962,18 +1438,23 @@ async function main() {
     }
 
     if (opts.dryRun) {
-      console.log(`DRY_RUN_OK mode="${toolbar.modeAria}" aspect="${opts.aspect}" images=${toolbar.hasImages} promptChars=${promptText.length} (initial="${mode1.aria}")`);
+      console.log(`DRY_RUN_OK mode="${toolbar.modeAria}" aspect="${opts.aspect}" images=${toolbar.hasImages} maxRetries=${opts.maxRetries} retryInterval=${opts.retryInterval}s promptChars=${promptText.length} (initial="${mode1.aria}")`);
       return;
     }
 
     // 4. Insert prompt and submit
     await insertPromptAndSend(cdp, promptText);
 
-    // 5. Wait for generation, download full-size image, convert to WebP
-    await waitForImageReady(cdp, opts.timeout);
+    // 5. Wait for generation (with on-page retries before closing tab), download full-size image, convert to WebP
+    const { retriesUsed } = await waitForImageWithRetries(cdp, {
+      timeout: opts.timeout,
+      maxRetries: opts.maxRetries,
+      retryInterval: opts.retryInterval,
+    });
     const downloaded = await downloadFullSizeImage(cdp, dlDir);
     const { absOut, dims, bytes } = await convertToWebp(downloaded, opts.output, opts.quality);
-    console.log(`IMAGE_OK ${absOut} ${dims} ${(bytes / 1024).toFixed(1)}KB mode="${mode2.aria}"`);
+    const finalModeBtn = await getModeButtonState(cdp).catch(() => null);
+    console.log(`IMAGE_OK ${absOut} ${dims} ${(bytes / 1024).toFixed(1)}KB mode="${finalModeBtn?.aria || mode2.aria}" retries=${retriesUsed}`);
   } finally {
     cdp.close();
     if (!opts.keepTab) {
@@ -983,7 +1464,21 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(`[ERROR] ${err.message || err}`);
-  process.exit(1);
-});
+export {
+  CDPClient,
+  RetryableGenerationError,
+  parseArgs,
+  inspectGenerationState,
+  handleRedoDropdownIfOpened,
+  clickOnPageRetryButton,
+  waitForImageReady,
+  waitForImageWithRetries,
+};
+
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+if (isDirectRun) {
+  main().catch((err) => {
+    console.error(`[ERROR] ${err.message || err}`);
+    process.exit(1);
+  });
+}

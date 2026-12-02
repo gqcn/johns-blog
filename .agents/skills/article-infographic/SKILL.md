@@ -30,7 +30,7 @@ node .agents/skills/article-infographic/scripts/generate.mjs \
   --output <目标.webp>
 ```
 
-   也支持用 `--prompt-file <完整prompt.txt>` 传入完整提示词，或先用 `--dry-run` 验证页面模式与 `Thinking level` 锁定状态。
+   也支持用 `--prompt-file <完整prompt.txt>` 传入完整提示词，用 `--max-retries <次数>` / `--retry-interval <秒>` 调整页面失败重试策略（默认间隔 `5` 秒点击页面重试按钮，最多重试 `10` 次），或先用 `--dry-run` 验证页面模式与 `Thinking level` 锁定状态。
 4. 目标资源路径规范：
    - 文档：与`.md`同级的`assets/<资源目录名>/`
    - 博客：`blog/assets/<文章名>/`
@@ -68,6 +68,10 @@ open -g -n -a "Google Chrome" --args \
   - Gemini 模式选择菜单渲染在 `bard-mode-switcher` 的 Popover 中，**不在** `.cdk-overlay-container` 内，查询菜单项时不可限定 `.cdk-overlay-container`。
   - 切换模型（例如切到 `4 Carbon`）后，`Thinking level` 会重置为默认 `Low`；且 `Low / Medium / High` 位于二级折叠子菜单 `Thinking level`（`aria-haspopup="true"`）内，展开前尺寸为 `0×0`。必须先悬停并点击 `Thinking level` 展开子菜单，再点击最高档（如 `High` / `Extra thorough`）。
   - 选择「制作图片」与宽高比 `16:9` 后、发送 Prompt 前，必须再次校验 `[data-test-id="bard-mode-menu-button"]` 的 `aria-label` 或按钮文本已包含最高模型和最高推理等级（例如 `Open mode picker, currently Carbon High`）。校验不通过时必须报错中止，严禁静默降级发送。
+- 页面生成失败自动重试（维护脚本时必须保持）：
+  - 当页面出现生成报错（如 `I encountered an error` / `I seem to be encountering an error` / `hard time fulfilling` / `Sorry, something went wrong` / `无法生成` 等）、行内错误重试提示、回复结束但未生成图片或生成超时时，**不要直接关闭页面 Tab 退出**。
+  - 脚本会保持当前 Gemini 标签页打开，每间隔数秒（默认 `--retry-interval 5` 秒）自动滚动并点击页面上的重试/重新生成按钮（优先匹配响应或错误提示内的 `Try again` / `Retry` / `重试` 按钮，其次匹配最新响应下的 `[data-test-id="regenerate-button"]` / `Redo` 按钮，兼容直接触发与下拉菜单两种交互），总共重试 **10 次**（默认 `--max-retries 10`）。
+  - 仅在 10 次页内重试全部耗尽，或遇到不可自动重试的 `LOGIN_REQUIRED` / `CAPTCHA_DETECTED` 时才中止退出并关闭临时标签页（传入 `--keep-tab` 时始终保留标签页）。
 - 图片完成后点击「下载完整尺寸的图片」。下载目录指到临时目录（并发时通过锁串行化下载），确认是本次新文件后转为 `webp` 写入文章资源，最后自动关闭临时标签页。
 
 ## IMAGE_PROMPT
