@@ -1,4 +1,4 @@
-/* Standalone variant (used in blog post header) */
+/* Standalone variant: bordered pill with a text label */
 .pill {
   display: inline-flex;
   align-items: stretch;

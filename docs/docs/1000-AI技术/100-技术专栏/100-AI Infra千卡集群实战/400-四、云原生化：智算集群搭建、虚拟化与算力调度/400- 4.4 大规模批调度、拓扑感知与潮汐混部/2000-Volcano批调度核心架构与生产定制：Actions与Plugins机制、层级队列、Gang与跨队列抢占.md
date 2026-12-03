@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/volcano-architecture-hierarchical-queue-gang-and-preemption"
-title: "26 | Volcano批调度核心架构与生产定制：Actions/Plugins机制、层级队列、Gang与跨队列抢占"
+title: "29 | Volcano批调度核心架构与生产定制：Actions/Plugins机制、层级队列、Gang与跨队列抢占"
 hide_title: true
 keywords:
   - 千卡集群实战
@@ -15,6 +15,7 @@ keywords:
   - Gang成组调度
   - 智算卡Quota
   - capacity-card
+  - DRA设备配额
   - Preempt队内抢占
   - Reclaim跨队列回收
   - PriorityClass
@@ -22,7 +23,7 @@ keywords:
 description: "原生Kubernetes缺乏成组调度、部门层级配额借用与按卡型号控额能力，难以直接承载企业多租户千卡训练。拆解Volcano会话动作与插件机制，基于Ubuntu 26.04落地层级队列、卡级配额、Gang防死锁与跨队列抢占。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-01"
+  date: "2026-12-03"
 ---
 
 ## Volcano架构与会话周期
@@ -229,66 +230,55 @@ kubectl get queue
 
 ![同一集群内与通用推理卡共享nvidia.com/gpu资源名的旗舰NVIDIA HGX B200八卡全互联底板实物：单套造价高昂，生产多租户平台必须在调度器侧按具体卡型号维度独立管控队列Quota](<../../200-二、单机基石：算力芯片、主机拓扑与底层通信栈/100- 2.1 智算芯片架构与CUDA运行时/assets/主流智算加速卡谱系与硬件形态选型：GPU与NPU规格对比及SXM与PCIe差异/image-1.webp>)
 
-在企业级生产定制中，标准且无侵入的扩展架构是基于`Volcano Plugin`接口编写轻量级**`capacity-card`卡维度配额插件**：
+围绕这一同名异构资源的越权痛点，早期生产实践主要在**“一种卡型号一个队列（`Queue`）”**（零改造绕过问题，但使用不够灵活）与**自研`capacity-card`插件**（单队列灵活控额，属企业内部自研扩展，社区提案见[PR #4706](https://github.com/volcano-sh/volcano/pull/4706)，因与原生配额插件互斥暂未合入开源主线）之间权衡。而在近期的`Volcano v1.15 ~ v1.16`版本演进中，开源社区也分别从**`DRA`（动态资源分配）设备配额**与**`NodeGroup`节点组限额**两个方向补齐了部分原生能力，四条治理路线对比如下：
+
+| 治理方案 | 核心实现机制 | 灵活性与适用边界 |
+| :--- | :--- | :--- |
+| **一卡型一`Queue`**（原生零改造） | 按`GPU`型号拆分独立队列（如`llm-b200`、`llm-l40s`），配合准入控制绑定节点亲和性与污点，绕过同名资源混算 | **落地最简但不够灵活**：“租户 × 卡型”易致队列膨胀，任务换卡需切换队列，不支持单作业跨多卡型空闲兜底 |
+| **`DRA`设备配额**（`v1.15+`内置） | 按卡型号定义`K8s DeviceClass`，在单队列三水位中声明`deviceclass/<名称>`，原生复用`capacity`层级借还体系 | **社区主推终局但迁移重**：需底层全面切换至`K8s DRA`驱动，存量`Device Plugin`集群无法即用，暂未完善多卡按序兜底 |
+| **`NodeGroup`限额**（`v1.16+`内置） | 按卡型号划分节点组，通过`Queue`限额注解约束单队列在各组的`nvidia.com/gpu`上限，满额可自动溢出至备选组 | **轻量折中但语义受限**：仅支持节点组级硬上限（不支持子队列继承、三水位借还与入队拦截），满额队内抢占尚存边界问题 |
+| **`capacity-card`**（自研未合入） | 基于`Volcano Plugin`接口通过队列与任务旁路注解维护主卡及`MIG / MPS`切片账本，在`Session`内实时核减 | **存量集群灵活度最高**：不侵入业务资源声明，单队列统管主卡与切片、支持多卡兜底与`HPA`扣减，需承担自研维护 |
+
+对于尚未迁移至`DRA`驱动、又希望在存量`Device Plugin`集群中获得单队列多卡混用与子卡精细控额能力的团队，自研轻量级**`capacity-card`插件**依然是成熟的无侵入旁路方案（若仅需简单的节点池硬上限控制，也可在`v1.16+`评估`volcano.sh/nodegroup-resource-limits`注解），其核心设计要点如下：
 - **旁路注解声明**：不污染原生`capability`字段，直接在`Queue`上通过注解声明精确到主卡与切片规格的配额字典（如`volcano.sh/card.quota: '{"NVIDIA-B200": 8, "NVIDIA-L40S": 16, "NVIDIA-H20/mig-1g.12gb": 4}'`）；
 - **利用`volcano.sh/`前缀自动透传**：在工作负载与`Pod`模板打上`volcano.sh/card.name`注解，借助`vc-controller`自动透传至`PodGroup`的内置机制，在单线程`Session`的`JobEnqueueableFn`与`AllocatableFn`钩子中结合节点`GFD`（`GPU`硬件特征发现组件）标签实时核减对应卡型余额（包括`HPA`水平`Pod`自动扩缩容增减的副本），实现多代异构卡的精准防越权隔离。
 
 :::info 延伸阅读
-关于层级队列停摆故障的源码定位过程与`capacity-card`卡级配额插件的完整接口实现细节，可分别参考站内专题[Volcano层级队列配置引发的调度器系统性故障排查](/cloud-native/volcano-hierarchy-queue-scheduling-issue)与[Volcano调度器支持智算卡Quota改进方案](/cloud-native/volcano-accelerator-card-quota-improvement)。
+关于层级队列停摆故障的源码定位过程与自研`capacity-card`卡级配额插件的完整接口实现细节，可分别参考站内专题[Volcano层级队列配置引发的调度器系统性故障排查](/cloud-native/volcano-hierarchy-queue-scheduling-issue)与[Volcano调度器支持智算卡Quota改进方案](/cloud-native/volcano-accelerator-card-quota-improvement)。
 :::
 
 ## Gang防死锁与跨队列抢占实战
 
-配妥队列体系后，我们重点区分并实操最核心的两把调度利剑：**`Gang`成组防死锁**，以及**队内抢占（`Preempt`）对比跨队列回收（`Reclaim`）**。
+配妥多租户层级队列体系后，集群在算力紧张期能否既杜绝“部分占卡死锁”、又保障核心业务随时拿到算力，依赖两把核心调度利剑：**`Gang`成组防死锁**，以及**队内抢占（`Preempt`）与跨队列回收（`Reclaim`）**。
 
 ![Volcano队内抢占Preempt与跨队列回收Reclaim及Gang原子驱逐协同机制全景对比](<assets/Volcano批调度核心架构与生产定制：Actions与Plugins机制、层级队列、Gang与跨队列抢占/image-1.webp>)
 
-初学者极易把`Preempt`和`Reclaim`混为一谈，其实两者的作用边界截然不同：
+### Gang成组防死锁原理与作业编排实战
 
-| 对比维度 | 队内抢占（`preempt`动作） | 跨队列资源回收（`reclaim`动作） |
-| :---: | :--- | :--- |
-| **触发范围** | **同一个`Queue`内部**的高低优先级作业之间 | **不同`Queue`之间**（兄弟队列或跨部门队列） |
-| **触发前提** | 同队列内提交了高`PriorityClass`的紧急作业而当前无空闲卡 | 队列`B`此前借用了集群闲置卡导致用量`> deserved`，此时欠配队列`A`提交了新作业 |
-| **关键控制开关** | 受害作业未禁抢占（`volcano.sh/preemptable: "true"`），且新作业优先级更高 | 借卡队列配置了`spec.reclaimable: true`，且被回收部分不跌破其`guarantee / deserved`底线 |
+多机分布式训练必须凑齐全部`Worker`建立`NCCL`集合通信环才能启动计算。如果沿用原生`kube-scheduler`的逐`Pod`盲排模式，当集群剩余算力不足时（例如仅剩`8`张卡却并发提交两个各需`4`卡的任务，或仅剩`1`台空闲八卡节点却同时涌入多个`2`机`16`卡作业），各任务极易先占住部分节点后互相干等余卡释放，陷入**“占着卡却永远起不来”的分布式死锁**。
 
-### 配置多级PriorityClass并落地成组抢占验证
+`Volcano`通过`gang`插件配合成组契约字段，在单次`Session`内存快照内执行**全或无（`All-or-Nothing`）原子试排**，从机制上根除部分占卡死锁：
 
-下面我们在`Ubuntu 26.04 LTS`集群上创建高低两档`PriorityClass`，并投递一个要求**`2`台八卡机器共`16`张`GPU`同时就位（`minAvailable: 2`）**的高优分布式训练`Volcano Job`：
+- **成组契约映射**：在`Volcano Job`中声明`spec.minAvailable`（由`vc-controller-manager`自动映射为底层`PodGroup`的`spec.minMember`；主从多角色任务还可进一步通过`minTaskMember`按角色分别约束最小就绪数）。`allocate`阶段先在内存中校验集群能否一次性满足全部`minAvailable`资源需求，凑齐才批量提交绑定并驱动`PodGroup`从`Pending -> Inqueue -> Running`原子跃迁；只要差`1`张卡便瞬间回滚试排记录，作业留在`Inqueue / Pending`安静排队，绝不提前占住任何残缺节点；
+- **运行态防半残回退**：分布式作业运行期间若因节点故障或外部驱逐损失了单个`Worker`，仅重建单`Pod`会导致其余存活节点空转等待通信超时。生产作业需同步在`spec.policies`中显式声明`PodEvicted -> RestartJob`（或`AbortJob`），确保任意成员离场即触发整组协同重排，杜绝“一半`Running`、一半`Pending`”的僵尸残态。
+
+下面我们在`Ubuntu 26.04 LTS`集群上投递一个要求**`2`台八卡机器共`16`张`GPU`与`16`张`RDMA`网卡同时就位（`minAvailable: 2`）**的分布式训练`Volcano Job`：
 
 ```yaml
-# priority-and-gang-job.yaml —— 定义高低优先级并投递 2 机 16 卡 Gang 成组防死锁分布式训练作业
-apiVersion: scheduling.k8s.io/v1
-kind: PriorityClass
-metadata:
-  name: ai-job-high
-value: 80000
-globalDefault: false
-description: "高优先级线上紧急重训与核心推理保障级别"
----
-apiVersion: scheduling.k8s.io/v1
-kind: PriorityClass
-metadata:
-  name: ai-job-low
-value: 20000
-globalDefault: false
-description: "低优先级闲时探索实验与可被回收借卡任务级别"
----
+# gang-training-job.yaml —— 2 机 16 卡 Gang 成组防死锁分布式训练作业
 apiVersion: batch.volcano.sh/v1alpha1
 kind: Job
 metadata:
   name: llm-2node-16gpu-train
   namespace: default
-  annotations:
-    # 核心开关：高优核心任务显式禁止被同级或跨队列任务半途抢占中断
-    volcano.sh/preemptable: "false"
 spec:
   schedulerName: volcano
   queue: llm-pretrain
-  priorityClassName: ai-job-high
   # 核心成组契约：2 个八卡 Pod 必须同时拿到全部 16 张 GPU 与 16 张 RDMA 网卡，否则整组等待绝不半途占卡！
   minAvailable: 2
   maxRetry: 3
   policies:
+    # 任意 Worker 异常或被驱逐时整组协同重排，杜绝半残节点空转占卡
     - event: PodEvicted
       action: RestartJob
     - event: TaskCompleted
@@ -330,19 +320,155 @@ spec:
                   nvidia.com/gpu: "8"
 ```
 
-提交作业并通过`kubectl`实时巡检`PodGroup`成组状态与队列资源借还账本：
+提交作业并实时巡检`PodGroup`成组相位与作业状态：
 
 ```bash
-# 提交成组训练作业，核验 PodGroup 相位从 Pending -> Inqueue -> Running 的原子跃迁及队列已分配账本
-kubectl apply -f priority-and-gang-job.yaml
+# 提交成组训练作业，核验资源不足时的整组等待行为与凑齐后的原子跃迁（Pending -> Inqueue -> Running）
+kubectl apply -f gang-training-job.yaml
 kubectl get podgroup -o wide
 kubectl get vcjob llm-2node-16gpu-train
-kubectl get queue llm-pretrain -o jsonpath='{.status.allocated}' | jq .
 ```
 
-测试时可以直观验证两条黄金行为：
-1. 若集群当时仅剩`1`台空闲八卡节点且无可抢占任务，该作业的`PodGroup`会安静保持`Inqueue / Pending`，**绝不会先把那`1`台机器占住引发死锁**；
-2. 若兄弟队列`llm-multimodal`此时正用低优探索作业（设`priorityClassName: ai-job-low`、`volcano.sh/preemptable: "true"`）超额借占着本属`llm-pretrain`的额定份额，`vc-scheduler`会在`1`秒内触发`reclaim`动作将超借的低优作业**按`Gang`整组原子驱逐**，腾出完整的八卡节点交付给`llm-2node-16gpu-train`立刻拉起！
+实测验收时可以直观观察到核心防死锁效果：若集群当时仅剩`1`台空闲八卡节点且无可回收空间，该作业对应的`PodGroup`会稳定保持在`Inqueue / Pending`相位，**绝不会先把那`1`台机器占住引发死锁**；待第`2`台八卡节点空闲就绪后，`2`个八卡`Worker Pod`会在同一`Session`周期内原子完成绑定并同步进入`Running`。
+
+### Preempt队内抢占与Reclaim跨队列回收实战
+
+在实际生产配置中，`Preempt`与`Reclaim`常被混为一谈，其实两者的作用边界与生效前提截然不同：
+
+| 对比维度 | 队内抢占（`preempt`动作） | 跨队列资源回收（`reclaim`动作） |
+| :---: | :--- | :--- |
+| **触发范围** | **同一个`Queue`内部**的高低优先级作业之间 | **不同`Queue`之间**（兄弟队列或跨部门队列） |
+| **触发前提** | 同队列内提交了高`PriorityClass`的紧急作业而当前无空闲卡 | 队列`B`此前借用了集群闲置卡导致用量`> deserved`，此时欠配队列`A`提交了新作业 |
+| <span style={{whiteSpace: 'nowrap'}}><strong>关键控制开关</strong></span> | 受害作业允许被抢占（`volcano.sh/preemptable: "true"`），且新作业`PriorityClass`更高 | 借卡队列开启`spec.reclaimable: true`且受害作业允许被抢占，回收严格不跌破其`guarantee / deserved`底线 |
+
+落地生产级抢占与跨队列回收策略时，需要重点把控两条工程红线：
+
+1. **显式声明`volcano.sh/preemptable`**：在`Volcano`默认实现中，未声明`volcano.sh/preemptable`注解的作业默认可被抢占。生产规范应要求所有核心长训与在线推理显式配置`volcano.sh/preemptable: "false"`筑牢保护盾，所有闲时探索与弹性借卡作业显式配置`volcano.sh/preemptable: "true"`放开回收口；
+2. **打通`gang`保护阈值与整组回收的协同**：默认配置下，`gang`插件会在`PreemptableFn / ReclaimableFn`中阻止把运行中作业驱逐至低于`minAvailable`水位（仅允许回收超出`minAvailable`的富余副本）。若业务希望跨队列`reclaim`（或队内`preempt`）能整组收回`replicas == minAvailable`的低优借卡作业，需如前文插件矩阵所示在`volcano-scheduler.conf`中为`gang`插件按需设置`enableReclaimable: false`（队内抢占同理可设`enablePreemptable: false`），并让低优借卡作业自身声明`PodEvicted -> RestartJob`（或`AbortJob`）策略——这样任一借卡`Pod`被回收即触发整个低优作业干净回退，立刻释放完整的八卡节点。
+
+下面我们在集群中创建高低两档`PriorityClass`，先向兄弟队列`llm-multimodal`投递可回收的低优借卡作业，再向欠配的`llm-pretrain`队列投递高优核心重训作业，完成抢占与跨队列回收闭环验证：
+
+```yaml
+# priority-and-borrow-job.yaml —— 定义高低优先级并投递可回收的跨队列低优借卡作业
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: ai-job-high
+value: 80000
+globalDefault: false
+description: "高优先级线上紧急重训与核心推理保障级别"
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: ai-job-low
+value: 20000
+globalDefault: false
+description: "低优先级闲时探索实验与可被回收借卡任务级别"
+---
+apiVersion: batch.volcano.sh/v1alpha1
+kind: Job
+metadata:
+  name: multimodal-low-explore
+  namespace: default
+  annotations:
+    # 显式放开回收口：允许在超额借卡或队内高优作业到来时被安全驱逐
+    volcano.sh/preemptable: "true"
+spec:
+  schedulerName: volcano
+  queue: llm-multimodal
+  priorityClassName: ai-job-low
+  minAvailable: 2
+  maxRetry: 3
+  policies:
+    # 任一借卡 Pod 被 reclaim/preempt 驱逐即整组回退 Pending，避免残留半截任务占卡
+    - event: PodEvicted
+      action: RestartJob
+    - event: TaskCompleted
+      action: CompleteJob
+  tasks:
+    - name: worker
+      replicas: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: trainer
+              image: harbor.ai.internal/ai-base/pytorch:2.7-cuda13.3-ubuntu26.04-nydus
+              command: ["bash", "-c", "nvidia-smi -L && sleep 3600"]
+              resources:
+                requests:
+                  cpu: "64"
+                  memory: "512Gi"
+                  nvidia.com/gpu: "8"
+                limits:
+                  cpu: "64"
+                  memory: "512Gi"
+                  nvidia.com/gpu: "8"
+```
+
+待低优作业在`llm-multimodal`队列借卡拉起后，再向欠配的`llm-pretrain`队列提交受保护的高优核心作业（生产训练模板可按需挂载前文相同的`8`轨`RoCE`网络注解）：
+
+```yaml
+# llm-high-urgent-job.yaml —— 投递受保护的高优核心训练作业，触发跨队列 Reclaim 收回额定配额
+apiVersion: batch.volcano.sh/v1alpha1
+kind: Job
+metadata:
+  name: llm-high-urgent-train
+  namespace: default
+  annotations:
+    # 核心保护盾：禁止被同级或跨队列任务半途抢占中断
+    volcano.sh/preemptable: "false"
+spec:
+  schedulerName: volcano
+  queue: llm-pretrain
+  priorityClassName: ai-job-high
+  minAvailable: 2
+  maxRetry: 3
+  policies:
+    - event: PodEvicted
+      action: RestartJob
+    - event: TaskCompleted
+      action: CompleteJob
+  tasks:
+    - name: worker
+      replicas: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: trainer
+              image: harbor.ai.internal/ai-base/pytorch:2.7-cuda13.3-ubuntu26.04-nydus
+              command: ["bash", "-c", "nvidia-smi -L && sleep 3600"]
+              resources:
+                requests:
+                  cpu: "64"
+                  memory: "512Gi"
+                  nvidia.com/gpu: "8"
+                limits:
+                  cpu: "64"
+                  memory: "512Gi"
+                  nvidia.com/gpu: "8"
+```
+
+分步下发两类作业，实时观测两个队列的配额借还账本与驱逐事件：
+
+```bash
+# 1. 下发优先级定义与低优借卡作业，模拟兄弟队列 llm-multimodal 超额借占空闲八卡节点
+kubectl apply -f priority-and-borrow-job.yaml
+
+# 2. 向欠配队列 llm-pretrain 提交高优核心作业，触发 Reclaim 回收
+kubectl apply -f llm-high-urgent-job.yaml
+
+# 3. 核验两个队列的已分配资源账本、作业状态跃迁及调度器驱逐事件
+kubectl get queue llm-pretrain llm-multimodal -o custom-columns=NAME:.metadata.name,ALLOCATED:.status.allocated
+kubectl get vcjob llm-high-urgent-train multimodal-low-explore
+kubectl get events --sort-by='.lastTimestamp' | grep -E "Evicted|Reclaim|Preempt"
+```
+
+实测可以清晰验证两类抢占与回收行为：
+1. **跨队列回收（`Reclaim`）**：当`llm-multimodal`队列中的`multimodal-low-explore`超额借占了本属`llm-pretrain`的额定配额时，`llm-high-urgent-train`提交后，`vc-scheduler`会在`1`秒级周期内触发`reclaim`动作驱逐超借任务，配合`PodEvicted -> RestartJob`将低优作业整组回退为`Pending`，腾出完整八卡节点交付高优作业立刻拉起，且被回收队列的资源余量严格守住其`guarantee / deserved`底线；
+2. **队内抢占（`Preempt`）**：若将上述两类高低优作业提交至同一个队列（例如同属`llm-pretrain`）且队内已无空闲卡，`vc-scheduler`则触发`preempt`动作依据`ai-job-high`（`80000`）高于`ai-job-low`（`20000`）的优先级裁决优先保障高优任务；而高优任务因显式声明`volcano.sh/preemptable: "false"`，启动后绝不会被其他任务半途抢占。
 
 :::info 延伸阅读
 关于在线推理服务（`Deployment`）与离线训练任务（`Volcano Job`）跨队列潮汐抢占的更细粒度类型识别与防互抢设计，可参考站内架构设计[Volcano跨队列资源抢占驱逐改进设计](/cloud-native/volcano-cross-queues-reclaim-design)。
@@ -353,12 +479,15 @@ kubectl get queue llm-pretrain -o jsonpath='{.status.allocated}' | jq .
 构建扛得住多部门激烈用卡博弈的生产级`Volcano`批调度中枢，关键在于吃透其全内存快照机制与四条配置准则：
 
 1. **吃透`Session`快照下的`Actions × Plugins`正交设计**：依靠单主实例在`OpenSession`内串行执行`enqueue → allocate → preempt → reclaim → backfill`，在启用层级`capacity`时务必剔除与之互斥的默认`proportion`插件，并保留`overcommit`拦截无效`Pending Pod`洪峰。
-2. **手工锁死`root`上限筑牢层级队列防崩底线**：遵循`guarantee <= deserved <= capability`三水位实现部门间闲时借卡、忙时秒级收回；务必预先为顶层`root`队列写入宽裕的静态`capability`，彻底免疫单机离线或`MIG`拆卡诱发的全局校验停摆，并在多代混插集群按需引入卡型号级`Quota`旁路管控。
+2. **手工锁死`root`上限筑牢层级队列防崩底线**：遵循`guarantee <= deserved <= capability`三水位实现部门间闲时借卡、忙时秒级收回；务必预先为顶层`root`队列写入宽裕的静态`capability`，彻底免疫单机离线或`MIG`拆卡诱发的全局校验停摆，并在多代混插集群按需选择“一卡型一队列”隔离、`DRA / NodeGroup`社区原生新特性或自研插件实现卡型号级`Quota`精准管控。
 3. **显式对齐`Gang`契约与可抢占边界**：所有多机分布式作业必须声明真实的`minAvailable`消除部分就绪死锁，同时养成显式标注`PriorityClass`与`volcano.sh/preemptable: "true/false"`的生产规范，确保紧急作业抢得动、核心长训稳得住。
+
+搭好了`Volcano`集群级队列准入、`Gang`成组防死锁与跨队列抢占底座后，调度器已经能把成组工作负载精准分配至具备可用卡槽的物理节点。然而，把容器送进双路八卡服务器还远远不够——机箱内部`CPU`线程跨核漂移、跨`NUMA`访存失配与跨交换机通信跳数仍会悄悄吞噬掉大半性能。从下一篇开始，我们将进入**全栈拓扑感知调度**三部曲，首先攻克单机微观隔离的第一关：**单机`CPU`静态绑核调度深度实践**。
 
 ## 参考资料
 
 - [Volcano Official Documentation: Architecture, Session Lifecycle & Actions/Plugins](https://volcano.sh/en/docs/architecture/)
 - [Volcano Official Guide: Hierarchical Queue & Capacity Plugin Governance](https://volcano.sh/en/docs/hierarchical_queue/)
 - [Volcano Official Guide: Gang Scheduling, Priority, Preemption & Reclamation](https://volcano.sh/en/docs/plugins/)
+- [Volcano User Guide: DeviceClass Quota & NodeGroup Resource Limits](https://github.com/volcano-sh/volcano/blob/master/docs/user-guide/how_to_use_dra_quota.md)
 - [Kubernetes Official Documentation: Pod Priority and Preemption](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/)

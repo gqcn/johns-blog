@@ -31,7 +31,8 @@
     overflow-y: auto;
   }
 
-  .mainWithReopen :global(article > header) {
+  /* The reopen control overlaps the title, not the date line under it. */
+  .mainWithReopen :global(article > header > h1) {
     padding-right: 5.75rem;
   }
 }

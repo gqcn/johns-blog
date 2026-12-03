@@ -640,7 +640,7 @@ async function ensureCreateImageAndAspect(cdp, aspect = '16:9') {
   }
   console.log('[tool] Verified: Images tool active');
 
-  // 2. Select target aspect ratio (e.g., 16:9)
+  // 2. Select target aspect ratio (e.g., 16:9) when Gemini renders the toolbar aspect picker
   const checkAspectActive = async () => await cdp.eval(`(() => {
     const target = ${JSON.stringify(aspect)};
     return !![...document.querySelectorAll('button')].find(b => {
@@ -652,9 +652,11 @@ async function ensureCreateImageAndAspect(cdp, aspect = '16:9') {
     });
   })()`);
 
+  let aspectControlPresent = true;
   if (!(await checkAspectActive())) {
     const arBtn = await cdp.eval(`(() => {
-      const b = [...document.querySelectorAll('button')].find(x => {
+      const scope = document.querySelector('input-area-v2') || document;
+      const b = [...scope.querySelectorAll('button, [role="button"]')].find(x => {
         const r = x.getBoundingClientRect();
         return r.width > 0 && r.height > 0 && /Aspect ratio|宽高比/i.test((x.innerText || '').trim() + ' ' + (x.getAttribute('aria-label') || ''));
       });
@@ -663,33 +665,38 @@ async function ensureCreateImageAndAspect(cdp, aspect = '16:9') {
       return { x: r.left + r.width / 2, y: r.top + r.height / 2, text: (b.innerText || '').trim() };
     })()`);
     if (!arBtn) {
-      throw new Error(`Aspect ratio button not found (needed ${aspect})`);
-    }
-    await cdp.clickXY(arBtn.x, arBtn.y);
-    await sleep(700);
+      aspectControlPresent = false;
+      console.log(`[aspect] Toolbar aspect button not rendered in current Gemini UI; enforcing ${aspect} via IMAGE_PROMPT`);
+    } else {
+      await cdp.clickXY(arBtn.x, arBtn.y);
+      await sleep(700);
 
-    const opt = await cdp.eval(`(() => {
-      const target = ${JSON.stringify(aspect)};
-      const items = [...document.querySelectorAll('input-companion-item, gem-menu-item, [role="menuitemradio"], [role="menuitem"], [role="option"], button')];
-      const el = items.find(e => {
-        const r = e.getBoundingClientRect();
-        return r.width > 0 && r.height > 0 && ((e.innerText || '').trim() === target || (e.innerText || '').includes(target));
-      });
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2, text: (el.innerText || '').trim() };
-    })()`);
-    if (!opt) {
-      throw new Error(`Aspect ratio option "${aspect}" not found`);
-    }
-    await cdp.clickXY(opt.x, opt.y);
-    await sleep(700);
+      const opt = await cdp.eval(`(() => {
+        const target = ${JSON.stringify(aspect)};
+        const items = [...document.querySelectorAll('input-companion-item, gem-menu-item, [role="menuitemradio"], [role="menuitem"], [role="option"], button')];
+        const el = items.find(e => {
+          const r = e.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && ((e.innerText || '').trim() === target || (e.innerText || '').includes(target));
+        });
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2, text: (el.innerText || '').trim() };
+      })()`);
+      if (!opt) {
+        throw new Error(`Aspect ratio option "${aspect}" not found`);
+      }
+      await cdp.clickXY(opt.x, opt.y);
+      await sleep(700);
 
-    if (!(await checkAspectActive())) {
-      throw new Error(`Aspect ratio "${aspect}" was clicked, but toolbar did not reflect it`);
+      if (!(await checkAspectActive())) {
+        throw new Error(`Aspect ratio "${aspect}" was clicked, but toolbar did not reflect it`);
+      }
+      console.log(`[aspect] Verified: ${aspect}`);
     }
+  } else {
+    console.log(`[aspect] Verified: ${aspect}`);
   }
-  console.log(`[aspect] Verified: ${aspect}`);
+  return { aspectControlPresent };
 }
 
 async function insertPromptAndSend(cdp, promptText) {
@@ -1297,24 +1304,29 @@ async function downloadFullSizeImage(cdp, dlDir) {
       });
     }
 
-    // Hover generated image to reveal action bar
-    const imgRect = await cdp.eval(`(() => {
-      const imgs = [...document.querySelectorAll('generated-image img, single-image img, model-response img, img')].filter(img =>
-        img.naturalWidth >= 512 && img.naturalHeight >= 300 && img.getBoundingClientRect().width > 100
-      );
-      const img = imgs[imgs.length - 1];
-      if (!img) return null;
-      img.scrollIntoView({ block: 'center' });
-      const r = img.getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    })()`);
+    // Wait briefly for generated image element to hydrate before hovering/clicking download
+    let imgRect = null;
+    for (let i = 0; i < 16; i++) {
+      imgRect = await cdp.eval(`(() => {
+        const imgs = [...document.querySelectorAll('generated-image img, single-image img, model-response img, img')].filter(img =>
+          img.naturalWidth >= 512 && img.naturalHeight >= 300 && img.getBoundingClientRect().width > 100
+        );
+        const img = imgs[imgs.length - 1];
+        if (!img) return null;
+        img.scrollIntoView({ block: 'center' });
+        const r = img.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      })()`);
+      if (imgRect) break;
+      await sleep(500);
+    }
     if (imgRect) {
       await cdp.hoverXY(imgRect.x, imgRect.y);
-      await sleep(600);
+      await sleep(800);
     }
 
     const before = new Set(fs.readdirSync(dlDir));
-    const dlClicked = await cdp.eval(`(() => {
+    const triggerDownloadClick = async () => cdp.eval(`(() => {
       const all = [...document.querySelectorAll('button, [role="button"]')].filter(b => {
         const label = (b.getAttribute('aria-label') || '') + ' ' + (b.innerText || '') + ' ' + (b.getAttribute('mattooltip') || '');
         return /Download full size|下载完整尺寸/i.test(label);
@@ -1325,15 +1337,25 @@ async function downloadFullSizeImage(cdp, dlDir) {
       btn.click();
       return btn.getAttribute('aria-label') || 'clicked';
     })()`);
+
+    const dlClicked = await triggerDownloadClick();
     if (!dlClicked) {
       throw new Error('Download full size image button not found');
     }
     console.log(`[download] Triggered: ${dlClicked}`);
 
     const start = Date.now();
-    while (Date.now() - start < 60_000) {
+    let retriedClick = false;
+    while (Date.now() - start < 75_000) {
       await sleep(600);
       const all = fs.readdirSync(dlDir).filter((f) => !before.has(f) && !f.startsWith('.'));
+      if (!retriedClick && all.length === 0 && Date.now() - start > 20_000) {
+        retriedClick = true;
+        if (imgRect) await cdp.hoverXY(imgRect.x, imgRect.y);
+        await sleep(500);
+        const reClicked = await triggerDownloadClick();
+        console.log(`[download] Re-triggered after 20s idle: ${reClicked}`);
+      }
       if (all.some((f) => f.endsWith('.crdownload') || f.endsWith('.tmp'))) continue;
       if (all.length > 0) {
         const fp = path.join(dlDir, all.sort().at(-1));
@@ -1411,7 +1433,7 @@ async function main() {
     });
 
     // 2. Select Create image tool + target aspect ratio (16:9)
-    await ensureCreateImageAndAspect(cdp, opts.aspect);
+    const { aspectControlPresent } = await ensureCreateImageAndAspect(cdp, opts.aspect);
 
     // 3. Re-verify highest model + highest thinking level RIGHT BEFORE sending
     const mode2 = await ensureHighestModelAndThinking(cdp, {
@@ -1419,7 +1441,7 @@ async function main() {
       preferredThinking: opts.thinking,
     });
 
-    // 3b. Final toolbar assertion: Images tool + aspect ratio still intact after menu interactions
+    // 3b. Final toolbar assertion: Images tool (+ aspect ratio when toolbar renders it) still intact after menu interactions
     const toolbar = await cdp.eval(`(() => {
       const targetAspect = ${JSON.stringify(opts.aspect)};
       const buttons = [...document.querySelectorAll('button')].filter(b => b.getBoundingClientRect().width > 0);
@@ -1433,7 +1455,7 @@ async function main() {
         modeAria: modeBtn?.getAttribute('aria-label') || '',
       };
     })()`);
-    if (!toolbar.hasImages || !toolbar.hasAspect) {
+    if (!toolbar.hasImages || (aspectControlPresent && !toolbar.hasAspect)) {
       throw new Error(`PRE_SEND_ASSERTION_FAILED: ${JSON.stringify(toolbar)}`);
     }
 

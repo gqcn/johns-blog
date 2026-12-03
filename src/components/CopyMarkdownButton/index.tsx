@@ -79,8 +79,8 @@ export default function CopyMarkdownButton({
   permalink: string;
   title?: string;
   /**
-   * - `standalone`: bordered pill with text label (e.g. blog header)
-   * - `inline-icon`: compact icon-only actions embedded inside the corner chip
+   * - `standalone`: bordered pill with a text label
+   * - `inline-icon`: compact icon-only actions inside the body corner chip
    */
   variant?: 'standalone' | 'inline-icon';
   className?: string;

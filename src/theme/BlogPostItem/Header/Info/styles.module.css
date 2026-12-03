@@ -1,0 +1,35 @@
+/**
+ * Copyright (c) Facebook, Inc. and its affiliates.
+ *
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ */
+
+.container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.meta {
+  min-width: 0;
+}
+
+/* Post pages only: a hairline under the date row, clear of the body. */
+.post {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid rgba(23, 43, 77, 0.08);
+}
+
+:global(html[data-theme='dark']) .post {
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+}
+
+/* The corner chip only floats inside article markdown. Here it sits on the date line. */
+.container :global(.articleDateCorner) {
+  margin: 0;
+  width: max-content;
+  flex: 0 0 auto;
+}
