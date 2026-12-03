@@ -8,8 +8,28 @@
 }
 
 @media (min-width: 997px) {
+  /* Distance from the article text to the TOC rule. The left inset is the
+     container's 20px padding while the container is flush with the sidebar,
+     then grows with the centering margin under the 1320px cap. Cap the
+     match at the original double column gutter so wider viewports stay put. */
+  .docItemRow {
+    --doc-article-toc-gap: clamp(
+      var(--doc-inline-inset),
+      calc(
+        (
+            100vw - var(--doc-sidebar-width) - var(--ifm-container-width-xl)
+          ) / 2 + var(--doc-inline-inset)
+      ),
+      calc(var(--ifm-spacing-horizontal) * 2)
+    );
+  }
+
   .docItemCol {
     max-width: 75% !important;
+    padding-right: min(
+      var(--ifm-spacing-horizontal),
+      var(--doc-article-toc-gap)
+    );
     transition: max-width 0.28s ease;
   }
 
@@ -23,6 +43,13 @@
   .docItemColFull :global(.theme-doc-breadcrumbs),
   .docItemColFull :global(.articleDateCorner) {
     padding-right: 5.75rem;
+  }
+
+  .docTocCol {
+    padding-left: max(
+      0px,
+      var(--doc-article-toc-gap) - var(--ifm-spacing-horizontal)
+    );
   }
 }
 

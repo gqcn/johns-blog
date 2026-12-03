@@ -22,7 +22,7 @@ keywords:
 description: "开发调试与轻量推理若按整卡独占分配极易造成显存算力空转，而盲目复用又面临越界崩溃与干扰风险。横向对比主流虚拟化技术路线，基于Ubuntu 26.04落地Time-Slicing、MPS与MIG物理拆卡操作及阻塞排障。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-01"
+  date: "2026-12-02"
 ---
 
 ## 细粒度分卡诉求与选型坐标
@@ -80,18 +80,29 @@ last_update:
 
 ## Time-Slicing轮转实战
 
-我们先从配置最简洁的**`Time-Slicing`（时间片轮转）**入手。其底层原理如官方示意图所示：多个容器进程各自持有独立的`CUDA Context`并在同一块物理显存池中自由申请空间，`GPU`硬件引擎按极短的时间片（`Time Slice`）依次轮流切换执行`T1 → T2 → T3 → T4`的计算任务：
+在官方提供的三类共享原语中，**`Time-Slicing`（时间片轮转）**部署门槛最低、对业务容器零代码侵入，是内部开发调试节点快速提升资源密度的首选起点。但在动手编写配置前，必须先厘清它的并发机理、无显存隔离边界以及防误调度参数设计。
+
+### 时间片轮转机理与核心防呆参数
+
+`Time-Slicing`的底层执行模型如官方示意图所示：`Device Plugin`将单张物理卡逻辑映射为`replicas`份共享槽位；多个容器进程各自持有独立的`CUDA Context`并在同一块物理显存池中自由申请空间，`GPU`硬件引擎按极短的时间片（`Time Slice`）依次轮流切换执行`T1 → T2 → T3 → T4`的计算任务：
 
 ![Time-Slicing时间片轮转共享机制：多个进程按固定时间片轮流独占GPU计算单元执行任务，但底层共享同一块未隔离的物理显存池](<../../../../800-基础架构/800-GPU虚拟化/200-GPU Share/assets/5000-GPU Share 常见技术方案/image-4.webp>)
 
-延续我们在[双Operator自运维实战](/ai/thousand-gpu-cluster/nfd-gpu-operator-and-network-operator-practice)中搭建的`Ubuntu 26.04 LTS`（`Kubernetes v1.35` + `GPU Operator v26.3.0`）生产集群，**切忌把整座千卡集群一刀切全部改成共享模式**！优雅的工程做法是在同一份`ConfigMap`中预置多套命名策略，默认保持整卡独占（`default`），只通过给特定开发调试节点打标签按需启用`Time-Slicing`。
+从生产隔离视角看，这套机制存在两条必须提前认清的硬边界：
+- **显存与故障均无硬隔离**：每个共享容器内执行`nvidia-smi`看到的仍是整张物理卡的全量显存（如`48 GB`或`80 GB`），而非按切片份数折算后的配额。一旦某个实验进程写坏内存分配吃光全卡显存，就会直接触发`OOM`连坐同卡上其他容器，因此严禁将其用于不可信多租户或强`SLA`在线推理服务；
+- **算力靠上下文切换分摊，而非空间并发**：同卡并发容器越多，寄存器与上下文切换开销越显著，尾延迟抖动也会随共享倍数抬升，生产经验通常将单卡共享倍数控制在`2 ~ 4`倍（极端轻量调试一般不超过`8`倍）。
 
-### 创建多策略共享ConfigMap并按节点动态生效
+延续我们在[双Operator自运维实战](/ai/thousand-gpu-cluster/nfd-gpu-operator-and-network-operator-practice)中搭建的`Ubuntu 26.04 LTS`（`Kubernetes v1.35` + `GPU Operator v26.3.0`）生产集群，**切忌把整座千卡集群一刀切全部改成共享模式**！优雅的工程做法是在同一份`ConfigMap`中预置多套命名策略，全局默认保持整卡独占（`default`），只通过给特定开发调试节点打标签按需启用`Time-Slicing`，并在策略中锁定三项核心防呆参数：
+
+| 核心配置参数 | 推荐生产值 | 工程作用与防呆价值 |
+| :--- | :---: | :--- |
+| **`replicas`** | `4`（按负载调优） | 声明单张物理卡对外虚拟出的逻辑共享槽位数；例如`8`卡节点设为`4`后将暴露`32`份逻辑共享配额 |
+| **`renameByDefault`** | **`true`** | 开启后共享资源名会自动从`nvidia.com/gpu`重命名为**`nvidia.com/gpu.shared`**，彻底杜绝原本要求独占`80GB`整卡的训练任务误把`1/4`时间片当成整卡调度上去直接`OOM`的乌龙事故 |
+| **`failRequestsGreaterThanOne`** | **`true`** | 强制拦截单容器一次申请超过`1`份切片的请求；申请`2`份时间片仍落在同一张物理卡上且不会带来额外显存或并发加速，开启拦截可避免配额虚占与语义混淆 |
+
+### 创建多策略共享ConfigMap并验证分片生效
 
 在`Ubuntu 26.04 LTS`管理节点编写包含默认独占、`4`倍时间片轮转与后续`MPS / MIG`策略的统一配置清单`gpu-sharing-configs.yaml`：
-
-- **关键防呆参数`renameByDefault: true`**：强烈建议生产环境开启该开关！开启后，节点对外暴露的共享资源名会自动从`nvidia.com/gpu`重命名为**`nvidia.com/gpu.shared`**，彻底杜绝原本要求独占`80GB`整卡的训练任务误把`1/4`时间片当成整卡调度上去直接`OOM`的乌龙事故！
-- **防重叠参数`failRequestsGreaterThanOne: true`**：强制要求申请共享时间片的容器单次只能请求`1`份切片（申请`2`份时间片落在同一张物理卡上毫无加速意义，若不拦截只会浪费配额）。
 
 ```yaml
 # gpu-sharing-configs.yaml —— 统一纳管默认整卡、Time-Slicing、MPS 与混合 MIG 的生产配置字典
@@ -156,7 +167,28 @@ kubectl get node gpu-pcie-dev-01 -o json | jq '{
 }'
 ```
 
-看到终端输出`sharingStrategy: "time-slicing"`且`allocatableSharedGPU: "32"`，算法同学只需在开发`Pod`中声明`nvidia.com/gpu.shared: 1`即可秒级共享单卡算力（务必在容器应用侧自行约束`max_memory`防止抢爆全卡显存）。
+看到终端输出`sharingStrategy: "time-slicing"`且`allocatableSharedGPU: "32"`后，提交一个声明`nvidia.com/gpu.shared: 1`的验证`Pod`实测分片调度与容器内显存视图：
+
+```yaml
+# pod-timeslicing-verify.yaml —— 验证消费 nvidia.com/gpu.shared 分片及容器内真实物理显存视图
+apiVersion: v1
+kind: Pod
+metadata:
+  name: timeslicing-slice-check
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: "gpu-pcie-dev-01"
+  restartPolicy: Never
+  containers:
+    - name: cuda-dev
+      image: nvcr.io/nvidia/cuda:13.3.1-base-ubuntu26.04
+      command: ["bash", "-c", "nvidia-smi -L && nvidia-smi --query-gpu=name,memory.total --format=csv"]
+      resources:
+        limits:
+          nvidia.com/gpu.shared: 1
+```
+
+执行`kubectl apply -f pod-timeslicing-verify.yaml && kubectl logs timeslicing-slice-check`，容器即可秒级拿到逻辑分片并打印出对应物理卡`UUID`与整卡物理显存总量。由于`Time-Slicing`底层不提供显存硬限额，算法侧在共享节点运行`PyTorch`或`vLLM`调试脚本时，务必配合框架侧显存封顶参数（如`torch.cuda.set_per_process_memory_fraction(0.25)`或`--gpu-memory-utilization 0.25`）主动约束单进程显存上限，防止抢爆全卡显存。
 
 ## CUDA MPS并发切卡实战
 

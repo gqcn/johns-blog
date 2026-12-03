@@ -13,12 +13,10 @@ import {
   ArrowUpRight,
   ChevronDown,
   ChevronUp,
-  ChevronsDownUp,
   ChevronsUpDown,
   Layers,
   Maximize2,
   RotateCcw,
-  Sparkles,
   Star,
   X,
   ZoomIn,
@@ -34,7 +32,7 @@ export type MindMapNode = {
   title: string;
   /** 分支节点的模块定位/依赖说明，或文章叶子节点的主要目的与内容简述 */
   summary?: string;
-  /** 文章链接；配置后高亮可点击跳转，留空或省略则显示为灰色待补充状态 */
+  /** 文章链接；配置后高亮，点击在新标签页打开。留空或省略则显示为灰色待补充状态 */
   href?: string;
   /** 是否为实践重点文章（含实际安装部署、生产调优配置、排障 SOP 或核心编码落地） */
   practice?: boolean;
@@ -312,6 +310,8 @@ function MindMapBranch({
           onMouseLeave={shouldHoverPreview ? onLeafHoverEnd : undefined}>
           <Link
             to={href}
+            target="_blank"
+            rel="noopener noreferrer"
             className={clsx(
               styles.leafCard,
               styles.leafLinked,
@@ -621,7 +621,7 @@ function SummaryHoverPopover({
               ? styles.hoverPopoverBadgeLinked
               : styles.hoverPopoverBadgeUnlinked,
           )}>
-          {linked ? '已发布 · 点击阅读' : '规划中 · 待补充'}
+          {linked ? '已发布 · 新标签页打开' : '规划中 · 待补充'}
         </span>
         {node.practice && (
           <span className={styles.hoverPopoverBadgePractice}>
@@ -1085,18 +1085,6 @@ export default function MindMap({
     [chaptersMeta, practiceOnly, clearHoverPreview],
   );
 
-  const handleExpandLinked = useCallback(() => {
-    clearHoverPreview();
-    setFocusedChapterId(null);
-    if (practiceOnly) {
-      setPracticeExpandedIds(collectLinkedExpandedIds(practiceData));
-      setPracticePreset('linked');
-      return;
-    }
-    setOverviewExpandedIds(collectLinkedExpandedIds(data));
-    setActivePreset('linked');
-  }, [data, practiceData, practiceOnly, clearHoverPreview]);
-
   const handleExpandAll = useCallback(() => {
     clearHoverPreview();
     if (practiceOnly) {
@@ -1135,27 +1123,8 @@ export default function MindMap({
     }
   }, [data, practiceData, practiceOnly, focusedBranchNode, clearHoverPreview]);
 
-  const handleChaptersOnly = useCallback(() => {
-    clearHoverPreview();
-    setFocusedChapterId(null);
-    if (practiceOnly) {
-      setPracticeExpandedIds(collectExpandedIds(practiceData, 1));
-      setPracticePreset('chapters');
-      return;
-    }
-    setOverviewExpandedIds(collectExpandedIds(data, 1));
-    setActivePreset('chapters');
-  }, [data, practiceData, practiceOnly, clearHoverPreview]);
-
-  const hasPartialLinked =
-    activeStats.linked > 0 && activeStats.linked < activeStats.leaves;
-
   const treeElement = (
-    <div
-      className={clsx(
-        styles.treeCanvas,
-        focusedBranchNode && styles.treeCanvasFocused,
-      )}>
+    <div className={styles.treeCanvas}>
       {focusedBranchNode && focusedChapterMeta ? (
         <MindMapBranch
           node={focusedBranchNode}
@@ -1218,21 +1187,6 @@ export default function MindMap({
             <ChevronsUpDown aria-hidden="true" />
             展开全部
           </button>
-          {hasPartialLinked && (
-            <button
-              type="button"
-              className={clsx(
-                styles.actionBtn,
-                !focusedBranchNode &&
-                  currentPreset === 'linked' &&
-                  styles.actionBtnActive,
-              )}
-              onClick={handleExpandLinked}
-              title="仅展开含已发布文章的模块，待补充模块折叠">
-              <Sparkles aria-hidden="true" />
-              仅展已关联
-            </button>
-          )}
           <button
             type="button"
             className={clsx(
@@ -1244,18 +1198,6 @@ export default function MindMap({
             onClick={handleCollapseToModules}>
             <Layers aria-hidden="true" />
             折叠至模块
-          </button>
-          <button
-            type="button"
-            className={clsx(
-              styles.actionBtn,
-              !focusedBranchNode &&
-                currentPreset === 'chapters' &&
-                styles.actionBtnActive,
-            )}
-            onClick={handleChaptersOnly}>
-            <ChevronsDownUp aria-hidden="true" />
-            仅看篇章
           </button>
           <span className={styles.toolbarDivider} aria-hidden="true" />
           <button

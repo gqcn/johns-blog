@@ -637,7 +637,13 @@ def publish(preview: Path, *, cover: Path | None, dry_run: bool) -> None:
     names = sorted(
         p.name
         for p in img_dir.iterdir()
-        if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".gif"} and p.name not in {"cover-235.jpg", "cover-11.jpg"}
+        if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".gif"}
+        and p.name not in {"cover-235.jpg", "cover-11.jpg"}
+        and (
+            f'src="images/{p.name}"' in html
+            or f"src='images/{p.name}'" in html
+            or f'src="images/{quote(p.name)}"' in html
+        )
     )
     mapping: dict[str, str] = {}
     for i, name in enumerate(names, 1):

@@ -166,14 +166,12 @@ spec:
           cpu: "16"
           memory: "128Gi"
           nvidia.com/gpu: "2"
-          rdma/rdma_rail_0: "1"
-          rdma/rdma_rail_1: "1"
+          rdma/rdma_shared_device_a: "1"
         limits:
           cpu: "16"
           memory: "128Gi"
           nvidia.com/gpu: "2"
-          rdma/rdma_rail_0: "1"
-          rdma/rdma_rail_1: "1"
+          rdma/rdma_shared_device_a: "1"
 ```
 
 执行`kubectl apply -f pod-numa-aligned-check.yaml && kubectl logs numa-2gpu-verify`，终端将干净打印出铁证：

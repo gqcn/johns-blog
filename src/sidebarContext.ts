@@ -1,4 +1,5 @@
-import {useCallback, useMemo} from 'react';
+import {createContext, useCallback, useContext, useMemo} from 'react';
+import ExecutionEnvironment from '@docusaurus/ExecutionEnvironment';
 import isInternalUrl from '@docusaurus/isInternalUrl';
 import {
   useActiveDocContext,
@@ -7,7 +8,6 @@ import {
 } from '@docusaurus/plugin-content-docs/client';
 import {useLocation} from '@docusaurus/router';
 import {isSamePath} from '@docusaurus/theme-common/internal';
-import useIsBrowser from '@docusaurus/useIsBrowser';
 import {
   thousandGpuDocIdPrefix,
   thousandGpuHomePath,
@@ -16,6 +16,35 @@ import {
 
 export const mainSidebarId = 'mainSidebar';
 export const SERIES_QUERY_KEY = 'series';
+export const SERIES_PENDING_DATASET_KEY = 'seriesSidebarPending';
+
+function detectInitialClientQueryReady(): boolean {
+  if (!ExecutionEnvironment.canUseDOM) {
+    return false;
+  }
+  // Empty `#__docusaurus` means pure client render (dev mode, createRoot), so
+  // query parameters can be applied on the very first render without hydration
+  // mismatch. Populated `#__docusaurus` means SSR hydration (hydrateRoot),
+  // which switches synchronously in Layout's useLayoutEffect before paint.
+  const root = document.getElementById('__docusaurus');
+  return Boolean(root) && !root.hasChildNodes();
+}
+
+let clientQueryReady = detectInitialClientQueryReady();
+
+export const ClientQueryReadyContext = createContext<boolean>(false);
+
+export function getInitialClientQueryReady(): boolean {
+  return clientQueryReady;
+}
+
+export function markClientQueryReady(): void {
+  clientQueryReady = true;
+}
+
+export function useClientQueryReady(): boolean {
+  return useContext(ClientQueryReadyContext);
+}
 
 const SIDEBAR_ID_TO_SERIES_VALUE: Record<string, string> = {
   [thousandGpuSidebarId]: '1',
@@ -204,18 +233,19 @@ export function decorateHrefForSidebar(
 /**
  * Effective sidebar ID for the currently active doc page.
  * Safe to call anywhere in the React tree (Navbar, DocRoot, Blog, Pages, MindMap).
- * Defers reading `location.search` until `isBrowser` is true to keep SSR and
- * initial client hydration identical.
+ * Defers reading `location.search` during SSR hydration until `clientQueryReady`
+ * flips synchronously in `Layout`'s `useLayoutEffect`, keeping hydration clean
+ * while avoiding any post-paint sidebar flash.
  */
 export function useEffectiveSidebarName(): string | undefined {
   const {activeDoc} = useActiveDocContext(undefined);
   const {search} = useLocation();
-  const isBrowser = useIsBrowser();
+  const clientQueryReady = useClientQueryReady();
 
   if (!activeDoc) {
     return undefined;
   }
-  if (!isBrowser) {
+  if (!clientQueryReady) {
     return activeDoc.sidebar;
   }
   const requested = getRequestedSidebarId(search);

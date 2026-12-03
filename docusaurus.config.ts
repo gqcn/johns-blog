@@ -7,6 +7,7 @@ import { themes as prismThemes, type PrismTheme } from 'prism-react-renderer';
 import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly';
 import remarkCjkFriendlyGfmStrikethrough from 'remark-cjk-friendly-gfm-strikethrough/parseOnly';
 import { sidebarItemsGenerator } from './sidebars-base-components';
+import { thousandGpuSidebarId } from './src/thousandGpuColumn';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { buildSitemapMetadata } = require('./src/plugins/article-dates.js');
 
@@ -84,6 +85,11 @@ const config: Config = {
         href: 'https://johng.cn/llms.txt',
         title: "John's Blog LLMs.txt Index",
       },
+    },
+    {
+      tagName: 'script',
+      attributes: {},
+      innerHTML: `(function(){try{var s=new URLSearchParams(window.location.search).get('series');if(s==='1'||s==='${thousandGpuSidebarId}'){document.documentElement.dataset.seriesSidebarPending='1';}}catch(e){}})();`,
     },
   ],
   organizationName: '',

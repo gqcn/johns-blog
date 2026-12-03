@@ -260,6 +260,7 @@
 
 /* ==================== 内联画布与树形连线 ==================== */
 
+/* 图谱随页面增高，向下滚动查看后续内容；标题单行超出时仅横向滚动 */
 .inlineViewport {
   width: 100%;
   overflow-x: auto;
@@ -273,8 +274,8 @@
 .treeCanvas {
   display: flex;
   align-items: center;
-  width: 100%;
-  min-width: min-content;
+  width: max-content;
+  min-width: max-content;
   --mm-line-color: #cbd5e1;
   --mm-accent: #2f80ed;
   --mm-accent-bg: #eff6ff;
@@ -287,7 +288,8 @@
   display: flex;
   align-items: center;
   flex: 1 1 auto;
-  min-width: 0;
+  width: auto;
+  min-width: min-content;
 }
 
 .cardAnchor {
@@ -300,8 +302,9 @@
 .childrenBranch {
   display: flex;
   align-items: center;
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 0 0 auto;
+  width: max-content;
+  min-width: max-content;
 }
 
 .parentStem {
@@ -315,15 +318,19 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  flex: 1 1 auto;
-  min-width: 0;
+  align-items: stretch;
+  flex: 0 0 auto;
+  width: max-content;
+  min-width: max-content;
 }
 
 .childRow {
   position: relative;
   display: flex;
   align-items: center;
-  width: 100%;
+  align-self: stretch;
+  width: auto;
+  min-width: min-content;
   padding: 4px 0 4px 18px;
 }
 
@@ -450,32 +457,6 @@
   top: calc(var(--mm-row-py) + 17px);
   width: 16px;
   transform: none;
-}
-
-/* 宽桌面下四级导图可完整容纳于正文宽度，放开 overflow 让父节点相对页面视口吸顶跟随 */
-@media (min-width: 1200px) {
-  .inlineViewport {
-    overflow: visible;
-  }
-
-  .inlineViewport .cardAnchor {
-    position: sticky;
-    top: calc(var(--ifm-navbar-height, 60px) + 14px);
-    z-index: 2;
-  }
-}
-
-/* 单篇章聚焦模式仅 3 级节点，中等桌面宽度即可启用吸顶 */
-@media (min-width: 1024px) {
-  .inlineViewport:has(.treeCanvasFocused) {
-    overflow: visible;
-  }
-
-  .inlineViewport .treeCanvasFocused .cardAnchor {
-    position: sticky;
-    top: calc(var(--ifm-navbar-height, 60px) + 14px);
-    z-index: 2;
-  }
 }
 
 /* ==================== 各层级卡片视觉样式 ==================== */
@@ -631,8 +612,10 @@
 .leafCard {
   display: flex;
   flex-direction: column;
-  flex: 1 1 240px;
-  min-width: 240px;
+  flex: 1 1 auto;
+  width: auto;
+  min-width: min-content;
+  max-width: none;
   padding: 8px 11px;
   border-radius: 7px;
   text-decoration: none !important;
@@ -677,9 +660,15 @@
 
 .leafHeader {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
+  width: max-content;
+  min-width: 100%;
+}
+
+.leafTitle {
+  white-space: nowrap;
 }
 
 .leafMeta {
@@ -724,6 +713,15 @@
   opacity: 0.78;
 }
 
+.leafLinked .leafSummary,
+.leafUnlinked .leafSummary {
+  /* 不参与卡片固有宽度，避免简介把标题列撑成一行 */
+  contain: inline-size;
+  width: auto;
+  min-width: 0;
+  white-space: normal;
+}
+
 .leafLinked .leafSummary {
   margin-top: 5px;
   font-size: 12px;
@@ -734,7 +732,6 @@
 .linkIcon {
   width: 14px;
   height: 14px;
-  margin-top: 2px;
   color: #2f80ed;
   flex-shrink: 0;
 }
@@ -774,6 +771,7 @@
   font-size: 12px;
   line-height: 1.48;
   color: #6b7280;
+  white-space: normal;
 }
 
 .unlinkedTag {
@@ -1071,11 +1069,6 @@
   width: max-content;
 }
 
-.viewerCanvas .leafCard {
-  flex: 0 0 420px;
-  width: 420px;
-}
-
 @media (max-width: 768px) {
   .inlineViewport {
     padding: 14px 12px 18px;
@@ -1085,10 +1078,6 @@
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-  }
-
-  .leafCard {
-    width: 290px;
   }
 
   .legend,

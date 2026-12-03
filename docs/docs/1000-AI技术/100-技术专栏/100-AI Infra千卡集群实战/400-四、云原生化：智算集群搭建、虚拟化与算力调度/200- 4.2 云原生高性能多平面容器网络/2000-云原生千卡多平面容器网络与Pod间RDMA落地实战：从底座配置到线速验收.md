@@ -20,7 +20,7 @@ keywords:
   - ib_write_bw
   - nccl-tests验收
 description: "多平面容器网络与Pod间RDMA方案选定后，若部署顺序错乱、漏开锁页配额或漏配无损参数，仍会导致容器崩溃或静默回退TCP。基于Ubuntu 26.04贯通运行时解锁、Cilium锁口、Multus与NV-IPAM部署及四步线速验收。"
-toc_max_heading_level: 3
+toc_max_heading_level: 4
 last_update:
   date: "2026-12-02"
 ---
@@ -216,7 +216,7 @@ kubectl get nodes | head -n 10
 kubectl get node gpu-node-01 -o jsonpath='{.status.allocatable}' | jq '{gpu: ."nvidia.com/gpu", rdma: ."rdma/rdma_shared_device_a"}'
 ```
 
-- **玩法一生产清单（`hostNetwork: true`宿主机直通，通吃`IB / RoCEv2`单租整机八卡独占训练）**：
+#### 方式一：`hostNetwork: true`宿主机直通，通吃`IB / RoCEv2`单租整机八卡独占训练
 
 ```yaml
 # pod-rdma-shared-hostnet.yaml —— 轻量路线玩法一：hostNetwork: true + 共享设备插件
@@ -238,13 +238,10 @@ spec:
       image: harbor.ai.internal/ai-base/pytorch:2.7-cuda13.3-ubuntu26.04-nydus
       command: ["sleep", "infinity"]
       env:
-        # 必配项 2：强制初始带外握手走宿主机管理口 bond0，八轨网卡专跑 RDMA Verbs
+        # 必配项 2：hostNetwork 模式下宿主机存在十余张网卡，必须锁死带外握手仅走管理口 bond0 防串网
+        # （数据面 HCA 已由设备插件精准过滤为 8 张纯算力卡，NCCL 自动发现，无需硬编码 NCCL_IB_HCA）
         - name: NCCL_SOCKET_IFNAME
           value: "bond0"
-        - name: NCCL_IB_HCA
-          value: "mlx5_0,mlx5_1,mlx5_2,mlx5_3,mlx5_4,mlx5_5,mlx5_6,mlx5_7"
-        - name: NCCL_IB_DISABLE
-          value: "0"
       volumeMounts:
         - name: dshm
           mountPath: /dev/shm
@@ -255,7 +252,7 @@ spec:
           rdma/rdma_shared_device_a: 1
 ```
 
-- **玩法二生产清单（`hostNetwork: false`独立网络仅挂设备，仅适用于纯原生`InfiniBand`标准`NCCL`任务）**：
+#### 方式二：`hostNetwork: false`独立网络仅挂设备，仅适用于纯原生`InfiniBand`标准`NCCL`任务
 
 ```yaml
 # pod-rdma-shared-podnet.yaml —— 轻量路线玩法二：hostNetwork: false + 共享设备插件（限原生 IB Verbs）
@@ -274,14 +271,8 @@ spec:
     - name: trainer
       image: harbor.ai.internal/ai-base/pytorch:2.7-cuda13.3-ubuntu26.04-nydus
       command: ["sleep", "infinity"]
-      env:
-        # 容器处于独立 NetNS，带外握手走 Cilium 分配的 eth0，数据面经 uverbs 直驱原生 IB LID
-        - name: NCCL_SOCKET_IFNAME
-          value: "eth0"
-        - name: NCCL_IB_HCA
-          value: "mlx5_0,mlx5_1,mlx5_2,mlx5_3,mlx5_4,mlx5_5,mlx5_6,mlx5_7"
-        - name: NCCL_IB_DISABLE
-          value: "0"
+      # 容器内仅有唯一主网 eth0 与设备插件过滤出的 8 张纯算力 uverbs 设备，
+      # NCCL 自动完成 eth0 带外握手、八轨 IB 硬件发现与 GPUDirect RDMA，无需配置冗余环境变量
       volumeMounts:
         - name: dshm
           mountPath: /dev/shm
@@ -293,10 +284,10 @@ spec:
 
 ### 主力分支：部署Multus与八轨NV-IPAM地址池
 
-面向需要坚守`hostNetwork: false`容器隔离、同时兼容`RoCEv2 / InfiniBand`、单卡切分混部与分离式推理的**企业级千卡主力集群**，我们通过升级全局唯一的`nic-cluster-policy`策略，一站式拉起`Multus CNI`（`Thick Daemon`形态）、标准辅助`CNI`插件集、`ipoib-cni`、无锁`NV-IPAM`以及按八轨独立计量的`rdma_rail_0 ~ rdma_rail_7`共享设备池：
+面向需要坚守`hostNetwork: false`容器隔离、同时兼容`RoCEv2 / InfiniBand`、单卡切分混部与分离式推理的**企业级千卡主力集群**，我们通过升级全局唯一的`nic-cluster-policy`策略，一站式拉起`Multus CNI`（`Thick Daemon`形态）、标准辅助`CNI`插件集、`ipoib-cni`与无锁`NV-IPAM`，同时直接延续前序聚合的`rdma_shared_device_a`统一共享设备池（只需一条资源即可透传全部八轨`uverbs`字符设备，避免业务`Pod`重复书写`8`条设备配额；各轨道的网络接口与硬件`GID`边界由`Multus`按`Pod`的`NetNS`精确隔离）：
 
 ```yaml
-# nic-cluster-policy-multus.yaml —— 声明式部署 Multus、辅助 CNI、无锁 NV-IPAM 与八轨独立设备池
+# nic-cluster-policy-multus.yaml —— 声明式部署 Multus、辅助 CNI、无锁 NV-IPAM 与统一八轨共享设备池
 apiVersion: mellanox.com/v1alpha1
 kind: NicClusterPolicy
 metadata:
@@ -329,7 +320,7 @@ spec:
     version: v0.3.6
     enableWebhook: false
 
-  # 3. 按 rail0 ~ rail7 拆分为 8 个独立可调度资源池（兼顾整机八轨对齐与单卡单轨细粒度共享）
+  # 3. 延续统一聚合的八轨共享设备池（Pod 仅需申请 rdma/rdma_shared_device_a: 1 即可透传 uverbs0~7 与 rdma_cm）
   rdmaSharedDevicePlugin:
     deploy: true
     image: k8s-rdma-shared-dev-plugin
@@ -339,14 +330,13 @@ spec:
       {
         "periodicUpdateInterval": 300,
         "configList": [
-          {"resourceName": "rdma_rail_0", "rdmaHcaMax": 63, "selectors": {"ifNames": ["rail0"]}},
-          {"resourceName": "rdma_rail_1", "rdmaHcaMax": 63, "selectors": {"ifNames": ["rail1"]}},
-          {"resourceName": "rdma_rail_2", "rdmaHcaMax": 63, "selectors": {"ifNames": ["rail2"]}},
-          {"resourceName": "rdma_rail_3", "rdmaHcaMax": 63, "selectors": {"ifNames": ["rail3"]}},
-          {"resourceName": "rdma_rail_4", "rdmaHcaMax": 63, "selectors": {"ifNames": ["rail4"]}},
-          {"resourceName": "rdma_rail_5", "rdmaHcaMax": 63, "selectors": {"ifNames": ["rail5"]}},
-          {"resourceName": "rdma_rail_6", "rdmaHcaMax": 63, "selectors": {"ifNames": ["rail6"]}},
-          {"resourceName": "rdma_rail_7", "rdmaHcaMax": 63, "selectors": {"ifNames": ["rail7"]}}
+          {
+            "resourceName": "rdma_shared_device_a",
+            "rdmaHcaMax": 63,
+            "selectors": {
+              "ifNames": ["rail0", "rail1", "rail2", "rail3", "rail4", "rail5", "rail6", "rail7"]
+            }
+          }
         ]
       }
 ```
@@ -395,7 +385,7 @@ ssh gpu-node-01 "ls -1 /etc/cni/net.d/ && ls -1 /opt/cni/bin/ | grep -E 'multus|
 
 地址池就位后，根据机房物理算力网是**`RoCEv2`无损以太网**还是**原生`InfiniBand`网络**，二选一批量下发八轨网络自定义资源（`Network Operator`会自动将其渲染为`default`命名空间下的标准`NetworkAttachmentDefinition`）：
 
-- **场景 A：`RoCEv2`无损以太网集群——批量创建`MacvlanNetwork`**（对齐算力网`MTU 4200`）：
+#### 场景 A：`RoCEv2`无损以太网集群——批量创建`MacvlanNetwork`
 
 ```bash
 # 【RoCEv2 集群执行】批量创建桥接宿主机 rail0 ~ rail7 的八轨 MacvlanNetwork
@@ -422,8 +412,9 @@ done
 kubectl get net-attach-def -n default
 ```
 
-- **场景 B：原生`InfiniBand`集群——批量创建`IPoIBNetwork`**（对接下方`NVIDIA Quantum-2 QM9700`交换矩阵，自动派生毫秒级带外握手子接口）：
+#### 场景 B：原生`InfiniBand`集群——批量创建`IPoIBNetwork`
 
+对接下方`NVIDIA Quantum-2 QM9700`交换矩阵的带外握手子接口：
 ![原生InfiniBand交换矩阵核心硬件NVIDIA Quantum-2 QM9700 64口400Gb/s NDR交换机正视图：由集中式子网管理器统一管控全网端口LID寻址与PKey硬件分区隔离](<../../300-三、规模扩展：千卡高速网络、并行存储与物理交付/100- 3.1 RDMA通信原理与千卡无损组网/assets/RDMA通信原理与千卡无损网络架构：Verbs双通道、路线选型、同轨组网与拥塞治理/image-6.webp>)
 
 ```bash
@@ -452,7 +443,9 @@ kubectl get net-attach-def -n default
 
 如果集群中划分了专门的**多租户强隔离节点池（`SR-IOV`）**或**八轨整卡移入预训练池（`Host-Device`）**，只需在对应节点池上按以下步骤切换后端配置即可：
 
-1. **开启`SR-IOV`硬件`VF`独占（多租户节点池执行）**：先在宿主机开启网卡固件`SR-IOV`并冷重启服务器，随后在无活跃容器时将内核`RDMA`命名空间切为`exclusive`独占模式，并通过`SriovNetwork`注入独立硬件`VF`与租户`VLAN`：
+#### 开启`SR-IOV`硬件`VF`独占（多租户节点池执行）
+
+先在宿主机开启网卡固件`SR-IOV`并冷重启服务器，随后在无活跃容器时将内核`RDMA`命名空间切为`exclusive`独占模式，并通过`SriovNetwork`注入独立硬件`VF`与租户`VLAN`：
 
 ```bash
 # 在多租户宿主机开启单卡 8 个硬件 VF（冷重启生效），并将内核 RDMA 命名空间切为独占隔离模式
@@ -482,7 +475,9 @@ spec:
     }
 ```
 
-2. **开启`Host-Device`物理整卡移入（整机八卡独占池可选）**：无需修改网卡固件，直接声明标准`NetworkAttachmentDefinition`调用`host-device`插件将`rail0`整卡移入`Pod`（销毁`Pod`时自动归还宿主机）：
+#### 开启`Host-Device`物理整卡移入（整机八卡独占池-可选）
+
+无需修改网卡固件，直接声明标准`NetworkAttachmentDefinition`调用`host-device`插件将`rail0`整卡移入`Pod`（销毁`Pod`时自动归还宿主机）：
 
 ```yaml
 # hostdev-rail0-nad.yaml —— 零虚拟化开销将物理网卡 rail0 整体移入训练 Pod 独立命名空间
@@ -507,44 +502,20 @@ spec:
 
 ## 跨节点八轨Pod部署、四步验收与排障手册
 
-完成主力`Multus + NV-IPAM + Macvlan/IPoIB`配置后，切忌直接把业务大模型扔上去盲跑。下面我们在两台不同物理节点（`gpu-node-01`与`gpu-node-02`）上拉起一对挂载**`eth0`控制网、`net1 ~ net8`八轨算力网、`8`张`GPU`与`32Gi /dev/shm`**的标准验证`Pod`，执行严密的端到端线速验收。
-
+完成`RDMA`容器网络底座配置后，切忌直接把业务大模型扔上去盲跑。下面我们以**原生`InfiniBand`独立网络（`hostNetwork: false`）**为基准用例，在两台不同物理节点（`gpu-node-01`与`gpu-node-02`）上拉起一对极简八卡八轨验证`Pod`。
 ### 部署跨机双节点八卡八轨测试Pod
 
-在编写测试与生产训练`Pod`清单时，容器内的`NCCL`通信环境变量必须严格按以下规范注入，防止发生静默回退或误入有损队列：
-
-| 环境变量名称 | 推荐设定值 | 配置目的与避坑红线 |
-| :--- | :--- | :--- |
-| `NCCL_IB_DISABLE` | `"0"` | 强制启用`RDMA`；若环境异常直接暴露问题，拒绝静默凑合 |
-| `NCCL_SOCKET_IFNAME` | `"eth0"` | 强制初始带外引导握手仅走主网卡`eth0`（`hostNetwork`模式填`bond0`） |
-| `NCCL_IB_HCA` | `"mlx5_0,...,mlx5_7"` | 显式指定参与跨机通信的`8`张算力`HCA`硬件实例名 |
-| `NCCL_CROSS_NIC` | `"0"` | 八轨同轨胖树拓扑下锁定同轨一对一直通，禁止跨轨乱连 |
-| `NCCL_NET_GDR_LEVEL` | `"PIX"` | 同处单颗`PCIe Switch`下的`GPU`与网卡强制开启`GPUDirect RDMA` |
-| `NCCL_IB_TC` / `NCCL_IB_SL` | `"106"` / `"3"` | **仅`RoCEv2`集群必填**：打上`DSCP 26 + ECN`标记落入交换机`Priority 3`无损队列 |
-| `NCCL_IB_GID_INDEX` | **共享模式严禁填写** | `Macvlan`共享下`GID`索引动态递增，不填方可由`NCCL`按`NetNS`自动匹配 |
-
-保存以下清单分别在`gpu-node-01`（`rdma-bench-node0`）与`gpu-node-02`（`rdma-bench-node1`）各创建一个验证`Pod`（原生`InfiniBand`集群只需将注解中的`roce-rail*-net`替换为`ib-rail*-net`并删去`NCCL_IB_TC / SL`两项）：
+保存以下极简清单，分别在`gpu-node-01`（`rdma-bench-node0`）与`gpu-node-02`（`rdma-bench-node1`）各创建一个验证`Pod`：
 
 ```yaml
-# pod-8rail-rdma-check.yaml —— 在 gpu-node-01 与 gpu-node-02 各部署一个 8GPU + 8Rail 验证 Pod
+# pod-8rail-rdma-check.yaml —— 原生 InfiniBand 极简 8GPU + 8Rail 验证 Pod（免 Multus 注解与冗余 ENV）
 apiVersion: v1
 kind: Pod
 metadata:
   name: rdma-bench-node0
   namespace: default
-  annotations:
-    k8s.v1.cni.cncf.io/networks: |
-      [
-        {"name": "roce-rail0-net", "interface": "net1"},
-        {"name": "roce-rail1-net", "interface": "net2"},
-        {"name": "roce-rail2-net", "interface": "net3"},
-        {"name": "roce-rail3-net", "interface": "net4"},
-        {"name": "roce-rail4-net", "interface": "net5"},
-        {"name": "roce-rail5-net", "interface": "net6"},
-        {"name": "roce-rail6-net", "interface": "net7"},
-        {"name": "roce-rail7-net", "interface": "net8"}
-      ]
 spec:
+  hostNetwork: false
   nodeSelector:
     kubernetes.io/hostname: "gpu-node-01"
   volumes:
@@ -557,47 +528,34 @@ spec:
       image: harbor.ai.internal/ai-base/pytorch:2.7-cuda13.3-ubuntu26.04-nydus
       command: ["sleep", "infinity"]
       env:
+        # 验收必配：输出建连与通道日志，用于第 4 步核验 NET/IB 八轨全亮与 GDRDMA 显存直通（生产日常可移除）
         - name: NCCL_DEBUG
           value: "INFO"
-        - name: NCCL_IB_DISABLE
-          value: "0"
-        - name: NCCL_SOCKET_IFNAME
-          value: "eth0"
-        - name: NCCL_IB_HCA
-          value: "mlx5_0,mlx5_1,mlx5_2,mlx5_3,mlx5_4,mlx5_5,mlx5_6,mlx5_7"
+        # 同轨胖树调优：NCCL 默认允许跨轨建连，显式设为 0 可锁定同轨一对一直通、避免跨 Spine 绕行
         - name: NCCL_CROSS_NIC
           value: "0"
-        - name: NCCL_NET_GDR_LEVEL
-          value: "PIX"
-        - name: NCCL_IB_TC
-          value: "106"
-        - name: NCCL_IB_SL
-          value: "3"
       volumeMounts:
         - name: dshm
           mountPath: /dev/shm
       resources:
         requests:
           nvidia.com/gpu: 8
-          rdma/rdma_rail_0: 1
-          rdma/rdma_rail_1: 1
-          rdma/rdma_rail_2: 1
-          rdma/rdma_rail_3: 1
-          rdma/rdma_rail_4: 1
-          rdma/rdma_rail_5: 1
-          rdma/rdma_rail_6: 1
-          rdma/rdma_rail_7: 1
+          # 单条聚合资源即可透传 8 张纯算力卡的 uverbs0~7 与 rdma_cm，NCCL 自动完成发现与拓扑绑卡
+          rdma/rdma_shared_device_a: 1
         limits:
           nvidia.com/gpu: 8
-          rdma/rdma_rail_0: 1
-          rdma/rdma_rail_1: 1
-          rdma/rdma_rail_2: 1
-          rdma/rdma_rail_3: 1
-          rdma/rdma_rail_4: 1
-          rdma/rdma_rail_5: 1
-          rdma/rdma_rail_6: 1
-          rdma/rdma_rail_7: 1
+          rdma/rdma_shared_device_a: 1
 ```
+
+:::tip RoCEv2（或依赖 rdma_cm / SR-IOV 的 IB 集群）适配与免手写实践
+- **按需追加单行网络注解与必备环境变量**：若底层为`RoCEv2`（`hostNetwork: false`时容器`NetNS`内必须挂载八轨网口以生成合法硬件`GID`），或`IB`业务依赖`rdma_cm`建连，只需在`metadata.annotations`中用`Multus`原生**逗号分隔单行简写**挂载八轨（自动按顺序命名为`net1 ~ net8`，无需编写冗长`JSON`），并补充`NCCL_SOCKET_IFNAME="eth0"`（多网口防握手串网），`RoCEv2`同时补齐`NCCL_IB_TC="106"`与`NCCL_IB_SL="3"`：
+  ```yaml
+  metadata:
+    annotations:
+      k8s.v1.cni.cncf.io/networks: roce-rail0-net,roce-rail1-net,roce-rail2-net,roce-rail3-net,roce-rail4-net,roce-rail5-net,roce-rail6-net,roce-rail7-net
+  ```
+- **生产平台零手写注入**：真实千卡集群通常不会让算法工程师手动粘贴多网卡注解与`NCCL_*`参数，而是由`Kyverno ClusterPolicy`或`Mutating Admission Webhook`识别极简标签（如`ai.infra/rdma: "8-rail"`），在`Pod`创建瞬间自动补齐全部网络注解、`RDMA`资源与标准通信环境变量。
+:::
 
 ```bash
 # 提交 node0 与替换节点名后的 node1 验证清单，确认 10 秒内双双进入 Running 状态
@@ -615,22 +573,25 @@ kubectl get pods -o wide | grep rdma-bench
 kubectl exec rdma-bench-node0 -- bash -c "ls /dev/infiniband/ && ulimit -l && df -h /dev/shm"
 # 达标判据：列出 rdma_cm 与 uverbs0~uverbs7，ulimit -l 输出 unlimited，/dev/shm 容量为 32G
 
-# 【第 2 步】核验 eth0 与 net1~net8 双平面地址路由隔离及网卡硬件 PORT_ACTIVE 状态
-kubectl exec rdma-bench-node0 -- bash -c "ip -br -4 addr show && ip route && ibv_devinfo -d mlx5_0 | grep -E 'state|active_mtu'"
-# 达标判据：仅 eth0 持有 default 路由，net1~net8 分获 10.201.<r*16>.x 地址，state 为 PORT_ACTIVE (4) 且 active_mtu 为 4096 (5)
+# 【第 2 步】核验 eth0 控制网路由隔离及 IB 网卡硬件 PORT_ACTIVE 状态与 4096 MTU
+kubectl exec rdma-bench-node0 -- bash -c "ip -br -4 addr show && ip route && ibv_devinfo -d mlx5_0 | grep -E 'link_layer|state|active_mtu'"
+# 达标判据：仅 eth0 持有 default 路由，mlx5_0 显示 link_layer: InfiniBand、state: PORT_ACTIVE (4) 且 active_mtu: 4096 (5)
+# （若为 RoCEv2 多网卡模式，同步核验 net1~net8 分获 10.201.<r*16>.x 地址且无 default 路由）
 
-# 【第 3 步】跨节点 Pod 间执行带 GPUDirect RDMA 显存直通（--use_cuda=0）的单轨 Verbs 线速压测
-POD0_RAIL0_IP=$(kubectl exec rdma-bench-node0 -- ip -4 -o addr show dev net1 | awk '{print $4}' | cut -d/ -f1)
-kubectl exec rdma-bench-node0 -- bash -c "ib_write_bw -d mlx5_0 -R -q 4 --tclass=106 --use_cuda=0 --use_cuda_dmabuf -D 5 --report_gbits -F > /tmp/bw.log 2>&1 &"
+# 【第 3 步】跨节点 Pod 间执行带 GPUDirect RDMA 显存直通（--use_cuda=0）的单轨原生 IB Verbs 线速压测
+# 说明：不加 -R 时通过 Pod 主网 eth0 完成带外 TCP 握手交换 LID/QPN，数据面直走 mlx5_0 原生 IB 硬件零拷贝
+POD0_ETH0_IP=$(kubectl get pod rdma-bench-node0 -o jsonpath='{.status.podIP}')
+kubectl exec rdma-bench-node0 -- bash -c "ib_write_bw -d mlx5_0 -q 4 --use_cuda=0 --use_cuda_dmabuf -D 5 --report_gbits -F > /tmp/bw.log 2>&1 &"
 sleep 2
-kubectl exec rdma-bench-node1 -- ib_write_bw -d mlx5_0 -R -q 4 --tclass=106 --use_cuda=0 --use_cuda_dmabuf -D 5 --report_gbits -F "${POD0_RAIL0_IP}"
+kubectl exec rdma-bench-node1 -- ib_write_bw -d mlx5_0 -q 4 --use_cuda=0 --use_cuda_dmabuf -D 5 --report_gbits -F "${POD0_ETH0_IP}"
 # 达标判据：400Gb/s 网卡实测 BW average 稳定在 380 ~ 394 Gb/sec，证明跨容器 GPU 显存零拷贝直通跑满物理极限！
+# （若为 RoCEv2 集群：追加 -R --tclass=106 参数，并将对端握手地址改为 rdma-bench-node0 容器内 net1 的 IP）
 ```
 
 最后执行**第`4`步全轨集合通信验收**：跨两个`Pod`共`16`张`GPU`运行`nccl-tests`（如通过`torchrun`或`mpirun`启动`all_reduce_perf -b 8M -e 8G -f 2 -g 8`），重点检查`NCCL_DEBUG=INFO`输出的建连日志——**只有同时看到`NET/IB`八轨全亮与`GDRDMA`（或`DMA-BUF`）显存直通标志、总算法带宽（`algbw`）/总线带宽（`busbw`）逼近八轨理论线速，且全文不出现任何`NET/Socket`回退字样**，才算真正通过生产准入验收：
 
 ```text
-NCCL INFO NET/IB : Using [0]mlx5_0:1/RoCE [1]mlx5_1:1/RoCE ... [7]mlx5_7:1/RoCE; OOB eth0:10.244.1.15<0>
+NCCL INFO NET/IB : Using [0]mlx5_0:1/IB [1]mlx5_1:1/IB ... [7]mlx5_7:1/IB; OOB eth0:10.244.1.15<0>
 NCCL INFO Channel 00/16 : 0[0] -> 8[0] [receive] via NET/IB/0/GDRDMA
 NCCL INFO Channel 00/16 : 0[0] -> 8[0] [send] via NET/IB/0/GDRDMA
 ```
@@ -645,8 +606,8 @@ NCCL INFO Channel 00/16 : 0[0] -> 8[0] [send] via NET/IB/0/GDRDMA
 | 大规模建`Pod`卡`ContainerCreating`报`IPPool Exhausted` | 单轨地址池掩码过小（如`/24`），节点预分块耗尽 | 扩建`/20`大子网`IPPool`，合理评估`perNodeBlockSize`水位 |
 | `ibv_devinfo`报`No IB devices found` | `Pod`漏写`rdma/*`资源请求未挂`uverbs`，或镜像缺`libmlx5` | 核对`resources.limits`与`ls /dev/infiniband`；镜像补装`ibverbs-providers` |
 | 启动即崩报`ibv_reg_mr failed: Cannot allocate memory` | 非`root`容器锁页受限，`containerd`漏配无限制`cri-base.json` | 确认`/etc/containerd/config.toml`中`runc`与`nvidia`均已挂载`cri-base.json`并重启 |
-| 训练慢十倍，日志含`NET/Socket : Using [0]eth0` | 漏贴`Multus`注解，或`Macvlan`共享下错误写死了`GID_INDEX=3` | 检查`ip addr`确认`net1~8`在位，删除硬编码`NCCL_IB_GID_INDEX`环境变量 |
-| 小包通但大包卡死报`transport retry counter exceeded` | 容器漏配`NCCL_IB_TC=106`误入有损队列丢包，或`MTU`大于交换机 | 补齐`NCCL_IB_TC / SL`无损标记，统一端网`MTU 4200`并核验`arp_ignore=2` |
+| 训练慢十倍，日志含`NET/Socket : Using [0]eth0` | `RoCEv2`下漏贴`Multus`注解，或`Macvlan`共享下错误写死了`GID_INDEX=3` | 检查`ip addr`确认`net1~8`在位，删除硬编码`NCCL_IB_GID_INDEX`环境变量 |
+| 小包通但大包卡死报`transport retry counter exceeded` | `RoCEv2`容器漏配`NCCL_IB_TC=106`误入有损队列，或`MTU`大于交换机 | 补齐`NCCL_IB_TC / SL`无损标记，统一端网`MTU 4200`并核验`arp_ignore=2` |
 | 日志有`NET/IB`但无`GDRDMA`且跨机带宽腰斩 | 宿主机漏挂`nvidia_peermem`、未关`PCIe ACS`或网卡与`GPU`跨`NUMA` | 核验`lsmod \| grep nvidia_peermem`、关闭主板`ACS`，严格按同轨顺序一对一绑卡 |
 
 :::info 延伸阅读

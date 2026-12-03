@@ -60,6 +60,10 @@
   --doc-toc-width: 340px;
   --doc-wide-content-max: 1920px;
   --doc-side-gutter: 3.375rem;
+  /* .container horizontal padding in output.css. After the row's negative
+     margin cancels the column padding, this is the visible inset from the
+     sidebar rule to the article text. */
+  --doc-inline-inset: 20px;
 }
 
 /* For readability concerns, you should choose a lighter palette in dark mode. */
@@ -301,6 +305,20 @@ html[data-theme='dark'] .header-linapro-link:before {
 
 html[data-theme='dark'] .theme-doc-sidebar-menu.menu__list .menu__list {
   border-left-color: rgba(148, 163, 184, 0.28);
+}
+
+/*
+ * 专栏页通过 `?series=1` 在客户端切换到独立侧边栏，而静态预渲染 HTML 默认输出
+ * 站点主侧边栏。在水合切换完成前隐藏待替换的侧边栏与面包屑内容（保留占位尺寸，
+ * 避免布局抖动），防止刷新时先闪现展开的主目录再折叠。
+ */
+html[data-series-sidebar-pending='1'] #docs-sidebar .menu,
+html[data-series-sidebar-pending='1'] .theme-doc-breadcrumbs {
+  visibility: hidden;
+}
+
+html[data-series-sidebar-pending='1'] .navbar-column-link.navbar__link--active {
+  color: var(--ifm-navbar-link-color);
 }
 
 table th,

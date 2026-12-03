@@ -213,7 +213,7 @@ export default function DocItemLayout({children}: Props): JSX.Element {
         </div>
       </div>
       {showDesktopToc && (
-        <div className={clsx('col col--3', tocColClassName)}>
+        <div className={clsx('col col--3', tocColClassName, styles.docTocCol)}>
           <DesktopTOCPanel onCollapse={collapse}>
             {docTOC.desktop}
           </DesktopTOCPanel>

@@ -1,6 +1,5 @@
 import fs from 'fs';
 import path from 'path';
-import {thousandGpuDocsDir} from './src/thousandGpuColumn';
 
 /**
  * `docs/docs/1000-AI技术/800-基础架构/350-基础组件` holds link notes only.
@@ -30,7 +29,6 @@ type SidebarItem = {
   type: string;
   id?: string;
   label?: string;
-  collapsed?: boolean;
   items?: SidebarItem[];
 };
 
@@ -280,25 +278,11 @@ function replaceInfraCategory(
   return {items: nextItems, replaced};
 }
 
-function sameDir(left: string, right: string): boolean {
-  return left.normalize('NFC') === right.normalize('NFC');
-}
-
-/** Open the column's chapters so the outline is visible without an extra click. */
-function openColumnChapters(items: SidebarItem[]): SidebarItem[] {
-  return items.map((item) =>
-    item.type === 'category' ? {...item, collapsed: false} : item,
-  );
-}
-
 export async function sidebarItemsGenerator({
   defaultSidebarItemsGenerator,
   ...args
 }: GeneratorArgs): Promise<SidebarItem[]> {
   const sidebar = await defaultSidebarItemsGenerator(args);
-  if (sameDir(args.item.dirName, thousandGpuDocsDir)) {
-    return openColumnChapters(sidebar);
-  }
   if (args.item.dirName !== 'docs') {
     return sidebar;
   }

@@ -22,7 +22,7 @@ keywords:
 description: "通用PCIe加速卡不支持MIG硬件拆卡且传统整数型Device Plugin难以表达细粒度配额与拓扑约束。剖析HAMi用户态CUDA驱动拦截原理，基于Ubuntu 26.04落地HAMi软切卡与Kubernetes DRA动态分配。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-01"
+  date: "2026-12-02"
 ---
 
 ## 软件切卡诉求与HAMi架构
@@ -167,7 +167,11 @@ spec:
 
 ## DRA动态分配演进架构
 
-尽管`Device Plugin`配合`HAMi`解决了通用卡切分难题，但站在整个`Kubernetes`异构硬件架构演进的高度审视，诞生于`2017`年的传统**`Device Plugin`（设备插件）接口规范**本身正暴露出三道越来越难以修补的**结构性天花板**：
+尽管`Device Plugin`配合`HAMi`解决了通用加速卡的细粒度软切分难题，但站在整个`Kubernetes`异构硬件架构演进的高度审视，传统设备插件框架本身的抽象瓶颈仍未从根上打破。为此，`Kubernetes v1.35`已将新一代异构硬件编排标准——动态资源分配（`Dynamic Resource Allocation, DRA`，核心`API`组`resource.k8s.io/v1`）正式推入`GA`（正式通用可用）稳定版并默认启用，从底座重构异构算力的发现、筛选与拓扑绑定链路。
+
+### 传统Device Plugin的三大结构性天花板
+
+诞生于`2017`年的传统**`Device Plugin`（设备插件）接口规范**，原本只为“按整数计数分配独立显卡”设计。面对千卡智算集群的复杂异构拓扑，它正暴露出三道越来越难以修补的**结构性天花板**：
 
 ![传统Device Plugin整数计数模型与Kubernetes v1.35原生DRA结构化动态资源分配架构深度对比](<assets/API拦截型vGPU（HAMi）核心原理与Kubernetes DRA下一代异构资源分配实践/image-1.webp>)
 
@@ -177,11 +181,9 @@ spec:
 
 ![需要跨设备精细属性表达与一致性拓扑编排的新一代异构硬件代表NVIDIA GH200 Grace Hopper超级芯片模组实物：左侧72核Grace CPU与右侧Hopper HBM3e GPU通过片间高速总线紧耦合集成在同一基板上](<assets/API拦截型vGPU（HAMi）核心原理与Kubernetes DRA下一代异构资源分配实践/image-2.webp>)
 
-为了彻底终结这套修修补补的整数插件模型，`Kubernetes`在我们的底座版本**`Kubernetes v1.35`中已将新一代异构硬件编排标准——动态资源分配（`Dynamic Resource Allocation, DRA`，核心`API`组`resource.k8s.io/v1`）正式推入`GA`（正式通用可用）稳定版并默认启用**！
-
 ### 类比存储PVC看懂DRA四大核心对象
 
-初学者无需被新名词吓倒，把`DRA`与大家早已熟知的`Kubernetes`持久化存储（`StorageClass + PV + PVC`）对比，即可在`1`分钟内通透其精髓：
+为了彻底终结这套修修补补的整数插件模型，`DRA`引入了**结构化参数（`Structured Parameters`）**设计：由各节点驱动将每张物理卡的详尽属性实时上报控制面，`kube-scheduler`在中心调度阶段即可一次性完成选节点与锁卡决策，随后交由`Kubelet`和`CDI`（容器设备接口）完成零钩子透明挂载。把`DRA`与大家早已熟知的`Kubernetes`持久化存储（`StorageClass + PV + PVC`）对比，即可在`1`分钟内通透其精髓：
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 450, "nodeSpacing": 18, "rankSpacing": 28, "padding": 14}}}%%
@@ -198,7 +200,9 @@ flowchart LR
 | **`ResourceClaim`** | `PersistentVolumeClaim (PVC)` | 描述一次具体的硬件申请单，支持**跨多个容器甚至跨多个协作`Pod`共享同一份已分配的`GPU`上下文**，生命周期独立可控 |
 | **`ResourceClaimTemplate`** | `StatefulSet VolumeClaimTemplates` | 面向多副本`Deployment / Job`的声明模板，为每个新建`Pod`自动派生并随`Pod`销毁自动回收专属`ResourceClaim` |
 
-将**传统`Device Plugin`、开源`HAMi`与原生`Kubernetes DRA`**三者的适用边界对照如下：
+### Device Plugin、HAMi与DRA能力边界及选型定位
+
+在当前千卡智算中心的演进窗口期，**传统`Device Plugin`、开源`HAMi`与原生`Kubernetes DRA`**并非非此即彼的替代关系，而是各自镇守着清晰的能力边界与工程角色：
 
 | 评估维度 | 传统`Device Plugin` | `HAMi`（`API`拦截`vGPU`） | **`Kubernetes DRA (v1)`** |
 | :---: | :---: | :---: | :---: |
@@ -207,6 +211,11 @@ flowchart LR
 | **跨设备拓扑对齐** | 依赖单机`Kubelet`事后补救 | 仅限`GPU`内部评分 | **中心调度阶段强制`matchAttribute`跨设备同域** |
 | **`MB`级任意软切卡** | 不支持 | **原生核心强项（全卡型通用）** | 依赖厂商驱动支持（支持动态`MIG`、`MPS`与分时） |
 | **生产落地定位** | 常规整卡静态分配基线 | **当前通用`PCIe`与国产卡软切分主力** | **下一代统一异构算力、动态`MIG`与多域拓扑标准** |
+
+落实到千卡集群的分池架构规划上，推荐按业务特征分域共存、平滑演进：
+- **主力整卡训练与硬件`MIG`池**：继续以成熟稳定的`GPU Operator`（传统`Device Plugin`）承载存量基线，同时在新增节点池中逐步引入`DRA`实现更细粒度的属性筛选与跨设备同域对齐；
+- **通用`PCIe`与国产`NPU`软切卡池**：以`HAMi`作为`MB`级显存硬隔离与算力节流的主力底座，填补无硬件`MIG`能力板卡的细粒度共享空白；
+- **新一代异构超芯片与跨设备强拓扑池**：直接启用`Kubernetes v1.35 DRA`（`resource.k8s.io/v1`），通过`CEL`表达式与`matchAttribute`把“显存规格校验 + `GPU / NUMA / PCIe`同域约束”一次性前移到中心调度阶段解决。
 
 ## DRA驱动部署与拓扑分配实战
 

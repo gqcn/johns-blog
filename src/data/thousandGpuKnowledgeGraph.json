@@ -251,7 +251,7 @@
             {
               "id": "a4-4-1",
               "title": "25 | AI基础架构调度痛点剖析与底层调度器选型：Slurm对比云原生Kubernetes生态",
-              "summary": "从成组就绪死锁、资源碎片化、多租隔离与弹性借用等六大真实业务痛点出发，深度对比超算Slurm、云原生Kubernetes批调度栈（Volcano/Kueue/Koordinator）及Slinky融合架构在高网训练场景下的选型边界与演进路径。",
+              "summary": "剖析成组死锁、算力碎片、配额孤岛等六大调度痛点，先行厘清“在线推理以Kubernetes为绝对主力、超算Slurm与Slurm-on-K8s（Slinky）均专攻训练批作业”的场景边界，对比训练侧三大路线、高网三大场景成熟度与训推一体云原生演进路径。",
               "href": "/ai/thousand-gpu-cluster/ai-scheduling-pain-points-and-slurm-vs-k8s"
             },
             {
@@ -398,7 +398,7 @@
             {
               "id": "a6-1-1",
               "title": "41 | 智算集群五维立体监控体系建设：基础资源、DCGM GPU遥测、RDMA网络与调度拓扑大盘",
-              "summary": "整合Node/cAdvisor基础监控、DCGM Exporter GPU精细指标（SM活跃度/温度功耗/ECC）、光模块光衰、RoCE暂停帧与Volcano指标，在平台侧研发物理交换机拓扑与训练作业叠加诊断大盘。",
+              "summary": "整合Node/cAdvisor基础监控、DCGM Exporter GPU精细指标（SM活跃度/温度功耗/ECC）、光模块光衰、RoCE暂停帧与Volcano指标，剖析MPS（止步MPS Server）、MIG（GI/CI直达Pod与DCP指标）、HAMi（任务Pod级双视角）及DRA监控实现，并在平台侧研发物理交换机拓扑与作业诊断大盘。",
               "href": "",
               "practice": true
             },

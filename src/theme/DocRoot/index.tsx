@@ -2,7 +2,6 @@ import React from 'react';
 import clsx from 'clsx';
 import {HtmlClassNameProvider, ThemeClassNames} from '@docusaurus/theme-common';
 import {useLocation} from '@docusaurus/router';
-import useIsBrowser from '@docusaurus/useIsBrowser';
 import {
   DocsSidebarProvider,
   useDocRootMetadata,
@@ -14,6 +13,7 @@ import type {Props} from '@theme/DocRoot';
 import {
   getRequestedSidebarId,
   sidebarContainsPath,
+  useClientQueryReady,
   type SidebarTreeItem,
 } from '@site/src/sidebarContext';
 
@@ -21,7 +21,7 @@ export default function DocRoot(props: Props): JSX.Element {
   const currentDocRouteMetadata = useDocRootMetadata(props);
   const version = useDocsVersion();
   const {pathname, search} = useLocation();
-  const isBrowser = useIsBrowser();
+  const clientQueryReady = useClientQueryReady();
 
   if (!currentDocRouteMetadata) {
     return <NotFoundContent />;
@@ -31,7 +31,7 @@ export default function DocRoot(props: Props): JSX.Element {
   let effectiveSidebarName = sidebarName;
   let effectiveSidebarItems = sidebarItems;
 
-  if (isBrowser) {
+  if (clientQueryReady) {
     const requestedSidebar = getRequestedSidebarId(search);
     if (requestedSidebar && requestedSidebar !== sidebarName) {
       const candidateItems = version.docsSidebars?.[requestedSidebar];

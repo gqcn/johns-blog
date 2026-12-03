@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -26,6 +26,7 @@ import {
 } from 'micromark-extension-cjk-friendly-util';
 import sharp from 'sharp';
 import { composeCover } from './compose-cover.mjs';
+import { renderTablesToPngs } from './render-table.mjs';
 
 const require = createRequire(import.meta.url);
 const Prism = require('prismjs');
@@ -112,23 +113,132 @@ function compactForWechat(html) {
 
 // Docusaurus tables use this MDX span to keep a cell on one line.
 // Marked does not treat the JSX style as HTML, so WeChat shows the tag as text.
+// Preserve the nowrap hint as a neutral HTML attribute for table-to-image
+// rendering, and unwrap any leftovers outside tables before writing WeChat HTML.
 const MDX_NOWRAP_SPAN =
   /<span\s+style=\{\{\s*whiteSpace:\s*['"]nowrap['"]\s*\}\}\s*>([\s\S]*?)<\/span>/gi;
 
-function stripMdxNowrapSpans(md) {
+const MDX_TABLE_WRAPPER_OPEN =
+  /<div\b(?:[^>]*\bclassName=["'][^"']*\btable-scroll\b[^"']*["']|[^>]*\bstyle=\{\{\s*overflowX:\s*['"]auto['"]\s*\}\})[^>]*>/gi;
+
+function mapOutsideCodeFences(md, fn) {
   const parts = String(md).split(/(```[\s\S]*?```)/g);
   return parts
     .map((part, index) => {
       if (index % 2 === 1 && part.startsWith('```')) return part;
-      let cur = part;
-      let prev;
-      do {
-        prev = cur;
-        cur = cur.replace(MDX_NOWRAP_SPAN, '$1');
-      } while (cur !== prev);
-      return cur;
+      return fn(part);
     })
     .join('');
+}
+
+function normalizeMdxNowrapSpans(md) {
+  return mapOutsideCodeFences(md, (part) => {
+    let cur = part;
+    let prev;
+    do {
+      prev = cur;
+      cur = cur.replace(MDX_NOWRAP_SPAN, '<span data-wx-nowrap="1">$1</span>');
+    } while (cur !== prev);
+    return cur;
+  });
+}
+
+// Strip Docusaurus JSX scroll wrappers (<div className="table-scroll..."> or
+// <div style={{overflowX: 'auto'}}>) around tables so raw JSX never enters WeChat HTML.
+function stripMdxTableWrappers(md) {
+  return mapOutsideCodeFences(md, (part) => {
+    let cur = part;
+    while (true) {
+      MDX_TABLE_WRAPPER_OPEN.lastIndex = 0;
+      const open = MDX_TABLE_WRAPPER_OPEN.exec(cur);
+      if (!open) break;
+      const start = open.index;
+      const afterOpen = start + open[0].length;
+      const divTagRe = /<div\b[^>]*>|<\/div\s*>/gi;
+      divTagRe.lastIndex = afterOpen;
+      let depth = 1;
+      let closeMatch = null;
+      let m;
+      while ((m = divTagRe.exec(cur))) {
+        if (m[0].startsWith('</')) {
+          depth -= 1;
+          if (depth === 0) {
+            closeMatch = m;
+            break;
+          }
+        } else {
+          depth += 1;
+        }
+      }
+      if (closeMatch) {
+        const inner = cur.slice(afterOpen, closeMatch.index);
+        cur = cur.slice(0, start) + inner + cur.slice(closeMatch.index + closeMatch[0].length);
+      } else {
+        cur = cur.slice(0, start) + cur.slice(afterOpen);
+      }
+    }
+    return cur;
+  });
+}
+
+function stripWechatNowrapMarkers(html) {
+  let cur = String(html);
+  let prev;
+  do {
+    prev = cur;
+    cur = cur.replace(/<span\s+data-wx-nowrap="1">([\s\S]*?)<\/span>/gi, '$1');
+  } while (cur !== prev);
+  return cur;
+}
+
+function plainTextFromHtml(html) {
+  return String(html || '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function tableAltFromHeaders(headerTexts) {
+  const labels = (headerTexts || []).map((s) => plainTextFromHtml(s)).filter(Boolean);
+  if (!labels.length) return '数据表格';
+  const joined = labels.join(' / ');
+  const summary = joined.length > 60 ? `${joined.slice(0, 57)}…` : joined;
+  return `表格：${summary}`;
+}
+
+function tableAltFromHtml(tableHtml) {
+  const firstRow = String(tableHtml).match(/<tr\b[^>]*>([\s\S]*?)<\/tr>/i);
+  if (!firstRow) return '数据表格';
+  const headers = [...firstRow[1].matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi)].map((m) => m[1]);
+  return tableAltFromHeaders(headers);
+}
+
+function rewriteRawTableHtml(rawHtml, mdDir) {
+  let out = String(rawHtml).replace(
+    /<span\s+data-wx-nowrap="1">/gi,
+    '<span class="wx-nowrap">',
+  );
+  if (mdDir) {
+    out = out.replace(/(<img\b[^>]*\bsrc=["'])([^"']+)(["'])/gi, (all, pre, src, post) => {
+      if (/^(?:https?:|data:|file:)/i.test(src)) return all;
+      const abs = resolveAsset(mdDir, cleanHref(src));
+      if (!existsSync(abs)) return all;
+      return `${pre}${pathToFileURL(abs).href}${post}`;
+    });
+  }
+  return out;
+}
+
+function registerTable(ctx, tableHtml, alt) {
+  const index = ctx.tables.length;
+  ctx.tables.push({ html: tableHtml, alt: alt || '数据表格' });
+  return `<!--WX_TABLE:${index}-->`;
 }
 
 // Same cascade as the site okaidia theme (prism-react-renderer plus the
@@ -745,6 +855,9 @@ function buildRenderer(ctx) {
   };
 
   renderer.codespan = function ({ text }) {
+    if (ctx.inTable) {
+      return `<code class="wx-code">${escapeHtml(text)}</code>`;
+    }
     // WeChat treats <code> in a table cell as a block boundary and wraps the
     // following text in its own <section>, which shows up as a line break.
     return `<span style="${S({
@@ -851,35 +964,31 @@ function buildRenderer(ctx) {
   };
 
   renderer.table = function (token) {
-    const colCount = token.header.length;
-    const rowCount = token.rows.length + 1;
-    const renderRow = (cells, rowIndex, header) => {
-      const html = cells
-        .map((cell, colIndex) => {
-          cell._wxHeader = header;
-          cell._wxLastCol = colIndex === colCount - 1;
-          cell._wxLastRow = rowIndex === rowCount - 1;
-          return this.tablecell(cell);
-        })
-        .join('');
-      return `<tr>${html}</tr>`;
-    };
-    const header = renderRow(token.header, 0, true);
-    const body = token.rows.map((row, index) => renderRow(row, index + 1, false)).join('');
-    return `<section style="${S({
-      margin: '12px 0 20px',
-      overflow: 'hidden',
-      border: `1px solid ${C.border}`,
-      borderRadius: '6px',
-    })}"><table style="${S({
-      width: '100%',
-      border: '0',
-      borderCollapse: 'collapse',
-      borderSpacing: '0',
-      fontSize: '13px',
-      lineHeight: '1.55',
-      color: C.text,
-    })}"><thead>${header}</thead><tbody>${body}</tbody></table></section>`;
+    // Render every table into a Retina PNG image instead of raw WeChat HTML
+    // <table> so columns never get crushed on small mobile screens.
+    const prevInTable = ctx.inTable;
+    ctx.inTable = true;
+    try {
+      const renderRow = (cells, header) => {
+        const html = cells
+          .map((cell) => {
+            cell._wxHeader = header;
+            return this.tablecell(cell);
+          })
+          .join('');
+        return `<tr>${html}</tr>`;
+      };
+      const headerHtml = renderRow(token.header, true);
+      const bodyHtml = token.rows.map((row) => renderRow(row, false)).join('');
+      const tableHtml = rewriteRawTableHtml(
+        `<table><thead>${headerHtml}</thead><tbody>${bodyHtml}</tbody></table>`,
+        ctx.mdDir,
+      );
+      const headerLabels = token.header.map((cell) => this.parser.parseInline(cell.tokens));
+      return registerTable(ctx, tableHtml, tableAltFromHeaders(headerLabels));
+    } finally {
+      ctx.inTable = prevInTable;
+    }
   };
 
   renderer.tablerow = function ({ text }) {
@@ -889,23 +998,14 @@ function buildRenderer(ctx) {
   renderer.tablecell = function (token) {
     const content = this.parser.parseInline(token.tokens);
     const tag = token._wxHeader || token.header ? 'th' : 'td';
-    const style = {
-      border: '0',
-      padding: '8px 10px',
-      textAlign: token.align || 'left',
-      verticalAlign: 'top',
-      fontWeight: token._wxHeader || token.header ? '600' : '400',
-      background: token._wxHeader || token.header ? C.tableHead : C.white,
-      wordBreak: 'break-word',
-      lineHeight: '1.55',
-    };
-    if (!token._wxLastCol) style.borderRight = `1px solid ${C.border}`;
-    if (!token._wxLastRow) style.borderBottom = `1px solid ${C.border}`;
-    // A leading text node keeps WeChat from splitting the cell after an inline tag.
-    return `<${tag} style="${S(style)}">&#8203;${content}</${tag}>`;
+    const align = token.align ? ` style="text-align:${token.align}"` : '';
+    return `<${tag}${align}>${content}</${tag}>`;
   };
 
   renderer.strong = function ({ tokens }) {
+    if (ctx.inTable) {
+      return `<strong>${this.parser.parseInline(tokens)}</strong>`;
+    }
     return `<strong style="font-weight:700;color:${C.text}">${this.parser.parseInline(tokens)}</strong>`;
   };
 
@@ -920,11 +1020,23 @@ function buildRenderer(ctx) {
     // will keep. Submitting them returns 64562. Site-root paths become the
     // public johng.cn URL; anything else that is not http(s) stays as text.
     if (!absolute) return text;
+    if (ctx.inTable) {
+      return `<span class="wx-link">${text}</span>`;
+    }
     const t = title ? ` title="${escapeHtml(title)}"` : '';
     return `<a href="${escapeHtml(absolute)}"${t} style="color:${C.primary};text-decoration:none;border-bottom:1px solid rgba(47,128,237,0.35)">${text}</a>`;
   };
 
   renderer.image = function ({ href, title, text }) {
+    if (ctx.inTable) {
+      const cleaned = cleanHref(href);
+      let imgSrc = cleaned;
+      if (!/^(?:https?:|data:|file:)/i.test(cleaned)) {
+        const abs = resolveAsset(ctx.mdDir, cleaned);
+        if (existsSync(abs)) imgSrc = pathToFileURL(abs).href;
+      }
+      return `<img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(text || '')}"/>`;
+    }
     const src = ctx.images.get(href) || href;
     const mermaid = href.startsWith('__MERMAID_');
     const description = mermaid ? '示意图' : imageDescription(text);
@@ -965,6 +1077,11 @@ function buildRenderer(ctx) {
           textIndent: '0',
         })}">视频：<a href="${escapeHtml(href)}" style="color:${C.primary};text-decoration:none;border-bottom:1px solid rgba(47,128,237,0.35)">${escapeHtml(href)}</a></p>`;
       }
+    }
+    if (!ctx.inTable && /<table\b/i.test(text)) {
+      return String(text).replace(/<table\b[\s\S]*?<\/table>/gi, (rawTable) =>
+        registerTable(ctx, rewriteRawTableHtml(rawTable, ctx.mdDir), tableAltFromHtml(rawTable)),
+      );
     }
     return text;
   };
@@ -1105,7 +1222,7 @@ async function main() {
   await mkdir(imgDir, { recursive: true });
 
   const mdDir = path.dirname(mdPath);
-  let body = stripMdxNowrapSpans(rawBody);
+  let body = stripMdxTableWrappers(normalizeMdxNowrapSpans(rawBody));
   const { body: withPlaceholders, blocks } = extractMermaid(body);
   body = extractAdmonitions(withPlaceholders);
 
@@ -1183,7 +1300,7 @@ async function main() {
   console.log('cover source', path.relative(ROOT, coverSrc));
   await composeCover(coverSrc, coverPath);
 
-  const ctx = { images };
+  const ctx = { images, mdDir, tables: [], inTable: false };
   // GFM treats a leading run of ` or ~ as plain text. In `甲`~`乙` the second
   // opener is swallowed, later backticks pair with the wrong closer, and the
   // leftovers show up as ` in the article. Split that ~ off before codespan.
@@ -1209,6 +1326,41 @@ async function main() {
   });
   let html = marked.parse(body);
   html = wrapAdmonitions(html);
+
+  // Catch any raw HTML <table> split across multiple HTML tokens.
+  if (/<table\b/i.test(html)) {
+    html = html.replace(/<table\b[\s\S]*?<\/table>/gi, (rawTable) =>
+      registerTable(ctx, rewriteRawTableHtml(rawTable, mdDir), tableAltFromHtml(rawTable)),
+    );
+  }
+  html = stripWechatNowrapMarkers(html);
+
+  // Clean stale table PNGs when the article now has fewer tables.
+  const expectedTableFiles = new Set(
+    ctx.tables.map((_, i) => `table-${String(i + 1).padStart(2, '0')}.png`),
+  );
+  for (const name of await readdir(imgDir)) {
+    if (/^table-\d+\.png$/.test(name) && !expectedTableFiles.has(name)) {
+      await rm(path.join(imgDir, name), { force: true });
+    }
+  }
+  const tableCacheFile = path.join(outDir, 'table-cache.json');
+  if (ctx.tables.length > 0) {
+    const jobs = ctx.tables.map((t, i) => ({
+      html: t.html,
+      outPath: path.join(imgDir, `table-${String(i + 1).padStart(2, '0')}.png`),
+    }));
+    const statuses = await renderTablesToPngs(jobs, { cacheFile: tableCacheFile });
+    for (let i = 0; i < ctx.tables.length; i += 1) {
+      const outName = `table-${String(i + 1).padStart(2, '0')}.png`;
+      console.log(`table ${i + 1}/${ctx.tables.length} ... ${statuses[i]}`);
+      const alt = escapeHtml(ctx.tables[i].alt);
+      const fig = `<section style="margin:16px 0 20px;text-align:center"><img src="images/${outName}" alt="${alt}" title="" style="display:block;width:100%;max-width:100%;height:auto;margin:0 auto"/></section>`;
+      html = html.replace(`<!--WX_TABLE:${i}-->`, fig);
+    }
+  } else if (existsSync(tableCacheFile)) {
+    await rm(tableCacheFile, { force: true });
+  }
 
   const bodyHtml = articleChrome({
     url,
