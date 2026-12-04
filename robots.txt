@@ -1,0 +1,42 @@
+# robots.txt for johng.cn
+# AI Agent / LLM Index: https://johng.cn/llms.txt
+# Search Index (JSON): https://johng.cn/search-index.json
+# Full Site Feed: https://johng.cn/feed.xml
+
+# 1. General search engines and crawlers
+User-agent: *
+Allow: /
+Disallow: /hidden/
+Disallow: /goframe/
+Disallow: /data-structures-and-algorithms/
+Disallow: /search
+Disallow: /tags/
+Disallow: /blog/tags/
+Disallow: /blog/authors
+Disallow: /blog/archive
+
+# 2. AI search, agent fetchers, and foundation model crawlers (explicitly allowed on public content)
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: GPTBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: ClaudeBot
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot
+User-agent: Applebot-Extended
+User-agent: CCBot
+Allow: /
+Disallow: /hidden/
+Disallow: /goframe/
+Disallow: /data-structures-and-algorithms/
+Disallow: /search
+Disallow: /tags/
+Disallow: /blog/tags/
+Disallow: /blog/authors
+Disallow: /blog/archive
+
+# Sitemap location
+Sitemap: https://johng.cn/sitemap.xml
