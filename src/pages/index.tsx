@@ -447,7 +447,7 @@ export default function Home(): JSX.Element {
                       </div>
                       <p className={styles.roadmapDesc}>
                         覆盖 {column.chapters.length} 大章节、共规划{' '}
-                        {column.totalCount} 篇深度专题，点击进入交互式思维导图浏览全局脉络与实践重点。
+                        {column.totalCount} 篇深度专题，点击进入交互式思维导图浏览全局脉络与核心重点。
                       </p>
                     </div>
                   </Link>

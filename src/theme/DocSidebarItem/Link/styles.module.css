@@ -2,11 +2,11 @@
   align-items: center;
 }
 
-.practiceLabel {
+.featuredLabel {
   display: inline;
 }
 
-.practiceStar {
+.featuredStar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -14,7 +14,7 @@
   vertical-align: -0.14em;
 }
 
-.practiceStarIcon {
+.featuredStarIcon {
   width: 12.5px;
   height: 12.5px;
   color: #d97706;
@@ -23,7 +23,7 @@
   flex-shrink: 0;
 }
 
-html[data-theme='dark'] .practiceStarIcon {
+html[data-theme='dark'] .featuredStarIcon {
   color: #fbbf24;
   fill: #f59e0b;
 }

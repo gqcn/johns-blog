@@ -69,14 +69,14 @@
   font-weight: 600;
 }
 
-.actionBtnPracticeActive {
+.actionBtnFeaturedActive {
   color: #b45309;
   background: #fffbeb;
   border-color: #f59e0b;
   font-weight: 600;
 }
 
-.actionBtnPracticeActive:hover {
+.actionBtnFeaturedActive:hover {
   color: #92400e;
   background: #fef3c7;
   border-color: #d97706;
@@ -101,7 +101,7 @@
   border-radius: 999px;
 }
 
-.actionBtnPracticeActive .actionBtnCount {
+.actionBtnFeaturedActive .actionBtnCount {
   color: #ffffff;
   background: #d97706;
 }
@@ -645,16 +645,16 @@
   box-shadow: 0 3px 10px rgb(47 128 237 / 12%);
 }
 
-/* 实践重点文章：在保留蓝/灰关联语义前提下增加柔和暖金质感 */
-.leafPractice {
+/* 核心重点文章：在保留蓝/灰关联语义前提下增加柔和暖金质感 */
+.leafFeatured {
   background: linear-gradient(90deg, #fffdf5 0%, #ffffff 42%);
 }
 
-.leafPractice:hover {
+.leafFeatured:hover {
   background: linear-gradient(90deg, #fffbeb 0%, #f8fbff 50%);
 }
 
-.leafPracticeUnlinked {
+.leafFeaturedUnlinked {
   background: linear-gradient(90deg, #faf8f2 0%, #f4f5f7 45%);
 }
 
@@ -689,7 +689,7 @@
   text-decoration: underline;
 }
 
-.practiceBadge {
+.featuredBadge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -698,7 +698,7 @@
   text-decoration: none;
 }
 
-.practiceStarIcon {
+.featuredStarIcon {
   width: 13.5px;
   height: 13.5px;
   color: #d97706;
@@ -707,7 +707,7 @@
   flex-shrink: 0;
 }
 
-.practiceBadgeUnlinked .practiceStarIcon {
+.featuredBadgeUnlinked .featuredStarIcon {
   color: #b45309;
   fill: #fcd34d;
   opacity: 0.78;
@@ -866,7 +866,7 @@
   border: 1px solid #e2e8f0;
 }
 
-.hoverPopoverBadgePractice {
+.hoverPopoverBadgeFeatured {
   display: inline-flex;
   align-items: center;
   gap: 3px;

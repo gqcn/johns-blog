@@ -421,13 +421,13 @@ function serializeKnowledgeGraphMarkdown(node, depth = 0) {
     return lines.join('\n');
   }
 
-  const practiceTag = node.practice ? ' **[实践重点]**' : '';
+  const featuredTag = node.featured ? ' **[核心重点]**' : '';
   const summaryText = node.summary ? `：${node.summary}` : '';
   if (node.href && node.href.trim()) {
     const href = normalizePermalink(node.href);
-    lines.push(`- [${node.title}](${SITE_URL}${href}.md)${practiceTag}${summaryText}`);
+    lines.push(`- [${node.title}](${SITE_URL}${href}.md)${featuredTag}${summaryText}`);
   } else {
-    lines.push(`- ${node.title}（规划中，待补充）${practiceTag}${summaryText}`);
+    lines.push(`- ${node.title}（规划中，待补充）${featuredTag}${summaryText}`);
   }
   return lines.join('\n');
 }
@@ -438,7 +438,7 @@ function enrichKnowledgeGraphJson(rootNode, docsByPermalink, generatedAt) {
   let modules = 0;
   let totalArticles = 0;
   let publishedArticles = 0;
-  let practiceArticles = 0;
+  let featuredArticles = 0;
 
   function transform(node, depth) {
     const hasChildren = Array.isArray(node.children) && node.children.length > 0;
@@ -458,8 +458,8 @@ function enrichKnowledgeGraphJson(rootNode, docsByPermalink, generatedAt) {
 
     order += 1;
     totalArticles += 1;
-    if (node.practice) {
-      practiceArticles += 1;
+    if (node.featured) {
+      featuredArticles += 1;
     }
 
     const cleanHref = node.href ? normalizePermalink(node.href) : undefined;
@@ -473,7 +473,7 @@ function enrichKnowledgeGraphJson(rootNode, docsByPermalink, generatedAt) {
       order,
       title: node.title,
       ...(node.summary ? {summary: node.summary} : {}),
-      practice: Boolean(node.practice),
+      featured: Boolean(node.featured),
       status: cleanHref ? 'published' : 'planned',
       ...(cleanHref
         ? {
@@ -506,7 +506,7 @@ function enrichKnowledgeGraphJson(rootNode, docsByPermalink, generatedAt) {
       totalArticles,
       publishedArticles,
       plannedArticles: totalArticles - publishedArticles,
-      practiceArticles,
+      featuredArticles,
     },
     graph,
   };
@@ -943,7 +943,7 @@ function buildLlmsTxt({allDocs, bundleSummaries}) {
     '## 机器可读入口 (Machine-Readable Endpoints)',
     '',
     `- [全站搜索索引 (JSON)](${SITE_URL}/search-index.json): 包含全部 ${allDocs.length} 篇公开内容的 URL、Markdown 链接、分类、H2/H3 章节大纲、关键词、估算 Token 与更新时间（schemaVersion: ${SCHEMA_VERSION}）`,
-    `- [千卡集群实战知识图谱 (JSON)](${SITE_URL}${THOUSAND_GPU_KG_ENDPOINT}): 专栏章节依赖关系、已发布/规划状态与实践重点结构化图谱`,
+    `- [千卡集群实战知识图谱 (JSON)](${SITE_URL}${THOUSAND_GPU_KG_ENDPOINT}): 专栏章节依赖关系、已发布/规划状态与核心重点结构化图谱`,
     `- [全站更新订阅 (Atom XML)](${SITE_URL}/feed.xml) / [JSON Feed](${SITE_URL}/feed.json): 覆盖全部公开技术文档与博客随笔`,
     `- 约定：任意公开文章页面 URL 追加 \`.md\` 即可直接获取对应的纯净 Markdown 原文（例如 \`${SITE_URL}/ai/agents-deep-dive-from-llm-to-autonomous-agents.md\`）。`,
     '',

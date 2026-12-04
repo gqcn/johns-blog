@@ -78,7 +78,7 @@
               "title": "08 | 智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入",
               "summary": "以Ubuntu 26.04 LTS八卡裸金属服务器为例，落地开源驱动nvidia-open极简基线、双保险版本锁定、Persistence Mode与五信号巡检，并实操NVIDIA Container Toolkit、CDI声明式注入、Docker/containerd锁页内存基线及GPU Operator选型。",
               "href": "/ai/thousand-gpu-cluster/gpu-baremetal-baseline-and-container-cdi-practice",
-              "practice": true
+              "featured": true
             }
           ]
         },
@@ -128,7 +128,7 @@
               "title": "13 | 千卡RDMA网络软件配置与运维实战：DOCA-OFED、多网卡基线、无损QoS对齐及IB子网管理",
               "summary": "聚焦物理交换机与光纤上架连通后的全流程软件落地，以Ubuntu 26.04 LTS为基线，按真实交付顺序贯通DOCA-OFED锁版与VPI初始化、systemd.link固名与四平面防ARP串扰编址、双通道与perftest线速验收、RoCEv2无损QoS与NCCL联调及IB子网管理、PKey分区与SHARP加速。",
               "href": "/ai/thousand-gpu-cluster/rdma-software-configuration-qos-and-subnet-ops-practice",
-              "practice": true
+              "featured": true
             }
           ]
         },
@@ -147,7 +147,7 @@
               "title": "15 | 并行存储客户端调优与节点本地NVMe分布式缓存实战",
               "summary": "聚焦物理存储交付后的Ubuntu 26.04 LTS计算侧落地，实操本地NVMe阵列RAID 0条带化与内核调优、MeshFS与Lustre（PFL）客户端RDMA挂载、GDS显存直通防回退验收，并对接XEOS构建一致性哈希分布式NVMe缓存环与两阶段异步快照体系。",
               "href": "/ai/thousand-gpu-cluster/parallel-storage-client-tuning-gds-and-nvme-cache-practice",
-              "practice": true
+              "featured": true
             }
           ]
         },
@@ -160,14 +160,14 @@
               "title": "16 | 千卡裸金属批量交付架构选型与无人值守装机实战：BMC管控、主流方案对比与系统基线固化",
               "summary": "围绕零人工触碰与千机一面目标，厘清线缆矩阵交接与ASPEED BMC/Redfish带外机理，横向对比PXE+Ansible、MAAS/Ironic与NVIDIA BCM三大架构特点及适用场景，并基于Ubuntu 26.04 LTS实操双M.2 RAID 1自动装机与Ansible黄金基线固化。",
               "href": "/ai/thousand-gpu-cluster/bare-metal-provisioning-architecture-and-os-baseline-practice",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a3-3-2",
               "title": "17 | 千卡裸金属准入烤机与全栈压测验收SOP：DCGM四级诊断、二分法排障与NCCL集合通信压测",
               "summary": "剖析硬件浴盆曲线早期失效与同步训练慢节点木桶效应，设计四阶递进准入门禁架构，基于Ubuntu 26.04 LTS落地DCGM四级诊断与电源阶跃冲击、冷板温差体检、两轮奇偶配对与二分法秒级对筛、千卡NCCL矩阵压测及72小时长稳签发。",
               "href": "/ai/thousand-gpu-cluster/bare-metal-burn-in-dcgm-and-nccl-acceptance-sop",
-              "practice": true
+              "featured": true
             }
           ]
         }
@@ -187,21 +187,21 @@
               "title": "18 | 云原生千卡Kubernetes集群架构选型与控制面调优实战：部署方案对比、独立etcd与大规模参数基线",
               "summary": "阐明为何从裸机静态独占走向云原生统一池化，横向对比kubeadm+Ansible、Kubespray与Cluster API部署方案及Sealos/KubeKey/kubeasz/RKE2/Talos等常用安装工具与独立etcd拓扑，基于Ubuntu 26.04 LTS落地PLP企业级NVMe etcd调优、节点盘位分离与大规模控制面参数基线。",
               "href": "/ai/thousand-gpu-cluster/k8s-cluster-architecture-and-control-plane-tuning",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a4-1-2",
               "title": "19 | 智算节点特征发现与Operator自运维实战：NFD、GPU Operator与Network Operator协同落地",
               "summary": "拆解NFD与GFD硬件特征自动画像机制及NodeFeatureRule复合门禁，对比全容器化驱动与裸机预装混合托管架构，基于Ubuntu 26.04 LTS落地GPU Operator与Network Operator声明式自运维及多卡验收。",
               "href": "/ai/thousand-gpu-cluster/nfd-gpu-operator-and-network-operator-practice",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a4-1-3",
               "title": "20 | 云原生大模型容器镜像架构与极速分发实战：OCI对比Apptainer SIF、Dragonfly P2P与按需懒加载",
               "summary": "量化剖析千卡数十GB大模型镜像并发冷启动风暴，对比超算Apptainer SIF、标准OCI与Nydus RAFS块级懒加载格式，落地Harbor高可用源站、Dragonfly P2P树状分流与containerd 2.0秒级懒加载实战。",
               "href": "/ai/thousand-gpu-cluster/container-image-formats-dragonfly-p2p-and-lazy-loading",
-              "practice": true
+              "featured": true
             }
           ]
         },
@@ -220,7 +220,7 @@
               "title": "22 | 云原生千卡多平面容器网络与Pod间RDMA落地实战：从底座配置到线速验收",
               "summary": "基于Ubuntu 26.04 LTS按施工顺序贯通四阶段落地SOP：核验驱动并全局解锁containerd 2.x锁页内存配额，Helm部署Cilium锁死bond0防串轨，落地共享设备插件与Multus八轨NV-IPAM及IB/RoCEv2网络定义，完成跨机四步防退化线速验收与排障。",
               "href": "/ai/thousand-gpu-cluster/pod-rdma-zero-loss-communication-ib-and-roce-practice",
-              "practice": true
+              "featured": true
             }
           ]
         },
@@ -233,35 +233,35 @@
               "title": "23 | GPU虚拟化与共享方案介绍：分层拦截机理、五大技术路线对比与Time-Slicing实践",
               "summary": "面向交互调试与轻量推理的细粒度分卡诉求，拆解用户态、内核态、芯片硅片与虚机层拦截机理，横向对比五大共享路线与L4/L40S硬件约束，基于Ubuntu 26.04落地Time-Slicing轮转与资源重命名防呆。",
               "href": "/ai/thousand-gpu-cluster/gpu-virtualization-and-sharing-overview",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a4-3-2",
               "title": "24 | CUDA MPS方案介绍与切卡实践：Volta+空间并发原理、故障边界与Ubuntu 26.04落地",
               "summary": "剖析时间片轮转上下文切换瓶颈，详解现代Volta+ CUDA MPS独立虚拟地址空间与硬件WorkQueues直通空间并发机理、显存与活跃线程百分比配额注入及同卡FAULT故障传染红线，落地Ubuntu 26.04并发推理切卡。",
               "href": "/ai/thousand-gpu-cluster/cuda-mps-architecture-and-sharing-practice",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a4-3-3",
               "title": "25 | MIG物理拆卡方案介绍与切卡实践：芯片级全通路隔离、Mixed混拆与NVML阻塞排障",
               "summary": "深入NVIDIA MIG从系统管道、L2缓存到HBM控制器的硅片级物理隔离与GI/CI两级模型，对比主流旗舰卡规格档位，基于Ubuntu 26.04落地Mixed非对称混拆并源码级根治nvmlInit()死锁引发的整机Pod假死故障。",
               "href": "/ai/thousand-gpu-cluster/nvidia-mig-partitioning-and-troubleshooting-practice",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a4-3-4",
               "title": "26 | HAMi软切卡方案介绍与实践：用户态CUDA驱动劫持原理、组件协同与Ubuntu 26.04落地",
               "summary": "针对无硬件MIG能力的L40S/L4通用PCIe卡与国产NPU，对比用户态与内核态虚拟化取舍，深入CNCF HAMi四组件协同及LD_PRELOAD劫持198个CUDA Driver API实现MB级显存硬拦截与视图伪装机理，完成Ubuntu 26.04软切卡实战。",
               "href": "/ai/thousand-gpu-cluster/hami-vgpu-principles-and-slicing-practice",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a4-3-5",
               "title": "27 | Kubernetes DRA方案介绍与实践：结构化动态资源分配架构、CEL筛选与同域拓扑编排",
               "summary": "剖析传统Device Plugin哑整数计数与两阶段盲选天花板，类比存储PVC详解Kubernetes v1.35稳定版DRA四大核心对象与CDI零钩子注入链路，基于Ubuntu 26.04部署NVIDIA DRA驱动落地CEL显存过滤、同NUMA硬对齐与多容器零扣减共卡。",
               "href": "/ai/thousand-gpu-cluster/kubernetes-dra-architecture-and-practice",
-              "practice": true
+              "featured": true
             }
           ]
         },
@@ -280,56 +280,56 @@
               "title": "29 | Volcano批调度核心架构与生产定制：Actions/Plugins机制、层级队列、Gang与跨队列抢占",
               "summary": "拆解Volcano全内存Session快照与五大调度动作乘插件协同流程，基于Ubuntu 26.04落地防停摆层级队列、DRF公平共享、异构卡型号级Quota管控、Gang成组防死锁及跨队列借用与抢占驱逐（Preempt/Reclaim）实战。",
               "href": "/ai/thousand-gpu-cluster/volcano-architecture-hierarchical-queue-gang-and-preemption",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a4-4-3",
               "title": "30 | 单机CPU绑核调度深度实践：Kubelet静态绑核原理、性能实测对比与隐形深坑治理",
               "summary": "量化剖析宿主机CPU线程漂移对算子发射与连续批处理组批窗口的放大效应，拆解Kubelet CPU Manager（static + full-pcpus-only）独占物理核机理，对比真实训推性能收益并治理sidecar QoS退化、SMTAlignmentError与OpenMP线程爆炸深坑。",
               "href": "/ai/thousand-gpu-cluster/cpu-pinning-static-policy-benchmark-and-pitfalls",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a4-4-4",
               "title": "31 | 单机GPU与内存NUMA亲和调度实践：Kubelet四大Manager协同、带宽实测与拓扑失明治理",
               "summary": "厘清双路八卡主板跨Socket非一致访存边界，实测跨NUMA锁页DMA、KV Cache卸载、PCIe P2P与GPUDirect RDMA带宽腰斩损耗，详解Topology Manager位掩码仲裁与NRT/Numatopo前置过滤，落地四维同域绑定。",
               "href": "/ai/thousand-gpu-cluster/gpu-numa-affinity-topology-manager-and-nrt-practice",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a4-4-5",
               "title": "32 | 跨机交换机网络拓扑感知调度实战：叶脊通信瓶颈、Volcano HyperNode建模与最小跳数聚拢",
               "summary": "由机箱内延伸至机柜间叶脊胖树网络，对比扁平标签局限与Volcano HyperNode树状性能域架构，拆解UFM/标签自动拓扑发现、Hard/Soft约束模式及最低公共祖先（LCA）打分推导，将多机作业聚拢于最小交换机跳数内。",
               "href": "/ai/thousand-gpu-cluster/network-topology-aware-scheduling-volcano-hypernode",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a4-4-6",
               "title": "33 | 训推一体资源池混部架构设计：三池隔离边界、三道节点污点防线与软硬亲和引流实战",
               "summary": "围绕昼夜流量峰谷错峰诉求对比三大池化模式，设计“双专属保底（inference + training）+ 弹性混部（hybrid）”三池容量模型、三道NoSchedule节点污点防线与软硬NodeAffinity双向溢出模板，联动Volcano跨队列抢占落地实战。",
               "href": "/ai/thousand-gpu-cluster/unified-training-inference-pool-taint-and-affinity-design",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a4-4-7",
               "title": "34 | 在线推理与离线训练潮汐调度治理：分时段容量护栏、自研潮汐控制器与安全缩容控制",
               "summary": "直面潮汐调度“难在服务治理”及原生Kubernetes HPA被动滞后与静态上下限短板，阐述按业务分时段设定[minReplicas, maxReplicas]、推理平台自定义潮汐控制器与监控调优闭环，结合pod-deletion-cost源码实现优先清空混部池的安全缩容。",
               "href": "/ai/thousand-gpu-cluster/tidal-scheduling-governance-autoscaler-and-scale-down-control",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a4-4-8",
               "title": "35 | 训推差异化Binpack与Spread调度实战：紧密装箱消除碎卡、推理容灾打散与共池权重协同",
               "summary": "剖析离线碎卡任务紧密装箱（Binpack）留整机与在线推理多副本跨机柜均匀打散（Spread）保容灾的场景分野，推导Volcano加权装箱打分公式与双层推理打散约束，通过nodeorder与binpack权重协同化解统一调度器共池冲突。",
               "href": "/ai/thousand-gpu-cluster/binpack-vs-spread-scheduling-for-training-and-inference",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a4-4-9",
               "title": "36 | 智算集群碎片整理与受控重调度实战：Descheduler双轨分治、碎卡腾退与长训零打扰保护",
               "summary": "针对运行期任务交替退出留下的碎卡残局与混部滞留漂移，辨析HighNodeUtilization与LowNodeUtilization选型红线，基于Ubuntu 26.04落地Descheduler训推双Profile严格分治、nodeFit预检与核心长训免疫围栏。",
               "href": "/ai/thousand-gpu-cluster/gpu-defragmentation-and-controlled-descheduler-practice",
-              "practice": true
+              "featured": true
             }
           ]
         }
@@ -354,7 +354,8 @@
               "id": "a5-1-2",
               "title": "38 | 企业级训推一体平台全局架构设计：多集群解耦、大仓模块化与多租配额治理",
               "summary": "绘出平台全栈服务与开源组件依赖全景图并锁定建设选型版本基线，对比多集群管控架构并落地控制面与多数据面双通道解耦体系，阐述统一大仓（Monorepo）模块化设计与AI Agent自闭环研发范式，设计多租RBAC映射及事务发件箱驱动的Volcano队列配额双向同步机制。",
-              "href": "/ai/thousand-gpu-cluster/enterprise-ai-platform-global-architecture-monorepo-rbac-and-quota"
+              "href": "/ai/thousand-gpu-cluster/enterprise-ai-platform-global-architecture-monorepo-rbac-and-quota",
+              "featured": true
             },
             {
               "id": "a5-1-3",
@@ -397,7 +398,7 @@
               "title": "43 | 云原生分布式训练组件选型与实践：Kubeflow Trainer同步训练与KubeRay异构后训练",
               "summary": "对比VolcanoJob、Kubeflow Trainer v2与KubeRay适用边界，基于Ubuntu 26.04落地ClusterTrainingRuntime加TrainJob多机同步训练，以及KubeRay联动Volcano的多角色异构RLHF成组编排。",
               "href": "/ai/thousand-gpu-cluster/kubeflow-trainer-and-kuberay-distributed-training-practice",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a5-3-3",
@@ -422,7 +423,7 @@
               "title": "46 | 现代大模型推理引擎核心原理与生产调优：Continuous Batching、PagedAttention与量化加速",
               "summary": "剖析Prefill算力受限与Decode显存带宽受限双阶段特征，拆解连续批处理、PagedAttention、前缀复用、FP8量化与投机采样，对比vLLM/SGLang/TRT-LLM并在Ubuntu 26.04落地纯无状态本地缓存加载。",
               "href": "/ai/thousand-gpu-cluster/llm-inference-engines-continuous-batching-pagedattention-and-quantization",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a5-4-2",
@@ -435,21 +436,21 @@
               "title": "48 | 企业级AI网关架构设计与研发实践：多租流式鉴权、两阶段Token配额对账与灰度治理",
               "summary": "剖析传统网关在长连接SSE场景下的错配痛点，对比Envoy AI Gateway、Higress、LiteLLM与Bifrost，落地虚拟密钥、两阶段Token预冻与尾帧实结对账、客户端断连级联取消及多版本金丝雀灰度。",
               "href": "/ai/thousand-gpu-cluster/enterprise-ai-gateway-streaming-billing-quota-and-canary-practice",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a5-4-4",
               "title": "49 | 大模型智能推理路由研发实战：KVCache感知前缀亲和路由与混合模型语义路由",
               "summary": "构建“语义选模+缓存选点”双层智能路由管线，基于Envoy ExtProc与vLLM Semantic Router实现合规约束先行与复杂度分级选模，结合ZMQ KV事件与多信号软亲和打分规避热点排队并最大化前缀命中率。",
               "href": "/ai/thousand-gpu-cluster/intelligent-inference-routing-kvcache-affinity-and-semantic-router-practice",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a5-4-5",
               "title": "50 | 大模型API服务评测与压测实战：TTFT、TPOT、Goodput指标体系与防注水盲测指南",
               "summary": "破除单一总吞吐均值陷阱，建立TTFT、TPOT、ITL与SLA约束下的Goodput帕累托拐点标定体系，基于Ubuntu 26.04实操vllm bench serve与AIPerf阶梯扫描，配套落地私域加密盲测与防模型注水巡检。",
               "href": "/ai/thousand-gpu-cluster/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a5-4-6",
@@ -475,7 +476,7 @@
               "title": "52 | 智算集群五维立体监控体系建设：基础资源、DCGM GPU遥测、RDMA网络与调度拓扑大盘",
               "summary": "整合Node/cAdvisor基础监控、DCGM Exporter GPU精细指标（SM活跃度/温度功耗/ECC）、光模块光衰、RoCE暂停帧与Volcano指标，剖析MPS（止步MPS Server）、MIG（GI/CI直达Pod与DCP指标）及DRA动态资源监控实现，并在平台侧研发物理交换机拓扑与作业诊断大盘。",
               "href": "",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a6-1-2",
@@ -494,7 +495,7 @@
               "title": "54 | NVIDIA GPU Xid与RDMA硬件故障全景排障及平台自动化隔离顶替闭环研发",
               "summary": "系统拆解生产高频Xid错误码、ECC双比特错误、掉卡与光模块闪断成因及处置建议，研发节点健康守护Agent联动平台自动执行Cordon打污点、优雅驱逐、热备替换与自检重入池。",
               "href": "",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a6-2-2",
@@ -526,7 +527,7 @@
               "title": "57 | 企业级Agent公共能力中台研发：统一MCP工具托管网关、渐进式Skills中心与高吞吐RAG引擎",
               "summary": "标准化连接外部工具与企业私域数据，编码研发具备细粒度鉴权审计的MCP工具网关与渐进式披露Skills仓库，并依托自建训推平台部署文档解析、Embedding/Rerank推理池与混合向量检索底座。",
               "href": "",
-              "practice": true
+              "featured": true
             }
           ]
         },
@@ -539,7 +540,7 @@
               "title": "58 | 云原生AI Agent安全沙箱基础设施：主流运行时解析与万级并发微虚机快照池研发",
               "summary": "针对Agent动态执行不可信代码与操控终端浏览器的逃逸风险，剖析OpenShell、Daytona与OpenSandbox架构设计，基于K8s与Kata/Firecracker研发毫秒级快照克隆唤醒与出口管控的沙箱调度平台。",
               "href": "",
-              "practice": true
+              "featured": true
             },
             {
               "id": "a7-2-2",

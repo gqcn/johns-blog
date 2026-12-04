@@ -7,7 +7,7 @@ import isInternalUrl from '@docusaurus/isInternalUrl';
 import IconExternalLink from '@theme/Icon/ExternalLink';
 import type OriginalLink from '@theme-original/DocSidebarItem/Link';
 import {Star} from 'lucide-react';
-import {isThousandGpuPracticeHref} from '@site/src/data/thousandGpuKnowledgeGraph';
+import {isThousandGpuFeaturedHref} from '@site/src/data/thousandGpuKnowledgeGraph';
 import {useSidebarAwareHref} from '@site/src/sidebarContext';
 import styles from './styles.module.css';
 
@@ -19,7 +19,7 @@ export default function DocSidebarItemLink(props: Props): JSX.Element {
   const isActive = isActiveSidebarItem(item, activePath);
   const isInternalLink = isInternalUrl(href);
   const targetHref = useSidebarAwareHref(href) ?? href;
-  const showPracticeStar = isInternalLink && isThousandGpuPracticeHref(href);
+  const showFeaturedStar = isInternalLink && isThousandGpuFeaturedHref(href);
 
   return (
     <li
@@ -45,14 +45,14 @@ export default function DocSidebarItemLink(props: Props): JSX.Element {
           onClick: onItemClick ? () => onItemClick(item) : undefined,
         })}
         {...rest}>
-        {showPracticeStar ? (
-          <span className={styles.practiceLabel}>
+        {showFeaturedStar ? (
+          <span className={styles.featuredLabel}>
             <span>{label}</span>
             <span
-              className={styles.practiceStar}
-              title="实践重点 · 含实操部署、生产配置或排障 SOP"
-              aria-label="实践重点">
-              <Star className={styles.practiceStarIcon} aria-hidden="true" />
+              className={styles.featuredStar}
+              title="核心重点 · 关键架构原理、顶层设计或一线工程实践，建议优先精读"
+              aria-label="核心重点">
+              <Star className={styles.featuredStarIcon} aria-hidden="true" />
             </span>
           </span>
         ) : (
