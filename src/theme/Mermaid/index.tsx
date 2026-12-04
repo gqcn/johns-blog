@@ -5,32 +5,43 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import React, {useCallback, useEffect, useRef, useState} from 'react';
-import type {MouseEvent, PointerEvent, ReactNode} from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import type {CSSProperties, MouseEvent, PointerEvent, ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import ErrorBoundary from '@docusaurus/ErrorBoundary';
 import {ErrorBoundaryErrorMessageFallback} from '@docusaurus/theme-common';
 import {
   MermaidContainerClassName,
-  useMermaidRenderResult,
+  useMermaidConfig,
 } from '@docusaurus/theme-mermaid/client';
 import type {Props} from '@theme/Mermaid';
-import {
-  LoaderCircle,
-  Maximize2,
-  RotateCcw,
-  X,
-  ZoomIn,
-  ZoomOut,
-} from 'lucide-react';
+import {Maximize2, RotateCcw, X, ZoomIn, ZoomOut} from 'lucide-react';
 import type {RenderResult} from 'mermaid';
 import {TransformComponent, TransformWrapper} from 'react-zoom-pan-pinch';
 
+import {
+  allocateInstanceId,
+  buildCacheKey,
+  estimateDiagramHeight,
+  getCachedMermaidResult,
+  hashMermaidKey,
+  rememberDiagramHeight,
+  requestMermaidRender,
+  scopeRenderResult,
+  type CachedMermaidResult,
+} from './renderer';
 import styles from './styles.module.css';
 
 /** Match medium-zoom: a short tap/click closes; pan and pinch do not. */
 const TAP_CLOSE_MAX_MS = 400;
 const TAP_CLOSE_MAX_MOVE_PX = 12;
+const VIEWPORT_PREFETCH_MARGIN_PX = 400;
 
 type TapGesture = {
   pointerId: number;
@@ -39,6 +50,13 @@ type TapGesture = {
   t: number;
   moved: boolean;
   extraPointers: boolean;
+};
+
+type ResolvedRenderState = {
+  cacheKey: string;
+  cached: CachedMermaidResult;
+  scoped: RenderResult;
+  animateIn: boolean;
 };
 
 function MermaidRenderResult({
@@ -66,16 +84,23 @@ function MermaidRenderResult({
 }
 
 function MermaidViewer({
-  value,
+  cachedResult,
   onClose,
 }: {
-  value: Props['value'];
+  cachedResult: CachedMermaidResult;
   onClose: () => void;
 }): JSX.Element {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const gestureRef = useRef<TapGesture | null>(null);
-  const renderResult = useMermaidRenderResult({text: value});
+  const viewerIdRef = useRef<string | null>(null);
+  if (viewerIdRef.current === null) {
+    viewerIdRef.current = allocateInstanceId();
+  }
+  const renderResult = useMemo(
+    () => scopeRenderResult(cachedResult, viewerIdRef.current!),
+    [cachedResult],
+  );
 
   useEffect(() => {
     const dialog = dialogRef.current!;
@@ -216,20 +241,14 @@ function MermaidViewer({
               onPointerMove={onCanvasPointerMove}
               onPointerUp={onCanvasPointerEnd}
               onPointerCancel={onCanvasPointerEnd}>
-              {renderResult === null ? (
-                <div className={styles.loading} role="status" aria-label="正在加载图表">
-                  <LoaderCircle aria-hidden="true" />
-                </div>
-              ) : (
-                <TransformComponent
-                  wrapperClass={styles.transformWrapper}
-                  contentClass={styles.transformContent}>
-                  <MermaidRenderResult
-                    renderResult={renderResult}
-                    className={styles.viewerDiagram}
-                  />
-                </TransformComponent>
-              )}
+              <TransformComponent
+                wrapperClass={styles.transformWrapper}
+                contentClass={styles.transformContent}>
+                <MermaidRenderResult
+                  renderResult={renderResult}
+                  className={styles.viewerDiagram}
+                />
+              </TransformComponent>
             </div>
           </div>
         )}
@@ -239,14 +258,162 @@ function MermaidViewer({
   );
 }
 
+function isNearViewport(element: HTMLElement | null): boolean {
+  if (!element || typeof window === 'undefined') {
+    return true;
+  }
+  const rect = element.getBoundingClientRect();
+  const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+  return (
+    rect.top <= vh + VIEWPORT_PREFETCH_MARGIN_PX &&
+    rect.bottom >= -VIEWPORT_PREFETCH_MARGIN_PX
+  );
+}
+
 function MermaidRenderer({value}: Props): ReactNode {
   const [viewerOpen, setViewerOpen] = useState(false);
   const expandButtonRef = useRef<HTMLButtonElement>(null);
-  const renderResult = useMermaidRenderResult({text: value});
+  const placeholderRef = useRef<HTMLElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const instanceIdRef = useRef<string | null>(null);
 
-  if (renderResult === null) {
+  const config = useMermaidConfig();
+  const cacheKey = useMemo(() => buildCacheKey(value, config), [value, config]);
+  const diagramKey = useMemo(() => hashMermaidKey(value), [value]);
+  const estimatedHeight = useMemo(() => estimateDiagramHeight(value), [value]);
+
+  const getInstanceId = useCallback(() => {
+    if (instanceIdRef.current === null) {
+      instanceIdRef.current = allocateInstanceId();
+    }
+    return instanceIdRef.current;
+  }, []);
+
+  const [resolved, setResolved] = useState<ResolvedRenderState | null>(() => {
+    // Module cache is always empty during SSR and initial hydration, so this
+    // only hits on client-side SPA navigations and never causes hydration mismatch.
+    const cached = getCachedMermaidResult(cacheKey);
+    if (!cached) {
+      return null;
+    }
+    const id = allocateInstanceId();
+    instanceIdRef.current = id;
+    return {
+      cacheKey,
+      cached,
+      scoped: scopeRenderResult(cached, id),
+      animateIn: false,
+    };
+  });
+
+  const activeResult =
+    resolved && resolved.cacheKey === cacheKey ? resolved : null;
+
+  useEffect(() => {
+    if (activeResult) {
+      return;
+    }
+
+    const cached = getCachedMermaidResult(cacheKey);
+    if (cached) {
+      setResolved({
+        cacheKey,
+        cached,
+        scoped: scopeRenderResult(cached, getInstanceId()),
+        animateIn: false,
+      });
+      return;
+    }
+
+    let disposed = false;
+    const target = placeholderRef.current;
+    const initialPriority = isNearViewport(target) ? 'high' : 'low';
+    const handle = requestMermaidRender({
+      text: value,
+      config,
+      priority: initialPriority,
+    });
+
+    let observer: IntersectionObserver | null = null;
+    if (
+      initialPriority === 'low' &&
+      target &&
+      typeof IntersectionObserver !== 'undefined'
+    ) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            handle.promote();
+            observer?.disconnect();
+            observer = null;
+          }
+        },
+        {rootMargin: `${VIEWPORT_PREFETCH_MARGIN_PX}px 0px`},
+      );
+      observer.observe(target);
+    }
+
+    handle.promise.then(
+      (entry) => {
+        if (disposed) {
+          return;
+        }
+        setResolved({
+          cacheKey,
+          cached: entry,
+          scoped: scopeRenderResult(entry, getInstanceId()),
+          animateIn: true,
+        });
+      },
+      (error) => {
+        if (disposed) {
+          return;
+        }
+        setResolved(() => {
+          throw error;
+        });
+      },
+    );
+
+    return () => {
+      disposed = true;
+      observer?.disconnect();
+      handle.cancel();
+    };
+  }, [activeResult, cacheKey, config, getInstanceId, value]);
+
+  useEffect(() => {
+    if (!activeResult) {
+      return;
+    }
+    const preview = previewRef.current;
+    if (!preview) {
+      return;
+    }
+    const rafId = window.requestAnimationFrame(() => {
+      const rect = preview.getBoundingClientRect();
+      if (rect.height > 0) {
+        rememberDiagramHeight(diagramKey, rect.height);
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [activeResult, diagramKey]);
+
+  if (activeResult === null) {
+    const placeholderStyle = {
+      '--mermaid-est-height': `${estimatedHeight}px`,
+    } as CSSProperties;
+
     return (
-      <figure className={styles.fallback} data-mermaid-source="true">
+      <figure
+        ref={placeholderRef}
+        className={styles.fallback}
+        data-mermaid-source="true"
+        data-mermaid-key={diagramKey}
+        style={placeholderStyle}>
+        <div className={styles.skeleton} aria-hidden="true">
+          <span className={styles.skeletonShimmer} />
+        </div>
         <pre className={styles.fallbackCode}>
           <code className="language-mermaid">{value}</code>
         </pre>
@@ -283,8 +450,11 @@ function MermaidRenderer({value}: Props): ReactNode {
 
   return (
     <>
-      <div className={styles.preview} onClick={openViewer}>
-        <MermaidRenderResult renderResult={renderResult} />
+      <div
+        ref={previewRef}
+        className={`${styles.preview} ${activeResult.animateIn ? styles.previewEnter : ''}`}
+        onClick={openViewer}>
+        <MermaidRenderResult renderResult={activeResult.scoped} />
         <pre className={styles.srOnly} data-mermaid-source="true">
           <code className="language-mermaid">{value}</code>
         </pre>
@@ -297,7 +467,9 @@ function MermaidRenderer({value}: Props): ReactNode {
           <Maximize2 aria-hidden="true" />
         </button>
       </div>
-      {viewerOpen && <MermaidViewer value={value} onClose={closeViewer} />}
+      {viewerOpen && (
+        <MermaidViewer cachedResult={activeResult.cached} onClose={closeViewer} />
+      )}
     </>
   );
 }

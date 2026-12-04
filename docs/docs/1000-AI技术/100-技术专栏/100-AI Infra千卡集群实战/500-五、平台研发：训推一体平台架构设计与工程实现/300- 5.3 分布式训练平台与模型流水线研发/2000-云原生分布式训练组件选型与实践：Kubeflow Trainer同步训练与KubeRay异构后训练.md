@@ -1,0 +1,391 @@
+---
+slug: "/ai/thousand-gpu-cluster/kubeflow-trainer-and-kuberay-distributed-training-practice"
+title: "43 | 云原生分布式训练组件选型与实践：Kubeflow Trainer同步训练与KubeRay异构后训练"
+hide_title: true
+keywords:
+  - 千卡集群实战
+  - Kubeflow Trainer
+  - TrainJob
+  - ClusterTrainingRuntime
+  - JobSet
+  - KubeRay
+  - RayJob
+  - RayCluster
+  - Volcano成组调度
+  - 分布式预训练
+  - RLHF异构编排
+  - GRPO后训练
+  - verl框架
+  - HyperNode拓扑感知
+  - Ubuntu 26.04实战
+description: "单一批处理作业难以兼顾多机同步预训练模板化复用与强化学习多角色异构编排。对比三大云原生训练组件选型，基于Ubuntu 26.04落地Kubeflow Trainer v2同步训练与KubeRay联动Volcano异构后训练实战。"
+toc_max_heading_level: 3
+last_update:
+  date: "2026-12-04"
+---
+
+## 训练负载演进与组件对比
+
+![云原生分布式训练组件选型与实践全景：横向对比VolcanoJob、Kubeflow Trainer v2与KubeRay三大引擎边界，串联TrainJob加ClusterTrainingRuntime同步训练以及KubeRay多WorkerGroup异构RLHF成组调度实战](<assets/云原生分布式训练组件选型与实践：Kubeflow Trainer同步训练与KubeRay异构后训练/image.webp>)
+
+在完成了[大模型显存算力定量测算与多维并行策略向物理拓扑的映射规范](/ai/thousand-gpu-cluster/llm-memory-compute-estimation-and-5d-parallelism-topology-mapping)设计之后，平台已经能够在任务入队前算准单卡显存并锁定合法的`5D`并行度。接下来需要落地的核心基础设施问题是：**在`Kubernetes + Volcano`云原生底座之上，究竟应当选用哪套分布式训练控制器来承载大模型全生命周期的训练负载**？
+
+在大模型技术演进中，集群承载的训练作业已明显分化为两类截然不同的计算范式：
+
+1. **同构对等同步训练（`SPMD`范式）**：涵盖基座预训练、继续预训练（`CPT`）与监督微调（`SFT`）。所有`Worker`副本加载完全相同的镜像与启动入口，按`Rank`对称切分计算图并通过`NCCL`锁步同步。核心诉求是**平台管理员能统一收敛底层网络、存储与拓扑模板，算法人员只需轻量声明节点数、代码与超参**。
+2. **多角色异构协同训练（`MPMD / Actor`范式）**：以`PPO`、`GRPO`等强化学习后训练（`RLHF`）以及多模态在线数据预处理为代表。单个作业内部同时包含高吞吐自回归采样池（`Rollout`，基于`vLLM / SGLang`）、策略梯度更新池（`Actor`）、参考模型（`Reference`）与奖励/价值模型（`Reward / Critic`）——不同角色不仅加速卡规格、并行度各异，还需通过分布式共享对象存储与远程`Actor`高频交互。
+
+围绕上述两类范式，云原生社区目前主要提供**三种主流分布式训练编排组件**。
+
+### 原生VolcanoJob批作业架构
+
+直接采用`Volcano`自带的`batch.volcano.sh/v1alpha1 Job`（配合内置`svc`、`env`与`pytorch / mpi`插件）拉起多副本训练`Pod`。
+
+- **架构特点**：调度链路最短，与`Volcano`队列借还、`Gang`成组调度及`HyperNode`交换机拓扑感知零缝隙原生融合；但缺乏面向平台管理员与算法用户职责分离的“运行时蓝图模板”抽象，且内置`ray`插件存在启动命令定制受限与作业生命周期解耦不足等局限。
+- **适用场景**：**底层网络压测（如多机`NCCL Tests`）、自定义`MPI`高性能计算脚本，以及平台早期极简同步训练作业**。
+
+### Kubeflow Trainer v2运行时模板解耦架构
+
+`Kubeflow Trainer v2`（`trainer.kubeflow.org/v1alpha1`）彻底重构了早期按框架割裂的`PyTorchJob / TFJob / MPIJob`老旧体系，以`Kubernetes SIGs JobSet`为执行底座，创新引入了**管理员维护`ClusterTrainingRuntime`（集群运行时蓝图）+ 算法侧提交极简`TrainJob`（训练实例）**的双层解耦模型：
+
+![Kubeflow Trainer v2全栈能力分层架构：上层统一承接PyTorch、DeepSpeed与HuggingFace生态，中层内聚多节点同步训练、成组调度与数据初始化能力，底层运行于Kubernetes异构加速池之上](<../../../../600-训练微调/200-开发训练组件/200-Kubeflow Trainer/assets/4000-Kubeflow Trainer In HPC/image-1.webp>)
+
+- **架构特点**：将繁琐的`Multus RDMA`网卡注解、共享内存挂载与`torchrun`寻址策略封装在集群级`ClusterTrainingRuntime`中，支持与`Volcano PodGroup`及网络拓扑策略原生联动；但本质上仍面向结构规整的`SPMD`同步步进任务，不擅长细粒度动态`Actor`远程编排。
+- **适用场景**：**企业级千卡预训练、继续预训练（`CPT`）、全参`SFT`与`LoRA`微调的主力标准引擎**。
+
+### KubeRay分布式计算与异构编排架构
+
+依托`CNCF`生态`KubeRay Operator`（`ray.io/v1`）管理`RayCluster`与一次性批处理`RayJob`，在容器集群之上构建由单个`Head`协调节点与多组异构`WorkerGroup`组成的动态分布式`Actor`计算网格：
+
+![Ray集群核心节点架构：Head节点承载全局控制存储GCS、驱动器进程与自动扩缩器，多个Worker节点通过本地Raylet调度器与共享内存Object Store协同执行异构计算任务](<../../../../600-训练微调/200-开发训练组件/300-Ray分布式计算引擎/assets/1000-Ray分布式计算引擎介绍/image-1.webp>)
+
+- **架构特点**：允许在同一个`RayJob`下声明多组资源配比完全不同的`workerGroupSpecs`（如`Rollout`组与`Trainer`组），天然契合`verl`、`OpenRLHF`等主流强化学习框架与`Ray Data`多模态流式清洗；配合`--batch-scheduler=volcano`即可为整套异构集群注入`Gang`成组防死锁保护。
+- **适用场景**：**`RLHF / PPO / GRPO`强化学习后训练、超参搜索（`Ray Tune`）及`CPU + GPU`混合流水线数据处理**。
+
+三大组件的选型对比矩阵如下：
+
+| 评估维度 | 原生`VolcanoJob` | **`Kubeflow Trainer v2` (`TrainJob`)** | **`KubeRay` (`RayJob`)** |
+| :---: | :--- | :--- | :--- |
+| **核心计算模型** | 多角色静态批容器组 | **模板化`SPMD`同步锁步训练** | **动态分布式`Actor`与异构进程图** |
+| **职责分离体验** | 无内置运行时模板抽象 | **极佳（`ClusterTrainingRuntime` + `TrainJob`）** | 良好（`RayCluster`规格 + 提交器解耦） |
+| **`Volcano`协同度** | 原生内置 | **原生支持`volcano PodGroupPolicy`与拓扑约束** | **支持`--batch-scheduler=volcano`成组调度** |
+| **平台主力定位** | **集群验收压测与原生自定义脚本** | **`PyTorch / Megatron / DeepSpeed`预训练与微调** | **`verl / OpenRLHF`强化学习后训练与数据流** |
+
+生产级训推一体平台的最佳实践并非“三选一”，而是**在集群底座同时部署`Kubeflow Trainer v2`与`KubeRay`并统一对接`Volcano`调度器**：前者承接`90%`常规同步预训练与微调，后者专攻强化学习后训练与异构计算。
+
+## Kubeflow同步训练实战
+
+下面以已就绪`Volcano v1.15+`调度器、`XSKY MeshFS`高速共享网盘与多轨`RDMA`网络的**`Ubuntu 26.04 LTS`**智算集群为例，演示`Kubeflow Trainer v2`的生产部署与模板化多机训练落地。
+
+### 双层资源协同机理与关键命名约束
+
+如下图所示，平台管理员预先定义`ClusterTrainingRuntime`集群蓝图，用户或上层平台后端只需下发轻量的`TrainJob`引用该蓝图，控制器便会自动将其展开为底层`JobSet`、无头寻址`Service`与关联`Volcano`的`PodGroup`：
+
+![Kubeflow Trainer v2角色职责分离与资源收敛链路：平台管理员维护TrainingRuntime基础设施模板，算法工程师提交轻量TrainJob，由控制器统一编排为底层JobSet作业簇](<../../../../600-训练微调/200-开发训练组件/200-Kubeflow Trainer/assets/4000-Kubeflow Trainer In HPC/image-2.webp>)
+
+:::warning 生产定制ClusterTrainingRuntime必知命名不变量
+在编写`PyTorch`类型的`ClusterTrainingRuntime`时，`Kubeflow Trainer`内置的`Torch`插件强依赖以下三项命名契约以生成主节点域名`PET_MASTER_ADDR={trainjob-name}-node-0-0.{trainjob-name}`并注入`PET_NNODES / PET_NPROC_PER_NODE / PET_NODE_RANK`：
+1. `spec.template.spec.replicatedJobs`中承载训练的作业项名称**必须固定为`node`**；
+2. 该`replicatedJob`的元数据必须携带标签`trainer.kubeflow.org/trainjob-ancestor-step: trainer`；
+3. `Pod`模板内的主训练容器名称**必须固定为`node`**，否则`TrainJob.spec.trainer`中的镜像、命令与资源覆盖将无法命中目标容器！
+:::
+
+### Ubuntu 26.04部署与多机同步训练实操
+
+首先在`Ubuntu 26.04 LTS`运维终端通过官方`OCI Helm Chart`安装`Kubeflow Trainer`控制器（自动包含`JobSet`依赖）：
+
+```bash
+# 1. 部署 Kubeflow Trainer v2 控制器体系至 kubeflow-system 命名空间
+helm upgrade --install kubeflow-trainer \
+  oci://ghcr.io/kubeflow/charts/kubeflow-trainer \
+  --version 2.1.0 \
+  --namespace kubeflow-system \
+  --create-namespace \
+  --wait
+
+# 2. 核验核心控制器与 CRD 就绪状态
+kubectl get pods -n kubeflow-system
+kubectl get crd trainjobs.trainer.kubeflow.org clustertrainingruntimes.trainer.kubeflow.org
+```
+
+接着，由平台管理员下发绑定`Volcano`成组调度、`HyperNode`交换机拓扑约束与大容量`/dev/shm`的标准`ClusterTrainingRuntime`蓝图，并提交一个双机`16`卡同步微调`TrainJob`验证：
+
+```yaml
+# torch-volcano-rdma-runtime.yaml —— 平台预置的多机 RDMA 同步训练集群蓝图
+apiVersion: trainer.kubeflow.org/v1alpha1
+kind: ClusterTrainingRuntime
+metadata:
+  name: torch-distributed-rdma
+spec:
+  mlPolicy:
+    numNodes: 1
+    torch:
+      numProcPerNode: auto # 自动对齐单节点申请的加速卡数量拉起 torchrun 子进程
+  podGroupPolicy:
+    volcano:
+      # 联动 Volcano HyperNode 拓扑感知，优先将多机作业聚拢在最小交换机跳数域内
+      networkTopology:
+        mode: soft
+        highestTierAllowed: 2
+  template:
+    spec:
+      replicatedJobs:
+        - name: node
+          template:
+            metadata:
+              labels:
+                trainer.kubeflow.org/trainjob-ancestor-step: trainer
+            spec:
+              template:
+                metadata:
+                  annotations:
+                    k8s.v1.cni.cncf.io/networks: "ai-net-system/rdma-rail-0,ai-net-system/rdma-rail-1"
+                spec:
+                  schedulerName: volcano
+                  volumes:
+                    - name: dshm
+                      emptyDir:
+                        medium: Memory
+                        sizeLimit: 64Gi
+                  containers:
+                    - name: node
+                      image: harbor.ai.internal/base/pytorch:2.7-ubuntu26.04
+                      env:
+                        - name: NCCL_IB_HCA
+                          value: "mlx5"
+                        - name: NCCL_SOCKET_IFNAME
+                          value: "eth0"
+                      volumeMounts:
+                        - name: dshm
+                          mountPath: /dev/shm
+```
+
+基于上述集群蓝图，提交`2`节点`16`卡训练任务时，清单高度简洁清晰：
+
+```yaml
+# sft-qwen-trainjob.yaml —— 引用集群运行时蓝图提交双机 16 卡同步微调任务
+apiVersion: trainer.kubeflow.org/v1alpha1
+kind: TrainJob
+metadata:
+  name: qwen-sft-2x8
+  namespace: ws-llm
+  annotations:
+    scheduling.volcano.sh/queue-name: "llm-pretrain"
+spec:
+  runtimeRef:
+    name: torch-distributed-rdma
+  podTemplateOverrides:
+    - targetJobs:
+        - name: node
+      spec:
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 10001
+          runAsGroup: 10001
+        volumes:
+          - name: shared-work
+            persistentVolumeClaim:
+              claimName: pvc-ws-llm-work
+        containers:
+          - name: node
+            volumeMounts:
+              - name: shared-work
+                mountPath: /workspace
+  trainer:
+    numNodes: 2
+    resourcesPerNode:
+      requests:
+        cpu: "64"
+        memory: "512Gi"
+        nvidia.com/gpu: "8"
+        rdma/rdma_hca: "2"
+      limits:
+        cpu: "64"
+        memory: "512Gi"
+        nvidia.com/gpu: "8"
+        rdma/rdma_hca: "2"
+    command: ["torchrun"]
+    args: ["/workspace/scripts/train_sft.py", "--output_dir=/workspace/checkpoints/qwen-sft"]
+```
+
+应用配置并核验`PodGroup`成组放行与`PET_*`自动寻址生效：
+
+```bash
+kubectl apply -f torch-volcano-rdma-runtime.yaml
+kubectl apply -f sft-qwen-trainjob.yaml
+
+# 查看 TrainJob 状态、关联 Volcano PodGroup 与 Rank 0 同步日志
+kubectl get trainjob,podgroup -n ws-llm
+kubectl logs -n ws-llm -l jobset.sigs.k8s.io/jobset-name=qwen-sft-2x8,batch.kubernetes.io/job-completion-index=0 -f
+```
+
+## KubeRay异构后训练编排实战
+
+当算法进入`RLHF / PPO / GRPO`强化学习对齐阶段（如使用字节跳动开源的`verl`或`OpenRLHF`框架），如果让`Head`协调节点白占一整张加速卡，或者未开启成组调度导致`Actor`组已占卡而`Rollout`组卡在排队，就会造成严重的资源浪费与死锁。
+
+### 多角色异构编排拓扑设计
+
+在`KubeRay + Volcano`生产架构中，我们严格遵循三项工程准则：
+1. **`Head Pod`强制声明`num-gpus: "0"`纯`CPU`运行**：仅承载`GCS`全局控制存储、`Dashboard (:8265)`与驱动控制脚本，零算力卡浪费；
+2. **按计算特征拆分多组`workerGroupSpecs`**：分别定义承载高并发推理采样的`rollout-group`与承载梯度更新/奖励打分的`trainer-group`，并由`KubeRay Operator`统一注册进同一个`Volcano PodGroup`实现原子成组启动；
+3. **开启`shutdownAfterJobFinishes: true`自动回收**：后训练跑完落盘权重后自动销毁临时`RayCluster`，释放全部加速卡配额。
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#475569", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}, "flowchart": {"curve": "basis", "wrappingWidth": 520, "nodeSpacing": 28, "rankSpacing": 50, "padding": 16, "subGraphTitleMargin": {"top": 10, "bottom": 16}}}}%%
+flowchart TB
+    subgraph JobCtrl ["<span style='white-space:nowrap'><b>成组提交与生命周期护栏</b></span>"]
+        direction LR
+        RJ["<b>RayJob（shutdownAfterJobFinishes=true）</b><br/>绑定 Volcano Queue 与统一 PodGroup 成组护栏"]
+    end
+
+    subgraph Cluster ["<span style='white-space:nowrap'><b>临时异构 RayCluster</b>（全员齐备后由 Volcano 一次性原子放行）</span>"]
+        direction TB
+        Head["<b>Head Pod（0 GPU · 纯 CPU 控制节点）</b><br/>GCS (:6379) · Dashboard (:8265) · verl Driver"]
+        subgraph Workers ["<span style='white-space:nowrap'><b>异构算力工作池（Ray RPC 与分布式对象引用驱动）</b></span>"]
+            direction LR
+            WG1["<b>WorkerGroup 1：rollout-group</b><br/>运行 vLLM / SGLang 高吞吐推理采样池"] <==>|"<span style='white-space:nowrap'>NCCL / 共享存储<br/>高速同步最新策略权重</span>"| WG2["<b>WorkerGroup 2：trainer-group</b><br/>运行 FSDP / Megatron 策略更新与参考/奖励打分"]
+        end
+        Head ==>|"<span style='white-space:nowrap'>Ray RPC 调度与分布式对象引用</span>"| Workers
+    end
+
+    JobCtrl ==>|"<span style='white-space:nowrap'>声明式拉起并托管生命周期</span>"| Cluster
+
+    classDef ctrl fill:#FFFFFF,stroke:#2563EB,stroke-width:1.5px,color:#0F172A;
+    classDef head fill:#FFFFFF,stroke:#0D9488,stroke-width:1.5px,color:#0F172A;
+    classDef wg1 fill:#FFFFFF,stroke:#7C3AED,stroke-width:1.5px,color:#0F172A;
+    classDef wg2 fill:#FFFFFF,stroke:#D97706,stroke-width:1.5px,color:#0F172A;
+    class RJ ctrl;
+    class Head head;
+    class WG1 wg1;
+    class WG2 wg2;
+
+    style JobCtrl fill:#EFF6FF,stroke:#93C5FD,stroke-width:1.5px,color:#1E3A8A;
+    style Cluster fill:#F8FAFC,stroke:#94A3B8,stroke-width:1.5px,color:#1E293B;
+    style Workers fill:#FFFBEB,stroke:#FCD34D,stroke-width:1.5px,color:#92400E;
+```
+
+### Ubuntu 26.04部署KubeRay与RLHF作业实操
+
+在`Ubuntu 26.04 LTS`终端安装开启`Volcano`批调度集成的`KubeRay Operator`：
+
+```bash
+# 1. 添加 KubeRay Helm 仓库并开启 Volcano 成组调度插件安装
+helm repo add kuberay https://ray-project.github.io/kuberay-helm/
+helm repo update
+
+helm upgrade --install kuberay-operator kuberay/kuberay-operator \
+  --version 1.5.1 \
+  --namespace kuberay-system \
+  --create-namespace \
+  --set batchScheduler.name=volcano \
+  --wait
+
+# 2. 验证 KubeRay Operator 运行状态
+kubectl get pods -n kuberay-system
+```
+
+随后下发编排`verl GRPO`后训练任务的异构`RayJob`清单（挂载高速共享网盘读取`SFT`产出权重与奖励数据集）：
+
+```yaml
+# verl-grpo-rayjob.yaml —— 联动 Volcano 成组调度的多角色异构强化学习后训练作业
+apiVersion: ray.io/v1
+kind: RayJob
+metadata:
+  name: qwen-grpo-rlhf
+  namespace: ws-llm
+  labels:
+    volcano.sh/queue-name: "llm-posttrain"
+spec:
+  submissionMode: K8sJobMode
+  shutdownAfterJobFinishes: true
+  ttlSecondsAfterFinished: 300
+  entrypoint: >-
+    python3 -m verl.trainer.main_ppo
+    algorithm.adv_estimator=grpo
+    data.train_files=/workspace/datasets/math-rl/train.parquet
+    actor_rollout_ref.model.path=/workspace/checkpoints/qwen-sft
+    trainer.default_local_dir=/workspace/checkpoints/qwen-grpo
+    trainer.n_gpus_per_node=8 trainer.nnodes=2
+  rayClusterSpec:
+    rayVersion: "2.46.0"
+    headGroupSpec:
+      rayStartParams:
+        dashboard-host: "0.0.0.0"
+        num-gpus: "0" # 铁律：Head 节点禁止占用 GPU，专职承担 GCS 与 Driver 编排
+      template:
+        spec:
+          schedulerName: volcano
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+          volumes:
+            - name: shared-work
+              persistentVolumeClaim:
+                claimName: pvc-ws-llm-work
+          containers:
+            - name: ray-head
+              image: harbor.ai.internal/rlhf/verl:0.4-ubuntu26.04
+              resources:
+                requests: { cpu: "8", memory: "32Gi" }
+                limits:   { cpu: "8", memory: "32Gi" }
+              volumeMounts:
+                - name: shared-work
+                  mountPath: /workspace
+    workerGroupSpecs:
+      - groupName: actor-rollout-group
+        replicas: 2
+        minReplicas: 2
+        maxReplicas: 2
+        rayStartParams: {}
+        template:
+          metadata:
+            annotations:
+              k8s.v1.cni.cncf.io/networks: "ai-net-system/rdma-rail-0,ai-net-system/rdma-rail-1"
+          spec:
+            schedulerName: volcano
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 10001
+              runAsGroup: 10001
+            volumes:
+              - name: dshm
+                emptyDir: { medium: Memory, sizeLimit: 64Gi }
+              - name: shared-work
+                persistentVolumeClaim: { claimName: pvc-ws-llm-work }
+            containers:
+              - name: ray-worker
+                image: harbor.ai.internal/rlhf/verl:0.4-ubuntu26.04
+                resources:
+                  requests: { cpu: "64", memory: "512Gi", nvidia.com/gpu: "8", rdma/rdma_hca: "2" }
+                  limits:   { cpu: "64", memory: "512Gi", nvidia.com/gpu: "8", rdma/rdma_hca: "2" }
+                volumeMounts:
+                  - name: dshm
+                    mountPath: /dev/shm
+                  - name: shared-work
+                    mountPath: /workspace
+```
+
+提交并验证`RayJob`生命周期流转：
+
+```bash
+kubectl apply -f verl-grpo-rayjob.yaml
+
+# 检查 RayJob 提交状态（Initializing -> Running -> Complete）及自动回收行为
+kubectl get rayjob,raycluster,podgroup -n ws-llm
+```
+
+## 总结
+
+选准并落地云原生分布式训练底座组件，核心在于根据计算图通信形态“各司其职、统一调度”：
+
+1. **双引擎并立覆盖全训练谱系**：以`Kubeflow Trainer v2`承接结构对称的`PyTorch / Megatron / DeepSpeed`同步预训练与微调，以`KubeRay`承接多角色异构的`RLHF / GRPO`后训练与分布式数据处理，彻底告别单一算子削足适履的窘境。
+2. **用`ClusterTrainingRuntime`锁住基础设施复杂度**：严格遵守`node`命名契约，将`RDMA`多轨网卡、`/dev/shm`共享内存与`HyperNode`拓扑规则沉淀进集群级运行时蓝图，让上层`TrainJob`保持纯粹的业务语义。
+3. **坚持异构作业`Volcano`成组调度与无卡`Head`规范**：开启`KubeRay --batch-scheduler=volcano`将`Head`与全部异构`WorkerGroup`纳入统一`PodGroup`原子放行，强制`Head`节点`num-gpus: "0"`并启用完成后自动销毁，杜绝算力死锁与空置浪费。
+
+## 参考资料
+
+- [Kubeflow Trainer v2 Official Documentation: Architecture, TrainJob & TrainingRuntime](https://www.kubeflow.org/docs/components/trainer/)
+- [Kubernetes SIGs JobSet: Unified Replicated Batch Workloads API](https://jobset.sigs.k8s.io/docs/overview/)
+- [KubeRay Documentation: RayJob CRD & Volcano Gang Scheduling Integration](https://docs.ray.io/en/latest/cluster/kubernetes/user-guides/kuberay-batch-scheduler.html)
+- [verl (Volcano Engine Reinforcement Learning for LLMs) Architecture Guide](https://verl.readthedocs.io/en/latest/)

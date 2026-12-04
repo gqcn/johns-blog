@@ -91,6 +91,11 @@ const config: Config = {
       attributes: {},
       innerHTML: `(function(){try{var s=new URLSearchParams(window.location.search).get('series');if(s==='1'||s==='${thousandGpuSidebarId}'){document.documentElement.dataset.seriesSidebarPending='1';}}catch(e){}})();`,
     },
+    {
+      tagName: 'script',
+      attributes: {},
+      innerHTML: `(function(){try{var d=document.documentElement;d.dataset.mermaidJs='1';var raw=sessionStorage.getItem('johng:mermaid-heights:v1');if(!raw)return;var data=JSON.parse(raw);if(!data||typeof data!=='object'||Math.abs((window.innerWidth||0)-(data.vw||0))>120)return;var map=data.h;if(!map||typeof map!=='object')return;var css='';for(var k in map){var v=map[k];if(/^[a-z0-9]+$/.test(k)&&typeof v==='number'&&v>=60&&v<=3000){css+='html[data-mermaid-js="1"] [data-mermaid-key="'+k+'"]{--mermaid-cached-height:'+Math.round(v)+'px}';}}if(css){var st=document.createElement('style');st.id='mermaid-height-cache';st.textContent=css;document.head.appendChild(st);}}catch(e){}})();`,
+    },
   ],
   organizationName: '',
   projectName: '',
