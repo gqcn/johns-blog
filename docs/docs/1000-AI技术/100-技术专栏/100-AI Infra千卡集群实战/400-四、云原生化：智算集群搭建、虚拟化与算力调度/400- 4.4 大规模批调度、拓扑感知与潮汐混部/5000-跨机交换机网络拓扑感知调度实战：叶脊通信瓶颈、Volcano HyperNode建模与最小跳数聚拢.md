@@ -140,7 +140,7 @@ flowchart TB
 
 | 方案类型与技术栈 | 核心拓扑采集与`HyperNode`同步机制 | 适用规模与选型评估 |
 | :--- | :--- | :--- |
-| **商业标配方案**：<br/>`NVIDIA UFM` + `Volcano ufm`插件 | `UFM`内置企业级高可用`SM`并向上暴露标准`HTTP REST API`（`/ufmRest/resources/systems`与`links`）；`Volcano`控制器原生内置`source: ufm`发现器，挂载凭据后周期拉取并全自动维护多层`HyperNode`树 | 千卡至万卡商业`IB`集群首选，开箱即用且兼具光模块预警与`SHARP`编排；需按端口采购商业软件授权 |
+| **商业标配方案**：<br/>`NVIDIA UFM` + `Volcano ufm`插件 | `UFM`内置企业级高可用`SM`并向上暴露标准`HTTP REST API`（`/ufmRest/resources/systems`与`links`）；`Volcano`控制器原生内置`source: ufm`发现器，挂载凭据后周期拉取并全自动维护多层`HyperNode`树 | 适合预算充足的中大规模商业`IB`集群，开箱即用且兼具光模块预警与`SHARP`编排；需按端口采购商业软件授权 |
 | **官方开源引擎**：<br/>`NVIDIA Topograph` + `Volcano Label` | `Apache-2.0`开源拓扑服务（`NVIDIA/topograph`）：`Node Data Broker`采集节点网卡与`NVLink`超节点域，`infiniband-k8s`探针调用底层`ibnetdiscover`解析交换树，经`k8s Engine`自动打上`fabric.topograph.run/tier-*`分层节点标签，无缝驱动`Volcano source: label`建树或供`Kueue TAS`消费 | 免商业授权费，内置节点变更监听与请求聚合防抖，同时兼容`Kubernetes`与`Slurm / Slinky`生态 |
 | **原生轻量开源**：<br/>`OpenSM` + `infiniband-diags`同步器 | 采用[RDMA软件配置篇](/ai/thousand-gpu-cluster/rdma-software-configuration-qos-and-subnet-ops-practice)部署的主备开源`OpenSM`管理子网，在管理节点定时执行`ibnetdiscover -p`导出全网`GUID`端口连接表，关联宿主机`HCA GUID`后经轻量转换脚本直接渲染下发`HyperNode CR` | 零商业成本、与`UFM`底层拓扑数据源`100%`同源；需自行封装定时防抖与控制器调谐逻辑 |
 

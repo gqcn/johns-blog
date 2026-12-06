@@ -173,12 +173,6 @@
   pointer-events: auto;
 }
 
-/* Do not paint or intercept clicks over medium-zoom's overlay / cloned image. */
-:global(body.medium-zoom--opened) .expandButton {
-  opacity: 0 !important;
-  pointer-events: none !important;
-}
-
 .viewer {
   width: 100vw;
   max-width: none;

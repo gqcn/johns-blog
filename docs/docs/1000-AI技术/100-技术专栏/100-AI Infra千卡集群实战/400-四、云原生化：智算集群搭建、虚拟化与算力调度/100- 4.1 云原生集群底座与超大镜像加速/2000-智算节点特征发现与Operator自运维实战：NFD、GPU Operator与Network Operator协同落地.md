@@ -93,21 +93,22 @@ flowchart LR
 - **架构特点**：宿主机零预装依赖，改一行`Helm`版本号就能在集群内滚动升级驱动；但缺点同样致命——每次节点冷重启都必须强依赖控制面与镜像仓库在线，且当`nvidia-open`、`DOCA-OFED`、`nvidia-peermem`、`nvidia-fs (GDS)`与`Fabric Manager`五个强耦合内核模块分装在不同容器里争抢加载顺序时，极易引发符号表失配或`GPUDirect RDMA`静默失效。
 - **适用场景**：**公有云弹性伸缩`GPU`节点池（如`AWS EKS / GKE`）**，或无跨机`RDMA`无损网耦合的中小规模纯单机推理集群。
 
-### 架构二：裸机黄金驱动预装 + Operator上层托管混合架构（千卡生产标准）
+### 架构二：裸机驱动预装 + Operator上层托管混合架构
 
 延续我们在[裸机极简驱动基线](/ai/thousand-gpu-cluster/gpu-baremetal-baseline-and-container-cdi-practice)与[RDMA软件配置实战](/ai/thousand-gpu-cluster/rdma-software-configuration-qos-and-subnet-ops-practice)中打下的坚实底座：在`Ubuntu 26.04 LTS`宿主机层预先锁死`nvidia-open`、`Fabric Manager`、`DOCA-OFED`、`nvidia-peermem`与`NVIDIA Container Toolkit`并完成满载烤机；随后在双`Operator`中显式关闭驱动容器（`driver.enabled=false`、`ofedDriver.deploy=false`），专注声明式托管上层`Validator`门禁、`CDI`设备插件、`GFD`、`DCGM Exporter`与`RDMA`设备插件。
 
 ![NFD与GFD联动GPU Operator及Network Operator在Ubuntu 26.04裸机混合托管模式下的四层协同架构看板](<assets/智算节点特征发现与Operator自运维实战：NFD、GPU Operator与Network Operator协同落地/image-2.webp>)
 
-- **架构特点**：**兼得裸机内核栈的绝对稳定与云原生上层插件的声明式自愈**——节点开机秒级就绪（哪怕`K8s`控制面维护也不影响底层驱动与烤机排障），五个内核模块在装机期已完成静态编译对齐，同时`Operator`的`Validator`守护容器仍会持续巡检宿主机预装驱动健康度。
-- **适用场景**：**所有配备`NVSwitch`与`400G/800G RDMA`参数网的企业级百机千卡裸金属训推主力集群**。
+- **架构特点**：**兼顾裸机内核栈的稳定可控与云原生上层插件的声明式自愈**——节点开机秒级就绪（哪怕`K8s`控制面维护也不影响底层驱动与烤机排障），五个内核模块在装机期已完成静态编译对齐，同时`Operator`的`Validator`守护容器仍会持续巡检宿主机预装驱动健康度；相应代价是前期需建设标准化系统镜像或`Ansible`分批变更流水线，驱动版本批量升级不如全容器化方案一键滚动省事。
+- **适用场景**：**配备`NVSwitch`与`400G/800G RDMA`参数网、对多内核模块耦合稳定性与离线烤机有强要求的企业自建裸金属训推集群**。
 
 | 评估维度 | 全容器化驱动托管架构 | 裸机预装驱动 + `Operator`上层托管（混合架构） |
 | :---: | :--- | :--- |
-| **多内核模块协同度** | 脆弱（容器启停顺序易打断`peermem / GDS`挂载） | **极高**（装机期已完成`GPU + OFED + GDS`联调锁死） |
-| **冷启动速度与独立性** | 慢（重启需重拉数`GB`驱动镜像并现场编译） | **极快**（随`OS`秒级就绪，支持脱离`K8s`独立烤机） |
-| **上层插件与监控自愈** | 全自动声明式调谐 | **全自动声明式调谐**（保留完整`Validator`门禁） |
-| **生产推荐适用场景** | 公有云弹性`GPU`实例、轻量单卡推理池 | **千卡裸金属高性能分布式训练与分离式推理集群** |
+| **多内核模块协同度** | 较脆弱（容器启停顺序易打断`peermem / GDS`挂载） | 较高（装机期已完成`GPU + OFED + GDS`联调锁死） |
+| **冷启动速度与独立性** | 慢（重启需重拉数`GB`驱动镜像并现场编译） | 快（随`OS`秒级就绪，支持脱离`K8s`独立烤机） |
+| **驱动批量升级成本** | 低（改`Helm`版本即可一键滚动升级） | 中（需配套`PXE`镜像或`Ansible`分批灰度升级） |
+| **上层插件与监控自愈** | 全自动声明式调谐 | 全自动声明式调谐（保留完整`Validator`门禁） |
+| **典型适用场景** | 公有云弹性`GPU`实例、无复杂`RDMA`耦合的轻量推理池 | 自建大规模裸金属分布式训练与分离式推理集群 |
 
 ## GPU Operator部署实战
 

@@ -1,0 +1,130 @@
+.viewer {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  color: var(--ifm-font-color-base);
+  /* --ifm-background-color is transparent; the article page itself is white. */
+  background: #fff;
+  border: 0;
+  overflow: hidden;
+}
+
+.viewer::backdrop {
+  background: #fff;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.toolbar {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  pointer-events: none;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: #24292f;
+  background: rgb(255 255 255 / 38%);
+  border: 1px solid rgb(255 255 255 / 62%);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 16%);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.iconButton > svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2;
+}
+
+.iconButton:hover {
+  background: rgb(255 255 255 / 72%);
+}
+
+.iconButton[aria-pressed='true'] {
+  color: var(--ifm-color-primary);
+  background: rgb(47 128 237 / 16%);
+  border-color: rgb(47 128 237 / 45%);
+}
+
+.iconButton:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+.iconButton:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.ratioMark {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.viewport {
+  width: 100% !important;
+  height: 100% !important;
+  background: #fff;
+  cursor: grab !important;
+  touch-action: none;
+}
+
+.viewport:active {
+  cursor: grabbing !important;
+}
+
+.photoFrame {
+  width: max-content !important;
+  height: max-content !important;
+  cursor: grab;
+}
+
+.photo {
+  display: block;
+  max-width: none !important;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.pending {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--ifm-color-emphasis-700);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iconButton {
+    transition: none;
+  }
+}

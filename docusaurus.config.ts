@@ -204,7 +204,6 @@ const config: Config = {
     require.resolve('./src/plugins/article-dates.js'),
     require.resolve('./src/plugins/ai-ready.js'),
     "docusaurus-numbered-headings",
-    require.resolve('docusaurus-plugin-image-zoom')
   ],
   themeConfig: {
     metadata: [
@@ -229,16 +228,6 @@ const config: Config = {
       defaultMode: 'light',
       disableSwitch: true,
       respectPrefersColorScheme: false,
-    },
-    zoom: {
-      selector: '.markdown :not(em) > img',
-      config: {
-        // options you can specify via https://github.com/francoischalifour/medium-zoom#usage
-        background: {
-          light: 'rgb(255, 255, 255)',
-          dark: 'rgb(50, 50, 50)',
-        },
-      },
     },
     navbar: {
       title: "John's Blog",

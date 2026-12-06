@@ -22,27 +22,9 @@
   align-items: flex-start;
   height: auto;
   border-radius: 8px;
-  font-weight: 500;
   line-height: 1.45;
   white-space: normal;
   text-wrap: pretty;
-}
-
-.frame :global(.menu > .menu__list > .menu__list-item > .menu__link),
-.frame
-  :global(
-    .menu
-      > .menu__list
-      > .menu__list-item
-      > .menu__list-item-collapsible
-      > .menu__link
-  ),
-.mobileFrame :global(> .menu__list > .menu__list-item > .menu__link),
-.mobileFrame
-  :global(
-    > .menu__list > .menu__list-item > .menu__list-item-collapsible > .menu__link
-  ) {
-  font-weight: 600;
 }
 
 .frame :global(.menu__list-item-collapsible),

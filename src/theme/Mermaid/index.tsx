@@ -38,7 +38,7 @@ import {
 } from './renderer';
 import styles from './styles.module.css';
 
-/** Match medium-zoom: a short tap/click closes; pan and pinch do not. */
+/** A short tap on the canvas closes; pan and pinch do not. */
 const TAP_CLOSE_MAX_MS = 400;
 const TAP_CLOSE_MAX_MOVE_PX = 12;
 const VIEWPORT_PREFETCH_MARGIN_PX = 400;
