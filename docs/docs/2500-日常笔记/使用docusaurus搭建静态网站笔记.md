@@ -3,9 +3,9 @@ slug: /notes/docusaurus-site-notes
 title: 使用Docusaurus搭建静态网站笔记
 hide_title: true
 description: 详细记录使用Docusaurus搭建个人博客网站的完整流程，包括GitHub仓库搭建、GitHub Actions自动部署、压缩 gh-pages 历史、Linux服务器配置、SSL证书申请、Nginx配置和定时任务设置等实践经验
-keywords: [docusaurus, 静态网站, github actions, gh-pages, force_orphan, nginx, ssl证书, certbot, 个人博客, 网站部署, 自动化部署, linux服务器]
+keywords: [docusaurus, 静态网站, github actions, gh-pages, force_orphan, nginx, ssl证书, certbot, 个人博客, 网站部署, 自动化部署, linux服务器, charset, utf-8, llms.txt]
 last_update:
-  date: "2026-09-18"
+  date: "2026-12-07"
 ---
 
 ## docusaurus仓库搭建
@@ -121,6 +121,10 @@ server {
     access_log /var/log/nginx/johng.cn.access.log;
     error_log  /var/log/nginx/johng.cn.error.log;
 
+    # text/plain 不带 charset 时，浏览器按拉丁字符集显示 llms.txt 里的中文。
+    charset utf-8;
+    charset_types text/html text/xml text/plain text/css text/markdown text/vnd.wap.wml application/javascript application/json application/rss+xml;
+
     location ~ /\.git {
         deny all;
         return 403;
@@ -128,6 +132,12 @@ server {
 
     location / {
         try_files $uri $uri.html $uri/ =404;
+    }
+
+    # .md 不在默认 MIME 表里，否则会变成 application/octet-stream。
+    location ~* \.md$ {
+        types { }
+        default_type text/markdown;
     }
 
     location ~* \.(jpg|jpeg|png|gif|ico|css|js)$ {
@@ -140,6 +150,8 @@ server {
     gzip_min_length 1024;
 }
 ```
+
+`llms.txt` 和 `/llms/` 下的主题包都是 `text/plain`。响应头只有 `Content-Type: text/plain`、没有 `charset=utf-8` 时，浏览器按 `ISO-8859-1` 解码，中文会显示成乱码。上面的 `charset utf-8;` 只在 `Content-Type` 上补字符集，不改文件字节。文章的 `.md` 原文不在 `Nginx` 默认类型表里，会落到 `application/octet-stream`；`.md` 的 `location` 把它标成 `text/markdown`，并同样带上 `utf-8`。改完后执行 `nginx -t`，通过再 `nginx -s reload`。
 
 ### 修改nginx运行用户
 

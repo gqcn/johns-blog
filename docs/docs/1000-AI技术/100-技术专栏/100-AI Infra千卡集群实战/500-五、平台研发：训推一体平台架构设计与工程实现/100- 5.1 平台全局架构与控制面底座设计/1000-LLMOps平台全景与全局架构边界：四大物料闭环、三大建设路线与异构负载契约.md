@@ -110,6 +110,34 @@ flowchart TB
 
 不在上层编写统一管理控制台与后端控制面服务，仅在`Kubernetes`集群内部署好`Volcano`、训练`Operator`与监控面板，算法工程师直接通过受控终端利用`Helm Chart`模板、`kubectl`命令行或`GitOps`仓库提交任务。
 
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#475569", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}, "flowchart": {"curve": "basis", "wrappingWidth": 520, "nodeSpacing": 18, "rankSpacing": 52, "padding": 16, "subGraphTitleMargin": {"top": 10, "bottom": 16}}}}%%
+flowchart TB
+    subgraph SelfServe ["<span style='white-space:nowrap'><b>上层：工程师自助提交面</b>（无统一业务控制面 · 人工维护模板与多集群上下文）</span>"]
+        direction LR
+        G1["<b>算法 / 系统工程师</b><br/>手写 PodSpec、Multus 网卡注解<br/>存储路径与 NCCL 环境变量"] --> G2["<b>Git 仓库与 Helm Chart 模板</b><br/>版本化维护各作业 YAML 清单<br/>依赖人工评审，无提交前拓扑预检"] --> G3["<b>GitOps 引擎 / 受控终端</b><br/>Argo CD / Flux 自动拉取同步<br/>或切换 kubeconfig 执行 kubectl"]
+    end
+
+    subgraph ClusterStack ["<span style='white-space:nowrap'><b>下层：集群内拼装云原生开源组件底座</b>（直接面向 YAML / CRD 原语运行）</span>"]
+        direction LR
+        K1["<b>批调度与队列</b><br/>Volcano 静态队列配置"]
+        K2["<b>数据与训练算子</b><br/>KubeRay / Kubeflow Trainer"]
+        K3["<b>原生推理负载</b><br/>Deployment / Kthena + vLLM"]
+        K4["<b>独立监控与日志面板</b><br/>Grafana / Prometheus 排障"]
+        K1 ~~~ K2 ~~~ K3 ~~~ K4
+    end
+
+    SelfServe ==>|"<span style='white-space:nowrap'>直接提交原始 Kubernetes YAML / CRD 清单（缺失跨集群统一配额账本与成本审计）</span>"| ClusterStack
+
+    classDef usr fill:#FFFFFF,stroke:#D97706,stroke-width:1.5px,color:#0F172A;
+    classDef bot fill:#FFFFFF,stroke:#059669,stroke-width:1.5px,color:#0F172A;
+    class G1,G2,G3 usr;
+    class K1,K2,K3,K4 bot;
+
+    style SelfServe fill:#FFFBEB,stroke:#FCD34D,stroke-width:1.5px,color:#92400E;
+    style ClusterStack fill:#ECFDF5,stroke:#6EE7B7,stroke-width:1.5px,color:#065F46;
+```
+
 - **架构特点**：零上层业务平台研发负担，白盒透明度高；代价是将底层数百行`Pod`容器规格、`Multus`网卡声明、存储路径与通信环境变量复杂度原原本本暴露给算法人员，且缺失跨集群统一配额账本、提交前预检与细粒度成本审计。
 - **适用场景**：**全员兼具深厚系统工程功底的十余人极客预训练小团队，或平台建设早期的内部种子验证阶段**。
 
@@ -172,17 +200,17 @@ flowchart TB
 
 控制面编排层必须根据业务负载的物理运行画像，将其精准映射至对应的底层云原生算子与隔离资源池：
 
-| 平台核心负载类型 | 底层承载算子原语 | 算力池与网络拓扑诉求 | 存储挂载与生命周期特征 | 对应研发专章 |
-| :--- | :--- | :--- | :--- | :---: |
-| **多源语料清洗与合成蒸馏** | `KubeRay` (`RayJob`) | 高密通用`CPU`池 + 夜间可抢占潮汐`GPU`池；仅走带内管理网 | 流式直读直写`S3`对象存储，分片级幂等断点续跑、跑完即焚 | `5.2`节 |
-| **交互式在线开发工作台** | 受控单副本工作台负载 | 默认`0-GPU`无卡或`HAMi / MIG`切分调试池；严禁落入整机训练池 | 挂载高速共享网盘个人工作区，支持`WebIDE / SSH`保活与判闲休眠 | `5.4`节 |
-| **同步分布式预训练与微调** | `Kubeflow Trainer` (`TrainJob`) / `VolcanoJob` | 多机八卡独占池、`Gang`成组原子绑定、`HyperNode`聚拢与多轨`RDMA` | 挂载高速共享网盘协同读写语料与`Checkpoint`，单副本异常整组止损 | `5.4`节 |
-| **强化学习异构后训练** | `KubeRay` (`RayJob`) + `Volcano PodGroup` | `0-GPU`控制头节点 + 多组异构配比`GPU WorkerGroup`成组协同 | 挂载高速共享网盘加载微调底座并落盘对齐权重，作业结束自动回收集群 | `5.4`节 |
-| **无状态分布式在线推理** | `Deployment` / `Kthena` (`ModelServing`) | 单机多卡或同叶交换机`PD`分离池；跨机`KV`移交按需启用`RDMA` | **严禁挂载跨节点共享网盘**，从`S3`拉取至节点本地缓存，`7×24h`潮汐弹性 | `5.5`节 |
+| 平台核心负载类型 | 底层承载算子原语 | 算力池与网络拓扑诉求 | 存储挂载与生命周期特征 |
+| :--- | :--- | :--- | :--- |
+| **多源语料清洗与合成蒸馏** | `KubeRay` (`RayJob`) | 高密通用`CPU`池 + 夜间可抢占潮汐`GPU`池；仅走带内管理网 | 流式直读直写`S3`对象存储，分片级幂等断点续跑、跑完即焚 |
+| **交互式在线开发工作台** | 受控单副本工作台负载 | 默认`0-GPU`无卡或`HAMi / MIG`切分调试池；严禁落入整机训练池 | 挂载高速共享网盘个人工作区，支持`WebIDE / SSH`保活与判闲休眠 |
+| **同步分布式预训练与微调** | `Kubeflow Trainer` (`TrainJob`) / `VolcanoJob` | 多机八卡独占池、`Gang`成组原子绑定、`HyperNode`聚拢与多轨`RDMA` | 挂载高速共享网盘协同读写语料与`Checkpoint`，单副本异常整组止损 |
+| **强化学习异构后训练** | `KubeRay` (`RayJob`) + `Volcano PodGroup` | `0-GPU`控制头节点 + 多组异构配比`GPU WorkerGroup`成组协同 | 挂载高速共享网盘加载微调底座并落盘对齐权重，作业结束自动回收集群 |
+| **无状态分布式在线推理** | `Deployment` / `Kthena` (`ModelServing`) | 单机多卡或同叶交换机`PD`分离池；跨机`KV`移交按需启用`RDMA` | **严禁挂载跨节点共享网盘**，从`S3`拉取至节点本地缓存，`7×24h`潮汐弹性 |
 
 ### 贯穿全平台的四条全局红线契约
 
-为了确保后续`5.1`至`5.5`各业务子平台协同演进时不发生架构越界或故障耦合，整座训推一体平台自顶向下确立**四条不可妥协的全局架构红线契约**：
+为了确保后续控制面底座与各业务子平台协同演进时不发生架构越界或故障耦合，整座训推一体平台自顶向下确立**四条不可妥协的全局架构红线契约**：
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#475569", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}, "flowchart": {"curve": "basis", "wrappingWidth": 520, "nodeSpacing": 20, "rankSpacing": 44, "padding": 16, "subGraphTitleMargin": {"top": 10, "bottom": 16}}}}%%
@@ -208,9 +236,9 @@ flowchart TB
     style Contracts fill:#F8FAFC,stroke:#CBD5E1,stroke-width:1.5px,color:#1E293B;
 ```
 
-1. **存储与状态分离契约（有盘研发训练 vs 无盘无状态推理）**：全量历史数据集快照与模型权重统一以`S3`对象存储（如`XSKY XEOS`）作为唯一持久事实源。在计算消费侧严格实施双轨隔离——**分布式训练与交互开发**挂载机房高速并行共享网盘（如`XSKY MeshFS`）协同读写断点并强制对齐非`root`数字`UID/GID`；**在线推理服务**`100%`坚持无共享网盘挂载的纯无状态架构，启动期并发拉取权重至节点本地高速缓存盘，彻底斩断训练存储维护抖动对线上推理服务的故障域传染（双轨存储编排详见`5.3`节）。
-2. **资源形状与分池隔离契约（整机拓扑保护 vs 弹性切分/潮汐复用）**：多机分布式作业需要的是“每台均完整具备`8`卡与高速网卡的多台独立整机”而非散落在多台机器上的零散空闲卡。平台容量账本、队列看板与准入预检必须按**真实可调度的资源形状（`Resource Shape`）**建模，并通过队列准入策略将纯文本清洗锁死在通用`CPU`池、将个人开发机引导至无卡或切分调试池、将离线合成蒸馏分流至夜间可抢占潮汐池，严禁非整机批任务切碎核心预训练池拓扑（具体治理详见`5.2`与`5.4`节）。
-3. **控制面与数据面双平面正交契约**：在平台外部接入侧，高并发`SSE`流式推理请求、`WebIDE / SSH`终端流量以及百`GB`模型分片上传下载一律直通数据面网关或对象存储，绝不经由业务控制面服务器流式中转；在集群容器内部，东西向通信严格解耦`eth0`带内管理网（仅承载`KB`级节点发现握手与健康探针）与高速`RDMA`参数网（承载百`GB`级集合通信张量或跨机`KV Cache`零拷贝直传，训练与推理通信细节分别见`5.4`与`5.5`节）。
+1. **存储与状态分离契约（有盘研发训练 vs 无盘无状态推理）**：全量历史数据集快照与模型权重统一以`S3`对象存储（如`XSKY XEOS`）作为唯一持久事实源。在计算消费侧严格实施双轨隔离——**分布式训练与交互开发**挂载机房高速并行共享网盘（如`XSKY MeshFS`）协同读写断点并强制对齐非`root`数字`UID/GID`；**在线推理服务**`100%`坚持无共享网盘挂载的纯无状态架构，启动期并发拉取权重至节点本地高速缓存盘，彻底斩断训练存储维护抖动对线上推理服务的故障域传染。
+2. **资源形状与分池隔离契约（整机拓扑保护 vs 弹性切分/潮汐复用）**：多机分布式作业需要的是“每台均完整具备`8`卡与高速网卡的多台独立整机”而非散落在多台机器上的零散空闲卡。平台容量账本、队列看板与准入预检必须按**真实可调度的资源形状（`Resource Shape`）**建模，并通过队列准入策略将纯文本清洗锁死在通用`CPU`池、将个人开发机引导至无卡或切分调试池、将离线合成蒸馏分流至夜间可抢占潮汐池，严禁非整机批任务切碎核心预训练池拓扑。
+3. **控制面与数据面双平面正交契约**：在平台外部接入侧，高并发`SSE`流式推理请求、`WebIDE / SSH`终端流量以及百`GB`模型分片上传下载一律直通数据面网关或对象存储，绝不经由业务控制面服务器流式中转；在集群容器内部，东西向通信严格解耦`eth0`带内管理网（仅承载`KB`级节点发现握手与健康探针）与高速`RDMA`参数网（承载百`GB`级集合通信张量或跨机`KV Cache`零拷贝直传）。
 4. **不可变制品摘要与收口编排契约**：跨模块交接的就绪语料集、运行环境镜像与上线模型权重必须全链路绑定内容寻址`@sha256`摘要，杜绝可变标签覆盖引发的实验失溯与线上事故；同时平台后端严禁向前端或`CLI`开放原始`Kubernetes PodSpec`透传接口，所有工作负载必须经控制面统一编排防腐层完成配额/拓扑预检与安全基线注入后再声明式下发。
 
 ## 总结
