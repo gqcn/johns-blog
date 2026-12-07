@@ -1328,6 +1328,7 @@ function buildHomepageColumn(knowledgeGraph, docsList) {
       liveCount: stats.liveCount,
       totalCount: stats.totalCount,
       status,
+      draft: chapter.draft === true,
     };
   });
 

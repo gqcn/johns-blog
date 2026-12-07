@@ -19,6 +19,8 @@ import useIsBrowser from '@docusaurus/useIsBrowser';
 import DocSidebarItems from '@theme/DocSidebarItems';
 import type OriginalCategory from '@theme-original/DocSidebarItem/Category';
 import {useSidebarAwareHref} from '@site/src/sidebarContext';
+import DraftBadge from '@site/src/components/DraftBadge';
+import styles from './styles.module.css';
 
 type Props = ComponentProps<typeof OriginalCategory>;
 
@@ -101,7 +103,8 @@ export default function DocSidebarItemCategory({
   index,
   ...props
 }: Props): JSX.Element {
-  const {items, label, collapsible, className, href} = item;
+  const {items, label, collapsible, className, href, customProps} = item;
+  const isDraft = customProps?.draft === true;
   const {
     docs: {
       sidebar: {autoCollapseCategories},
@@ -177,7 +180,14 @@ export default function DocSidebarItemCategory({
           aria-expanded={collapsible && !href ? !collapsed : undefined}
           href={collapsible ? targetHref ?? '#' : targetHref}
           {...props}>
-          {label}
+          {isDraft ? (
+            <span className={styles.categoryLabel}>
+              {label}
+              <DraftBadge />
+            </span>
+          ) : (
+            label
+          )}
         </Link>
         {href && collapsible && (
           <CollapseButton

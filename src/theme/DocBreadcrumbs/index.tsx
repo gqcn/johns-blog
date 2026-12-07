@@ -14,6 +14,7 @@ import Link from '@docusaurus/Link';
 import {translate} from '@docusaurus/Translate';
 import HomeBreadcrumbItem from '@theme/DocBreadcrumbs/Items/Home';
 import {useSidebarAwareHref} from '@site/src/sidebarContext';
+import DraftBadge from '@site/src/components/DraftBadge';
 
 import styles from './styles.module.css';
 
@@ -21,25 +22,59 @@ function breadcrumbTitle(children: ReactNode): string | undefined {
   return typeof children === 'string' ? children : undefined;
 }
 
+function BreadcrumbLabel({
+  children,
+  draft,
+  title,
+  named,
+}: {
+  children: ReactNode;
+  draft: boolean;
+  title: string | undefined;
+  named: boolean;
+}): JSX.Element {
+  const nameProp = named ? 'name' : undefined;
+  if (!draft) {
+    return (
+      <span className={styles.label} itemProp={nameProp} title={title}>
+        {children}
+      </span>
+    );
+  }
+  return (
+    <span
+      className={clsx(styles.label, styles.labelWithBadge)}
+      itemProp={nameProp}
+      title={title}>
+      <span className={styles.labelText}>{children}</span>
+      <DraftBadge />
+    </span>
+  );
+}
+
 function BreadcrumbsItemLink({
   children,
   href,
   isLast,
+  draft,
 }: {
   children: ReactNode;
   href: string | undefined;
   isLast: boolean;
+  draft: boolean;
 }): JSX.Element {
   const targetHref = useSidebarAwareHref(href);
   const className = 'breadcrumbs__link';
   const title = breadcrumbTitle(children);
+  const label = (
+    <BreadcrumbLabel draft={draft} title={title} named={isLast || Boolean(targetHref)}>
+      {children}
+    </BreadcrumbLabel>
+  );
   if (isLast) {
     return (
-      <span
-        className={clsx(className, styles.label)}
-        itemProp="name"
-        title={title}>
-        {children}
+      <span className={className} title={title}>
+        {label}
       </span>
     );
   }
@@ -49,9 +84,7 @@ function BreadcrumbsItemLink({
       href={targetHref}
       itemProp="item"
       title={title}>
-      <span className={styles.label} itemProp="name">
-        {children}
-      </span>
+      {label}
     </Link>
   ) : (
     // TODO Google search console doesn't like breadcrumb items without href.
@@ -59,8 +92,8 @@ function BreadcrumbsItemLink({
     // insist to infer one, even if it's invalid. Removing `itemProp="item
     // name"` for now, since I don't know how to properly fix it.
     // See https://github.com/facebook/docusaurus/issues/7241
-    <span className={clsx(className, styles.label)} title={title}>
-      {children}
+    <span className={className} title={title}>
+      {label}
     </span>
   );
 }
@@ -179,7 +212,10 @@ export default function DocBreadcrumbs(): JSX.Element | null {
               active={isLast}
               index={idx}
               addMicrodata={!!href}>
-              <BreadcrumbsItemLink href={href} isLast={isLast}>
+              <BreadcrumbsItemLink
+                href={href}
+                isLast={isLast}
+                draft={item.customProps?.draft === true}>
                 {item.label}
               </BreadcrumbsItemLink>
             </BreadcrumbsItem>

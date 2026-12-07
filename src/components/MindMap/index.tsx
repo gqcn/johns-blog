@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import {TransformComponent, TransformWrapper} from 'react-zoom-pan-pinch';
 import {useSidebarAwareHref} from '@site/src/sidebarContext';
+import DraftBadge from '@site/src/components/DraftBadge';
 
 import styles from './styles.module.css';
 
@@ -36,6 +37,8 @@ export type MindMapNode = {
   href?: string;
   /** 是否为核心重点文章（涵盖关键架构原理、顶层设计或一线工程实践，建议优先精读） */
   featured?: boolean;
+  /** 栏目仍在编写。为 true 时在标题末尾展示草稿标识 */
+  draft?: boolean;
   children?: MindMapNode[];
 };
 
@@ -481,7 +484,10 @@ function MindMapBranch({
             onToggle(node.id);
           }
         }}>
-        <div className={styles.chapterTitle}>{node.title}</div>
+        <div className={styles.chapterTitle}>
+          {node.title}
+          {node.draft && <DraftBadge tone="onLight" />}
+        </div>
         {node.summary && (
           <div className={styles.chapterSummary}>{node.summary}</div>
         )}
@@ -1332,6 +1338,7 @@ export default function MindMap({
                 <span className={styles.chapterTabLabel}>
                   {chapter.shortTitle}
                 </span>
+                {chapter.node.draft && <DraftBadge tone="onLight" />}
                 <span
                   className={clsx(
                     styles.chapterTabCount,

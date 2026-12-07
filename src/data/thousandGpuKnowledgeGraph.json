@@ -232,36 +232,31 @@
               "id": "a4-3-1",
               "title": "23 | GPU虚拟化与共享方案介绍：分层拦截机理、五大技术路线对比与Time-Slicing实践",
               "summary": "面向交互调试与轻量推理的细粒度分卡诉求，拆解用户态、内核态、芯片硅片与虚机层拦截机理，横向对比五大共享路线与L4/L40S硬件约束，基于Ubuntu 26.04落地Time-Slicing轮转与资源重命名防呆。",
-              "href": "/ai/thousand-gpu-cluster/gpu-virtualization-and-sharing-overview",
-              "featured": true
+              "href": "/ai/thousand-gpu-cluster/gpu-virtualization-and-sharing-overview"
             },
             {
               "id": "a4-3-2",
               "title": "24 | CUDA MPS方案介绍与切卡实践：Volta+空间并发原理、故障边界与Ubuntu 26.04落地",
               "summary": "剖析时间片轮转上下文切换瓶颈，详解现代Volta+ CUDA MPS独立虚拟地址空间与硬件WorkQueues直通空间并发机理、显存与活跃线程百分比配额注入及同卡FAULT故障传染红线，落地Ubuntu 26.04并发推理切卡。",
-              "href": "/ai/thousand-gpu-cluster/cuda-mps-architecture-and-sharing-practice",
-              "featured": true
+              "href": "/ai/thousand-gpu-cluster/cuda-mps-architecture-and-sharing-practice"
             },
             {
               "id": "a4-3-3",
               "title": "25 | MIG物理拆卡方案介绍与切卡实践：芯片级全通路隔离、Mixed混拆与NVML阻塞排障",
               "summary": "深入NVIDIA MIG从系统管道、L2缓存到HBM控制器的硅片级物理隔离与GI/CI两级模型，对比主流旗舰卡规格档位，基于Ubuntu 26.04落地Mixed非对称混拆并源码级根治nvmlInit()死锁引发的整机Pod假死故障。",
-              "href": "/ai/thousand-gpu-cluster/nvidia-mig-partitioning-and-troubleshooting-practice",
-              "featured": true
+              "href": "/ai/thousand-gpu-cluster/nvidia-mig-partitioning-and-troubleshooting-practice"
             },
             {
               "id": "a4-3-4",
               "title": "26 | HAMi软切卡方案介绍与实践：用户态CUDA驱动劫持原理、组件协同与Ubuntu 26.04落地",
               "summary": "针对无硬件MIG能力的L40S/L4通用PCIe卡与国产NPU，对比用户态与内核态虚拟化取舍，深入CNCF HAMi四组件协同及LD_PRELOAD劫持198个CUDA Driver API实现MB级显存硬拦截与视图伪装机理，完成Ubuntu 26.04软切卡实战。",
-              "href": "/ai/thousand-gpu-cluster/hami-vgpu-principles-and-slicing-practice",
-              "featured": true
+              "href": "/ai/thousand-gpu-cluster/hami-vgpu-principles-and-slicing-practice"
             },
             {
               "id": "a4-3-5",
               "title": "27 | Kubernetes DRA方案介绍与实践：结构化动态资源分配架构、CEL筛选与同域拓扑编排",
               "summary": "剖析传统Device Plugin哑整数计数与两阶段盲选天花板，类比存储PVC详解Kubernetes v1.35稳定版DRA四大核心对象与CDI零钩子注入链路，基于Ubuntu 26.04部署NVIDIA DRA驱动落地CEL显存过滤、同NUMA硬对齐与多容器零扣减共卡。",
-              "href": "/ai/thousand-gpu-cluster/kubernetes-dra-architecture-and-practice",
-              "featured": true
+              "href": "/ai/thousand-gpu-cluster/kubernetes-dra-architecture-and-practice"
             }
           ]
         },
@@ -338,6 +333,7 @@
     {
       "id": "c5",
       "title": "五、平台研发：训推一体平台架构设计与工程实现",
+      "draft": true,
       "summary": "软件工程枢纽：采用统一大仓模块化架构赋能AI Agent自闭环研发，聚焦训推一体平台核心痛点、功能模块概要、关键设计要点与核心机制参考实现",
       "children": [
         {
@@ -347,7 +343,7 @@
             {
               "id": "a5-1-1",
               "title": "37 | LLMOps平台全景与全局架构边界：四大物料闭环、三大建设路线与异构负载契约",
-              "summary": "梳理LLMOps围绕四大核心物料运转的全链路业务闭环，对比开源全栈套件、GitOps拼装与大仓自研控制面加云原生底座三大建设路线，拆解五类异构负载画像并确立存储状态分离、资源形状隔离、双平面正交与不可变收口编排四条全局契约。",
+              "summary": "梳理LLMOps围绕四大核心物料运转的全链路业务闭环，对比开源全栈套件、GitOps拼装与自研控制面加云原生底座三大建设路线，拆解五类异构负载画像并确立存储状态分离、资源形状隔离、双平面正交与不可变收口编排四条全局契约。",
               "href": "/ai/thousand-gpu-cluster/llmops-panorama-and-distributed-task-execution-lifecycle"
             },
             {

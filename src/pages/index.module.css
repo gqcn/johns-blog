@@ -462,6 +462,10 @@
   gap: 8px;
 }
 
+.roadmapTitle {
+  min-width: 0;
+}
+
 .roadmapArrow {
   opacity: 0;
   transform: translateX(-4px);

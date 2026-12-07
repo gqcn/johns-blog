@@ -59,6 +59,19 @@
   white-space: nowrap;
 }
 
+.labelWithBadge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+.labelText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .itemActive .label {
   flex: 1 1 auto;
 }

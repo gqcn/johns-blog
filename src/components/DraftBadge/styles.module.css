@@ -1,0 +1,43 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.18em;
+  margin-left: 0.42em;
+  padding: 0.04em 0.42em 0.04em 0.3em;
+  border-radius: 999px;
+  border: 1px solid rgba(234, 88, 12, 0.38);
+  background: rgba(251, 146, 60, 0.16);
+  color: #9a3412;
+  font-size: 0.78em;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  vertical-align: 0.06em;
+  flex-shrink: 0;
+}
+
+.icon {
+  width: 0.95em;
+  height: 0.95em;
+  stroke-width: 2.25;
+}
+
+html[data-theme='dark'] .badge {
+  color: #fdba74;
+  background: rgba(251, 146, 60, 0.16);
+  border-color: rgba(253, 186, 116, 0.45);
+}
+
+.onDark {
+  color: #fdba74;
+  background: rgba(251, 146, 60, 0.18);
+  border-color: rgba(253, 186, 116, 0.42);
+}
+
+.onLight,
+html[data-theme='dark'] .onLight {
+  color: #9a3412;
+  background: rgba(251, 146, 60, 0.16);
+  border-color: rgba(234, 88, 12, 0.38);
+}

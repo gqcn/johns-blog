@@ -7,6 +7,7 @@ import {usePluginData} from '@docusaurus/useGlobalData';
 import clsx from 'clsx';
 import StructuredData from '@site/src/components/StructuredData';
 import {thousandGpuHomePath} from '@site/src/thousandGpuColumn';
+import DraftBadge from '@site/src/components/DraftBadge';
 import styles from './index.module.css';
 
 interface HomepageColumnChapter {
@@ -19,6 +20,7 @@ interface HomepageColumnChapter {
   liveCount: number;
   totalCount: number;
   status: 'done' | 'wip' | 'plan';
+  draft?: boolean;
 }
 
 interface HomepageArticleItem {
@@ -402,7 +404,10 @@ export default function Home(): JSX.Element {
                         )}
                       </div>
                       <div className={styles.roadmapName}>
-                        <span>{chapter.title}</span>
+                        <span className={styles.roadmapTitle}>
+                          {chapter.title}
+                          {chapter.draft && <DraftBadge tone="onDark" />}
+                        </span>
                         <span className={styles.roadmapArrow} aria-hidden="true">
                           →
                         </span>
