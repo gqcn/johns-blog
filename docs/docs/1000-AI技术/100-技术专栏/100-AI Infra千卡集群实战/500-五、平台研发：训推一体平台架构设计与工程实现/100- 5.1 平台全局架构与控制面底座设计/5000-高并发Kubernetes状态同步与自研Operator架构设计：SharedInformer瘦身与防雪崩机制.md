@@ -25,11 +25,11 @@ last_update:
   date: "2026-12-06"
 ---
 
-## 高并发状态同步痛点与渐进式架构选型
+## 高并发状态同步痛点与架构选型
 
 ![高并发Kubernetes状态同步与自研Operator防雪崩全景：串联三种状态编排架构选型、SharedInformer流式同步与TransformFunc内存瘦身、Kubebuilder幂等状态机及事件防抖与双层令牌桶限流](<assets/高并发Kubernetes状态同步与自研Operator架构设计：SharedInformer瘦身与防雪崩机制/image.webp>)
 
-在[企业级训推一体平台全局架构设计](/ai/thousand-gpu-cluster/enterprise-ai-platform-global-architecture-and-monorepo)、[多集群智算架构选型与双通道纳管设计](/ai/thousand-gpu-cluster/multi-cluster-architecture-selection-and-dual-channel-management)与[训推平台多租户角色与配额治理设计](/ai/thousand-gpu-cluster/multi-tenant-rbac-and-volcano-quota-governance)中，我们已经确立了统一大仓（`Monorepo`）模块化控制面、直连与反向隧道双通道多集群纳管以及`Volcano`队列配额治理体系。当平台接管多座百机千卡集群并向数百名研发人员与`AI Agent`开放高频交互后，最凶险的工程瓶颈便转移到了**大规模动态工作负载的状态同步与生命周期编排**上，稍有不慎就会引爆三类生产级雪崩事故：
+在[训推平台控制面大仓与高可用设计](/ai/thousand-gpu-cluster/enterprise-ai-platform-global-architecture-and-monorepo)、[多集群智算架构选型与双通道纳管设计](/ai/thousand-gpu-cluster/multi-cluster-architecture-selection-and-dual-channel-management)与[训推平台多租户角色与配额治理设计](/ai/thousand-gpu-cluster/multi-tenant-rbac-and-volcano-quota-governance)中，我们已经确立了统一大仓（`Monorepo`）模块化控制面、直连与反向隧道双通道多集群纳管以及`Volcano`队列配额治理体系。当平台接管多座百机千卡集群并向数百名研发人员与`AI Agent`开放高频交互后，最凶险的工程瓶颈便转移到了**大规模动态工作负载的状态同步与生命周期编排**上，稍有不慎就会引爆三类生产级雪崩事故：
 
 - **穿透轮询打垮`APIServer`与`etcd`**：若百名算法工程师或自动化`CLI`脚本同时高频刷新任务列表与节点水位，而平台后端每次请求都穿透调用远端集群的`Pods("").List()`接口，全量序列化数万个大体积对象会在数秒内耗尽`APIServer`带宽并触发限流拒绝；
 - **全量未裁剪缓存引发控制面`OOM`**：分布式训练与推理`Pod`普遍携带数十条通信环境变量、多轨网络注解与冗长的`Server-Side Apply`字段归属记录（`metadata.managedFields`），单个`Pod`在内存中常达`40 ~ 80 KB`；跨集群无差别缓存原始对象极易撑爆数`GB`堆内存并诱发剧烈`GC`停顿；
@@ -403,7 +403,7 @@ func (s *JobStatusSyncer) syncOneJob(ctx context.Context, jobID string) error {
 
 在`64`节点成组启停压测场景下，未加防抖与相位过滤的朴素回调会对单次任务触发`250`次以上的数据库更新；而启用上述**相位跳变过滤 + `300ms`窗口防抖折叠 + 本地`O(1)`索引差值短路**后，单任务落库写操作稳定收敛在**`2 ~ 4`次**（排队、运行、终态），端到端状态感知延迟保持在亚秒级的同时彻底消除了`APIServer`与关系库的雪崩隐患。
 
-## 进阶演进参考：数据面下沉自研Operator设计要点
+## 进阶演进：数据面下沉自研Operator设计
 
 当平台业务规模跨越前文所述的**阶段三拐点**（例如跨地域纳管十余座集群、全局活跃`Pod`突破万级，或某类自研复合工作负载必须在集群内部原子编排`VolcanoJob`、`Headless Service`、动态拓扑`ConfigMap`与路由规则十余种子对象并要求专线断网期间本地自愈）时，可将上述控制面防抖限流思想无缝下沉至基于`Kubebuilder v4`（`controller-runtime`）的数据面自研`Operator`（`apps/operator`）中。
 

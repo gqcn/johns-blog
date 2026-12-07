@@ -646,6 +646,190 @@ function SummaryHoverPopover({
   );
 }
 
+const INLINE_DRAG_THRESHOLD_PX = 5;
+
+type InlineGraphDrag = {
+  pointerId: number;
+  originX: number;
+  originY: number;
+  lastX: number;
+  lastY: number;
+  moved: boolean;
+  scrollParent: HTMLElement | Window;
+};
+
+function findVerticalScrollParent(start: HTMLElement): HTMLElement | Window {
+  let parent = start.parentElement;
+  while (parent) {
+    const {overflowY} = window.getComputedStyle(parent);
+    const canScrollY = overflowY === 'auto' || overflowY === 'scroll';
+    if (canScrollY && parent.scrollHeight > parent.clientHeight + 1) {
+      return parent;
+    }
+    parent = parent.parentElement;
+  }
+  return window;
+}
+
+function scrollVertically(target: HTMLElement | Window, delta: number) {
+  if (delta === 0) {
+    return;
+  }
+  if (target instanceof HTMLElement) {
+    target.scrollTop += delta;
+    return;
+  }
+  target.scrollBy(0, delta);
+}
+
+/**
+ * 内联图谱仍随页面纵向铺开，滚动条可以看完整列表。
+ * 鼠标左键拖动时，图谱跟着指针走：左右在点阵背景内滑动，上下滚动页面。
+ * 短按仍展开节点或打开文章；展开按钮不参与拖动。
+ */
+function useInlineGraphDrag(
+  viewportRef: React.RefObject<HTMLDivElement | null>,
+  onDragStart: () => void,
+): {
+  dragging: boolean;
+  draggingRef: React.RefObject<boolean>;
+  onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => void;
+  onClickCapture: (event: React.MouseEvent<HTMLDivElement>) => void;
+} {
+  const dragRef = useRef<InlineGraphDrag | null>(null);
+  const draggingRef = useRef(false);
+  const suppressClickRef = useRef(false);
+  const detachRef = useRef<(() => void) | null>(null);
+  const onDragStartRef = useRef(onDragStart);
+  const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    onDragStartRef.current = onDragStart;
+  }, [onDragStart]);
+
+  useEffect(() => {
+    return () => detachRef.current?.();
+  }, []);
+
+  const onPointerDown = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      if (event.pointerType !== 'mouse' || event.button !== 0) {
+        return;
+      }
+      if (dragRef.current) {
+        return;
+      }
+      if (
+        event.target instanceof Element &&
+        event.target.closest('button')
+      ) {
+        return;
+      }
+      const viewport = viewportRef.current;
+      if (!viewport) {
+        return;
+      }
+      event.preventDefault();
+
+      const drag: InlineGraphDrag = {
+        pointerId: event.pointerId,
+        originX: event.clientX,
+        originY: event.clientY,
+        lastX: event.clientX,
+        lastY: event.clientY,
+        moved: false,
+        scrollParent: findVerticalScrollParent(viewport),
+      };
+      dragRef.current = drag;
+
+      const previousCursor = document.body.style.cursor;
+      const previousUserSelect = document.body.style.userSelect;
+      const restoreBody = () => {
+        document.body.style.cursor = previousCursor;
+        document.body.style.userSelect = previousUserSelect;
+      };
+
+      const finish = (pointerId: number) => {
+        if (dragRef.current?.pointerId !== pointerId) {
+          return;
+        }
+        if (drag.moved) {
+          suppressClickRef.current = true;
+          window.setTimeout(() => {
+            suppressClickRef.current = false;
+          }, 50);
+        }
+        dragRef.current = null;
+        draggingRef.current = false;
+        setDragging(false);
+        detachRef.current?.();
+      };
+
+      const onMove = (moveEvent: PointerEvent) => {
+        if (moveEvent.pointerId !== drag.pointerId) {
+          return;
+        }
+        if (!drag.moved) {
+          const distance = Math.hypot(
+            moveEvent.clientX - drag.originX,
+            moveEvent.clientY - drag.originY,
+          );
+          if (distance < INLINE_DRAG_THRESHOLD_PX) {
+            return;
+          }
+          drag.moved = true;
+          drag.lastX = moveEvent.clientX;
+          drag.lastY = moveEvent.clientY;
+          draggingRef.current = true;
+          setDragging(true);
+          document.body.style.cursor = 'grabbing';
+          document.body.style.userSelect = 'none';
+          onDragStartRef.current();
+          return;
+        }
+        const dx = moveEvent.clientX - drag.lastX;
+        const dy = moveEvent.clientY - drag.lastY;
+        drag.lastX = moveEvent.clientX;
+        drag.lastY = moveEvent.clientY;
+        viewport.scrollLeft -= dx;
+        scrollVertically(drag.scrollParent, -dy);
+        moveEvent.preventDefault();
+      };
+
+      const onUp = (upEvent: PointerEvent) => {
+        finish(upEvent.pointerId);
+      };
+
+      const detach = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        detachRef.current = null;
+        restoreBody();
+      };
+      detachRef.current = detach;
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    },
+    [viewportRef],
+  );
+
+  const onClickCapture = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      if (!suppressClickRef.current) {
+        return;
+      }
+      suppressClickRef.current = false;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    [],
+  );
+
+  return {dragging, draggingRef, onPointerDown, onClickCapture};
+}
+
 function FullscreenViewer({
   title,
   showSummary,
@@ -888,6 +1072,14 @@ export default function MindMap({
     setHoverPreview(null);
   }, []);
 
+  const inlineViewportRef = useRef<HTMLDivElement>(null);
+  const {
+    dragging: inlineDragging,
+    draggingRef: inlineDraggingRef,
+    onPointerDown: onInlinePointerDown,
+    onClickCapture: onInlineClickCapture,
+  } = useInlineGraphDrag(inlineViewportRef, clearHoverPreview);
+
   useEffect(() => {
     const handleScrollOrResize = () => clearHoverPreview();
     window.addEventListener('scroll', handleScrollOrResize, {passive: true});
@@ -908,6 +1100,9 @@ export default function MindMap({
       el: HTMLElement,
       immediate = false,
     ) => {
+      if (inlineDraggingRef.current) {
+        return;
+      }
       if (hoverTimerRef.current !== null) {
         window.clearTimeout(hoverTimerRef.current);
         hoverTimerRef.current = null;
@@ -925,7 +1120,7 @@ export default function MindMap({
         hoverTimerRef.current = window.setTimeout(show, 110);
       }
     },
-    [],
+    [inlineDraggingRef],
   );
 
   const chapterPaletteMap = useMemo(() => {
@@ -1352,7 +1547,16 @@ export default function MindMap({
         </div>
       )}
 
-      <div className={styles.inlineViewport}>{treeElement}</div>
+      <div
+        ref={inlineViewportRef}
+        className={clsx(
+          styles.inlineViewport,
+          inlineDragging && styles.inlineViewportDragging,
+        )}
+        onPointerDown={onInlinePointerDown}
+        onClickCapture={onInlineClickCapture}>
+        {treeElement}
+      </div>
 
       {fullscreen && (
         <FullscreenViewer

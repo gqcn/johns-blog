@@ -52,7 +52,7 @@ flowchart LR
     Intra["前两篇：机箱内微观对齐<br/>Kubelet 四大 Manager + 启动器绑核<br/>锁死单机 CPU + DDR5 + GPU + RDMA 同 NUMA"] ==>|"单机零跨路就绪"| Inter["本篇：机柜间宏观聚拢<br/>Volcano HyperNode 树状性能域<br/>将多机作业收敛于最小交换机跳数内"]
 ```
 
-## 为什么扁平Label不够用：HyperNode树状性能域架构
+## 告别扁平Label：HyperNode树状性能域架构
 
 在云原生拓扑调度组件成熟之前，运维团队常尝试给节点手工打上`topology.kubernetes.io/rack=rack-01`标签，再往作业里塞`podAffinity`（`Pod`间亲和性）规则凑合聚拢。然而在多层胖树或超节点（如`GB200 NVL72`机柜级`NVLink`域叠加多层`IB / RoCE`交换树）面前，传统扁平标签方案很快就会碰壁。
 

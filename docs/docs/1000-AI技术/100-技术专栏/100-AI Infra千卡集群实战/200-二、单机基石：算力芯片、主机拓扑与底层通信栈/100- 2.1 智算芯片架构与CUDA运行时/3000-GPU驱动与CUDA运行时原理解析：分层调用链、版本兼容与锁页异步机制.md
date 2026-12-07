@@ -27,7 +27,7 @@ last_update:
   date: "2026-12-04"
 ---
 
-## 一行PyTorch代码如何穿透五层软件栈驱动GPU
+## PyTorch如何穿透五层栈驱动GPU
 
 ![GPU驱动与CUDA运行时原理解析全景：五层软件栈解耦调用链、Driver与Runtime双层API版本兼容及SASS/PTX跨代机制、主机锁页内存DMA直通与三流异步并发重叠](<assets/GPU驱动与CUDA运行时原理解析：分层调用链、版本兼容与锁页异步机制/image.webp>)
 
@@ -111,7 +111,7 @@ flowchart TD
 | **`/dev/nvidiactl`与`nvidia0~7`** | `Linux`字符设备 | `/dev/nvidiactl`负责全局控制，`/dev/nvidia0~7`一一对应机内`8`张物理显卡（容器按需挂载） |
 | **`/dev/nvidia-caps/*`** | 硬件能力切片节点 | 开启`MIG`物理拆卡后，通过该目录下的能力设备文件对不同子卡实例实施内核级访问隔离 |
 
-## Driver API对比Runtime API与多版本兼容治理
+## Driver与Runtime API对比及版本兼容
 
 ![破除CUDA版本迷雾与跨代二进制兼容指南：辨析nvidia-smi、nvcc与torch.version.cuda三重版本、驱动向后与次版本兼容红绿灯速查，以及SASS机器码与PTX中间码JIT即时编译原理](<assets/GPU驱动与CUDA运行时原理解析：分层调用链、版本兼容与锁页异步机制/image-1.webp>)
 

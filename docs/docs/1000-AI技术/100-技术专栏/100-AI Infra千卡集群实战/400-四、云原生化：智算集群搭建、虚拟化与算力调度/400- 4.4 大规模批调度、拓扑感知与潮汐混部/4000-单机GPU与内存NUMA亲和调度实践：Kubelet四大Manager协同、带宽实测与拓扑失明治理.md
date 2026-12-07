@@ -79,7 +79,7 @@ flowchart TB
 | **`topologyManagerScope`** | `container`（逐容器独立对齐）对比`pod`（整`Pod`所有容器打包合并对齐） | **统一选`"pod"`**，确保主推理/训练容器与共享内存辅助容器落在同一`NUMA`域 |
 | **`memoryManagerPolicy`** | `"None"`（不锁内存节点）对比`"Static"`（通过`cgroups cpuset.mems`硬锁本地`NUMA`物理内存页） | 切分推理与`KV`卸载池选**`"Static"`**，并务必跨双`Socket`对称配置`reservedMemory` |
 
-## 开启GPU NUMA对齐的隐形深坑与拓扑失明治理
+## GPU NUMA对齐的隐形深坑与拓扑失明治理
 
 开启节点侧`Topology Manager (restricted)`与`Memory Manager (Static)`后，紧接着就会撞上分布式调度中最臭名昭著的控制面陷阱——**中心调度器“拓扑失明”引发的`TopologyAffinityError`准入风暴**，以及另外三类单机容量深坑：
 

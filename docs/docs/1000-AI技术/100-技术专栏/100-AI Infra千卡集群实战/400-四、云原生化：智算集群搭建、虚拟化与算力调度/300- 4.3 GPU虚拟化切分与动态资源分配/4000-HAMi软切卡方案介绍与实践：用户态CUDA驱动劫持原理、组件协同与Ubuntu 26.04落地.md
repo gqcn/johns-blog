@@ -25,7 +25,7 @@ last_update:
   date: "2026-12-03"
 ---
 
-## 通用PCIe与国产卡切分盲区：为什么选择HAMi
+## PCIe与国产卡盲区：为何选择HAMi
 
 ![CNCF HAMi用户态API拦截型vGPU全景：涵盖用户态对比内核态虚拟化取舍、HAMi四组件调度与挂载架构、libvgpu.so劫持198个CUDA驱动符号机理及Ubuntu 26.04按MB级软切卡实践](<assets/HAMi软切卡方案介绍与实践：用户态CUDA驱动劫持原理、组件协同与Ubuntu 26.04落地/image.webp>)
 
@@ -59,7 +59,7 @@ last_update:
 3. **`hami-device-plugin`（虚拟设备注册与挂载插件）**：在每台切卡节点向`Kubelet`注册可超分的逻辑虚拟槽位（默认`deviceSplitCount: 10`，即单张物理卡最多同时承载`10`个切分容器）；容器拉起时读取`Pod Annotation`锁定的目标物理卡，自动将核心拦截库**`libvgpu.so`**挂载进容器并写入`/etc/ld.so.preload`，同时下发`CUDA_DEVICE_MEMORY_LIMIT`与`CUDA_DEVICE_SM_LIMIT`环境变量（配套内置的`vGPUmonitor`同步采集每个切分容器的真实显存与算力指标暴露给`Prometheus`）。
 4. **`HAMi-core`（`libvgpu.so`容器内沙盒引擎）**：驻留于业务进程用户态空间，对每一次显存分配与算子下发执行毫秒级记账守门，并伪装容器内`nvidia-smi`视图。
 
-## HAMi-core原理：为什么劫持Driver API而非Runtime API
+## HAMi-core：劫持Driver API而非Runtime
 
 初次审视用户态劫持方案时，一个最关键的底层追问是：“`PyTorch`或推理引擎常常把`CUDA Runtime`（`libcudart`）静态编译进二进制产物里；如果业务镜像不走动态库`libcudart.so`，`LD_PRELOAD`岂不是彻底失效被绕过了？”
 

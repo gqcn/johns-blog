@@ -456,7 +456,7 @@ ethtool -S rail0 | grep -E "prio3_pause|cnp|out_of_buffer|rx_discards_phy"
 | **`prio3_pause`暴涨但`cnp`恒为`0`** | **严重配置失配** | 交换机`ECN`水线未启或网卡`roce_np/rp`未开，全网靠`PFC`硬顶，随时诱发死锁 |
 | **`rx_out_of_buffer`或`rx_discards_phy`持续大于`0`** | **真实物理丢包** | 网卡`PCIe`侧收包拥堵（排查`BIOS IOMMU / ACS`或跨`NUMA`），或联调网络团队查交换机`Headroom`不足 |
 
-## InfiniBand路线：子网管理、硬件分区与SHARP加速
+## IB路线：子网管理、硬件分区与SHARP加速
 
 若集群采用原生`InfiniBand`架构，硬件底层的信用机制已天然消除了拥塞丢包，日常软件运维重心随之转向**高可用子网管理器（`SM`）**、**`PKey`硬件多租户分区**以及**`SHARP`网内硬件归约加速**三大环节。
 

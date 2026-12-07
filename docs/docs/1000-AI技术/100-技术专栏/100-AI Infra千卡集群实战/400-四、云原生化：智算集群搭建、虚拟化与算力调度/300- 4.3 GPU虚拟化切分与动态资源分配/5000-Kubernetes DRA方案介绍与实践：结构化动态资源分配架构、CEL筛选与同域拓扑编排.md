@@ -28,7 +28,7 @@ last_update:
   date: "2026-12-03"
 ---
 
-## 传统Device Plugin的三大结构性天花板
+## 传统Device Plugin的三大天花板
 
 ![Kubernetes v1.35稳定版DRA动态资源分配全景：剖析传统Device Plugin整数计数与两阶段选卡缺陷、类比PVC拆解四大DRA核心原语与CDI零钩子注入链路，并基于Ubuntu 26.04落地CEL属性过滤、同NUMA对齐与多容器共卡实战](<assets/Kubernetes DRA方案介绍与实践：结构化动态资源分配架构、CEL筛选与同域拓扑编排/image.webp>)
 
@@ -111,7 +111,7 @@ sequenceDiagram
 | **`MB`级任意软切分** | 不支持 | **原生核心强项（全卡型通用）** | 依赖厂商驱动实现（支持`MIG`、`MPS`与时间片参数化） |
 | **千卡集群演进定位** | 存量整卡与静态`MIG`稳态基线 | **通用`PCIe`与国产`NPU`软切分主力** | **新一代异构算力、精细拓扑对齐与多容器共卡统一标准** |
 
-## 基于Ubuntu 26.04部署NVIDIA DRA驱动实践
+## Ubuntu 26.04部署NVIDIA DRA驱动实践
 
 得益于我们在前序章节构建的**`Ubuntu 26.04 LTS` + `Kubernetes v1.35.0`（`resource.k8s.io/v1`稳定版已默认激活）+ `containerd 2.x`（已开启`enable_cdi = true`容器设备接口标准）**现代化基线，现在无需手工修改任何`kube-apiserver`特性门控参数，即可直接部署官方`NVIDIA DRA Driver`（`nvidia-dra-driver-gpu`）！
 
@@ -148,7 +148,7 @@ kubectl get resourceslice -l kubernetes.io/hostname=gpu-node-dra-01
 
 执行`kubectl get resourceslice -o yaml`抽查该节点上报的`ResourceSlice`对象，可以看到`gpu-0`至`gpu-7`每一张物理显卡的精确显存容量（`memory`）、架构代际（`architecture`）、驱动版本以及标准化的`resource.kubernetes.io/numaNode`和`resource.kubernetes.io/pcieRoot`拓扑坐标，已经毫无保留地呈现在中心调度器面前！
 
-## 声明式编排实战：CEL筛选、同域对齐与多Pod共享单卡
+## 编排实战：CEL筛选、同域对齐与多Pod共享
 
 下面通过两个传统`Device Plugin`无法原生实现的典型生产场景，实测`DRA v1`在硬件属性过滤、跨设备拓扑对齐以及多任务`Pod`按需共享单卡上的编排威力。
 

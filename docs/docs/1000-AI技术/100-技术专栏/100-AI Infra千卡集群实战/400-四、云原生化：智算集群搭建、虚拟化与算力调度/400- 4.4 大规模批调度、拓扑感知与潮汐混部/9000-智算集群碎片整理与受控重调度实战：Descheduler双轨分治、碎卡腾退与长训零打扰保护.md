@@ -25,7 +25,7 @@ last_update:
   date: "2026-12-03"
 ---
 
-## 为什么有了Binpack依然会满地碎卡：运行态漂移困局
+## Binpack为何防不住运行态碎卡漂移
 
 ![智算集群碎片整理与受控重调度实战全景：串联任务生命周期交替引发的碎卡残局与混部滞留漂移、HighNodeUtilization对比LowNodeUtilization选型红线、Descheduler训推双Profile隔离架构及四道防震荡安全阀门](<assets/智算集群碎片整理与受控重调度实战：Descheduler双轨分治、碎卡腾退与长训零打扰保护/image.webp>)
 
@@ -42,7 +42,7 @@ flowchart LR
 
 要自动收拾这两类运行期残局，必须引入官方重调度组件**`Kubernetes Descheduler`**——它本身不负责给`Pod`选新节点，而是周期性扫描存量违背最优排布状态的`Pod`，通过`Eviction API`（驱逐接口）安全终止旧副本，触发上层控制器补建新`Pod`并交由调度器重新落位。
 
-## 插件选型头号深坑：HighNodeUtilization对比LowNodeUtilization
+## 插件深坑：High与LowNodeUtilization辨析
 
 在智算集群配置`Descheduler`之前，必须先跨过一个名字极具迷惑性、在生产事故中踩坑率最高的插件选型陷阱——**合并碎卡究竟该开`LowNodeUtilization`还是`HighNodeUtilization`**？
 
@@ -97,7 +97,7 @@ flowchart TB
 3. **在线软亲和归位不伤稳态底盘**：`online-inference-governance`启用`RemovePodsViolatingNodeAffinity`并限定检测`preferredDuringSchedulingIgnoredDuringExecution`——只有当`Pod`当前滞留在`hybrid`混部池、**且`inference`首选主场池此刻确实空出了能塞下它的节点（由`nodeFit: true`联合保障）**时，才会温和触发迁回主场，配合`PDB`（`minAvailable: 75%`）确保线上流量平稳无感。
 4. **单节点限流与低峰期巡检频率控制**：设置`maxNoOfPodsToEvictPerNode: 2`与`maxNoOfPodsToEvictPerNamespace: 4`控制单轮爆炸半径，巡检周期设为`15 ~ 30`分钟一次，防止并发拉起过多大模型容器挤占镜像与存储带宽。
 
-## Ubuntu 26.04部署双Profile受控Descheduler实战
+## 双Profile受控Descheduler部署实战
 
 下面我们在`Ubuntu 26.04 LTS`（`Kubernetes v1.35`）管理节点通过官方`Helm Chart`落地这套训推双轨隔离的`Descheduler`配置，并通过干跑预演（`--dry-run`）与真实碎卡腾退验证闭环效果。
 

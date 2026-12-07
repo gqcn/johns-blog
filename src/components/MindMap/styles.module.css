@@ -260,15 +260,23 @@
 
 /* ==================== 内联画布与树形连线 ==================== */
 
-/* 图谱随页面增高，向下滚动查看后续内容；标题单行超出时仅横向滚动 */
+/* 图谱随页面增高，滚动条可看完整列表；左键拖动时图谱在点阵背景中跟着指针移动 */
 .inlineViewport {
   width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
+  overscroll-behavior-x: contain;
   padding: 18px 16px 22px;
+  cursor: grab;
+  touch-action: pan-y;
   background-color: #ffffff;
   background-image: radial-gradient(circle, #e5e7eb 1px, transparent 1px);
   background-size: 20px 20px;
+}
+
+.inlineViewportDragging,
+.inlineViewportDragging * {
+  cursor: grabbing !important;
 }
 
 .treeCanvas {

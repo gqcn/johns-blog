@@ -33,7 +33,7 @@ last_update:
   date: "2026-11-29"
 ---
 
-## 为什么配齐顶级硬件仍会被“主机内存中转税”拖垮
+## 为何顶级硬件会被“内存中转税”拖垮
 
 ![GPUDirect零拷贝通信技术全景：告别主机内存中转税，贯通P2P机内卡间直通、RDMA跨机显存直通（nvidia-peermem与DMA-BUF）及GDS存储直通](<assets/GPUDirect零拷贝通信技术深度解析：P2P卡间直通、RDMA显存直通与GDS存储直通/image.webp>)
 
@@ -84,7 +84,7 @@ flowchart TD
 
 下面我们按“先机内卡间、再跨机网络、最后落盘存储”的逻辑顺序，逐一拆解三大技术的运作机理、适用边界与隐蔽排障点。
 
-## 机内卡间直通：GPUDirect P2P架构与BIOS避坑指南
+## 机内直通：GPUDirect P2P架构与BIOS避坑
 
 当模型的不同分片装在同一台服务器的`GPU 0`与`GPU 1`上时，两张卡每算半层就要交换中间激活值，担纲这一重任的正是**`GPUDirect P2P`（`Peer-to-Peer`，点对点直通）**。
 
@@ -142,7 +142,7 @@ flowchart TD
 在非虚拟机形态的裸金属智算节点（含运行在其上的`Kubernetes`容器集群）中，务必在`BIOS`关闭`VT-d / IOMMU`（或在内核启动参数追加`iommu=off`），并通过`lspci -vvv | grep -i acsctl`确认关键`PCIe`桥接器下的`SrcValid`与`ReqRedir`均处于关闭（`-`）状态。
 :::
 
-## 跨机网络直通：GPUDirect RDMA原理与驱动演进
+## 跨机直通：GPUDirect RDMA原理与驱动演进
 
 当训练与推理规模跨出单台八卡机、迈向百机千卡集群时，跨节点通信便成为决定集群扩展效率的生死线。此时登场的核心武器正是**`GPUDirect RDMA`（简称`GDR`）**。
 
@@ -241,7 +241,7 @@ flowchart TD
 
 > **工程落地前提**：启用`IBGDA`不仅要求硬件层面支持`GPU`与`ConnectX`网卡之间的直接`MMIO`映射（如`ConnectX-6 / ConnectX-7`及配套`DOCA-OFED`），还需在`NVIDIA`驱动层开启`EnableStreamMemOps=1`与`RegistryDwords="PeerMappingOverride=1;"`等内核模块参数，并由`NVSHMEM`或`DeepEP`等支持`GPU-initiated networking`的通信库接管队列调度。
 
-## 存储直通加速：GPUDirect Storage架构与全闪吞吐释放
+## 存储直通：GPUDirect Storage与全闪吞吐
 
 解决了机内卡间（`P2P`）与跨机网络（`GDR`）之后，整座千卡算力底座还剩最后一块高频数据搬运短板——**`GPU`显存与底层高速存储之间的读写通路**，这正是**`GPUDirect Storage`（简称`GDS`）**的主战场。
 
@@ -282,7 +282,7 @@ flowchart TD
 - **`GDS`不会淘汰主机锁页内存**：`GDS`仅适用于“从存储读出来就能直接喂给`GPU`计算”的原始二进制块（如模型权重、分片`Checkpoint`）。对于磁盘上仍需`CPU`解压、解码、分词、做数据增强与动态组批的训练样本，以及在主机内存与显存间直接交换的`Offload`场景，数据仍须经由**主机锁页内存**高速供数；且当存储条件不满足触发兼容回退时，`GDS`底层也会自动借用主机锁页缓冲池中转。
 :::
 
-## 生产环境GPUDirect全链路核验与静默回退排查
+## GPUDirect全链路核验与静默回退排查
 
 在分布式系统工程中，“报错退出”往往不可怕，最可怕的是**“静默回退（`Silent Fallback`）”**——当拓扑跨了`NUMA`、缺少内核模块或容器锁页内存（`MEMLOCK`）配额不足时，`NCCL`与`cuFile`为了保活作业，常常会自动退回慢速主机内存中转路径，表面毫无报错，实则让千万级硬件集群损失`30% ~ 70%`的通信与`I/O`效率。
 

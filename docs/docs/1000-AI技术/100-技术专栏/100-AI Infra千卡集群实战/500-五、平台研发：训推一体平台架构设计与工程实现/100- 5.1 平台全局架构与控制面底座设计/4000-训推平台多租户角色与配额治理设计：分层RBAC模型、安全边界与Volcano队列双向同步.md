@@ -146,7 +146,7 @@ flowchart TB
 | **数据面动态算力引擎** | 集群级`Volcano Queue`（层级或资源池正交划分） | 训练作业、开发工作台与混部集群推理服务统一由控制面强制注入`schedulerName: volcano`与队列归属注解（独立纯无状态推理专群则由控制面按库表配额硬约束`maxReplicas`上限） |
 | <span style={{whiteSpace: 'nowrap'}}><strong>命名空间静态防爆护栏</strong></span> | 收口`RBAC` + 一次性纯对象数`ResourceQuota` | 仅在工作空间`Namespace`首次创建时静态限制`count/pods`、`count/secrets`、`persistentvolumeclaims`等API对象总数防止异常脚本打爆`etcd`，**绝不声明任何`GPU/CPU/Memory`算力限额** |
 
-## 事务发件箱与Server-Side Apply双向同步参考实现
+## 事务发件箱与Server-Side Apply双向同步
 
 由于控制面关系型数据库事务与远端多集群`Kubernetes APIServer`调用无法纳入同一个分布式`2PC`事务，管理员修改配额时采用**事务发件箱（`Transactional Outbox`）正向`Server-Side Apply`幂等调谐 + 裁剪版`Informer`反向水位回写自愈**的三阶段闭环：
 

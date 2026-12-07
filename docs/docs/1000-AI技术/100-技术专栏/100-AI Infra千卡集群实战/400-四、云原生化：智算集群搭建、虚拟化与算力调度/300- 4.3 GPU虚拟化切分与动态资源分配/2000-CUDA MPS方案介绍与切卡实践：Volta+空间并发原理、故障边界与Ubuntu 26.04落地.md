@@ -25,7 +25,7 @@ last_update:
   date: "2026-12-03"
 ---
 
-## 为什么小模型并发推理需要CUDA MPS
+## 小模型并发为何需要CUDA MPS
 
 ![CUDA MPS并发共享与切卡实战全景：对比时间片串行切换与SM空间真并发差异、拆解Volta+硬件工作队列直通架构与配额参数、划清同卡FAULT故障传染红线并落地Ubuntu 26.04切卡验证](<assets/CUDA MPS方案介绍与切卡实践：Volta+空间并发原理、故障边界与Ubuntu 26.04落地/image.webp>)
 

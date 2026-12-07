@@ -1,7 +1,7 @@
 
 # Markdown文档编写要求
 
-编写时遵循指示文件：`.agents/instructions/doc-format.instructions.md`
+编写时遵循指示文件，文件路径：`.agents/instructions/doc-format.instructions.md`
 
 # 终端交互的内容展示要求
 

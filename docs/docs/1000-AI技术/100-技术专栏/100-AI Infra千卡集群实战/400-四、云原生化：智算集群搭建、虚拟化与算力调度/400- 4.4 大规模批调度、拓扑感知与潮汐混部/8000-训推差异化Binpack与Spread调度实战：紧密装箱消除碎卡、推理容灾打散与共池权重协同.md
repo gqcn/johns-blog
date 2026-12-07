@@ -24,7 +24,7 @@ last_update:
   date: "2026-12-03"
 ---
 
-## 为什么节点打分严禁全集群一刀切：训紧推散分野
+## 节点打分严禁一刀切：训紧推散分野
 
 ![训推差异化Binpack与Spread调度实战全景：对比离线碎卡任务紧密装箱留整机与在线推理多副本跨机柜打散保容灾的场景分野、拆解Volcano加权装箱打分公式与双层推理打散约束及共池权重协同实战](<assets/训推差异化Binpack与Spread调度实战：紧密装箱消除碎卡、推理容灾打散与共池权重协同/image.webp>)
 
@@ -94,7 +94,7 @@ flowchart LR
 | **同服务跨主机防堆叠** | `topologySpreadConstraints`（`topologyKey: kubernetes.io/hostname`、`maxSkew: 1`、`whenUnsatisfiable: DoNotSchedule`） | 硬性禁止同一在线服务的多个副本落入同一物理节点（当副本数超过可用节点数时改为`ScheduleAnyway`退化为尽量平铺），将单机宕机爆炸半径压至最低 |
 | **跨在线服务软反亲和** | `podAntiAffinity`（`preferredDuringSchedulingIgnoredDuringExecution`，匹配`ai.infra/workload-type: online-inference`） | 在不同大模型服务之间主动错开物理宿主机，摊平全池的`CPU`分词预处理、`DDR5`内存通道与业务网卡吞吐水位，显著稳住高并发`P99 TTFT`尾延迟 |
 
-## 破解共池冲突：统一Volcano实例下的“训紧推散”协同实战
+## 破解共池冲突：Volcano训紧推散协同实战
 
 当我们采用同一个`Volcano`调度器实例同时纳管离线训练、交互开发与在线推理（尤其是前文刚刚落地的`inference + hybrid + training`三池混部体系）时，会迎面撞上一个极具代表性的工程矛盾：
 

@@ -342,14 +342,15 @@
           "children": [
             {
               "id": "a5-1-1",
-              "title": "37 | LLMOps平台全景与全局架构边界：四大物料闭环、三大建设路线与异构负载契约",
-              "summary": "梳理LLMOps围绕四大核心物料运转的全链路业务闭环，对比开源全栈套件、GitOps拼装与自研控制面加云原生底座三大建设路线，拆解五类异构负载画像并确立存储状态分离、资源形状隔离、双平面正交与不可变收口编排四条全局契约。",
-              "href": "/ai/thousand-gpu-cluster/llmops-panorama-and-distributed-task-execution-lifecycle"
+              "title": "37 | LLMOps平台全景与全局架构设计：双轨协同边界、建设路线选型与全栈组件基线",
+              "summary": "梳理LLMOps围绕四大核心物料运转的全链路业务闭环，厘清LLMOps与DevOps双轨并行协同机制、四大工程分工域与两大公共解耦底座（资产中心与双隔离推理集群），对比三大平台建设路线，并绘出五平面全栈服务依赖架构图与开源组件生产版本基线。",
+              "href": "/ai/thousand-gpu-cluster/llmops-panorama-and-distributed-task-execution-lifecycle",
+              "featured": true
             },
             {
               "id": "a5-1-2",
-              "title": "38 | 企业级训推一体平台全局架构设计：全栈组件基线、大仓模块化与高可用控制面",
-              "summary": "绘出全栈服务与开源组件依赖全景并锁定生产选型版本基线，阐述摒弃碎片化多仓微服务而采用统一大仓（Monorepo）模块化架构赋能AI Agent自闭环研发的工程机制，明确各核心子平台的纯粹职责与契约边界，并落地基于数据库服务端时间与fencing_token的轻量选主高可用控制面。",
+              "title": "38 | 训推平台控制面大仓与高可用设计：Monorepo模块解耦、防退化守则与轻量租约选主",
+              "summary": "阐述摒弃碎片化多仓微服务而采用统一大仓（Monorepo）模块化架构赋能AI Agent自闭环研发的工程机制，划清七大核心业务域的纯粹职责与单向显式契约边界，确立按需启停与防N+1查询等四大防退化守则，并落地基于GoFrame ORM通用租约锁、轻量选主与gcron主从分治的高可用控制面。",
               "href": "/ai/thousand-gpu-cluster/enterprise-ai-platform-global-architecture-and-monorepo",
               "featured": true
             },

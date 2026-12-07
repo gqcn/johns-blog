@@ -25,7 +25,7 @@ last_update:
   date: "2026-12-03"
 ---
 
-## 多租户强SLA场景为什么首选硬件MIG
+## 多租户强SLA为何首选硬件MIG
 
 ![NVIDIA MIG硬件物理拆卡与排障全景：涵盖硅片级Sys Pipe至HBM全通路物理隔离、GI与CI两级模型及Mixed非对称混拆实战、Kubelet与NVML锁死连环阻塞源码排障及三大运维红线](<assets/MIG物理拆卡方案介绍与切卡实践：芯片级全通路隔离、Mixed混拆与NVML阻塞排障/image.webp>)
 

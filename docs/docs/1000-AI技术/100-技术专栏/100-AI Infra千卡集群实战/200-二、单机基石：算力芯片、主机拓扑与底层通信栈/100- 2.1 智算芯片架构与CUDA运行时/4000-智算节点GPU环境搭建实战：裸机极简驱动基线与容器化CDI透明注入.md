@@ -24,7 +24,7 @@ last_update:
   date: "2026-11-30"
 ---
 
-## 生产智算节点的交付原则：从“依赖泥潭”到极简基线
+## 节点交付：从依赖泥潭到极简基线
 
 ![智算节点GPU环境搭建实战全景：Ubuntu 26.04裸机极简开源驱动交付与版本双锁定、Persistence Mode与五信号巡检、NVIDIA Container Toolkit与CDI声明式透明注入及GPU Operator规模化混合策略](<assets/智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入/image.webp>)
 
@@ -40,7 +40,7 @@ last_update:
 
 以下全部实操步骤均以**`Ubuntu 26.04 LTS`（代号`Resolute Raccoon`，默认搭载`Linux 7.0`内核）**八卡裸金属服务器为例，一步步给出可直接复用的命令与配置文件，建立干净稳健的裸机基线并完成容器化透明注入验收。
 
-## 裸机驱动极简交付：自检、开源内核模块与版本双锁定
+## 裸机驱动交付：自检、开源模块与版本双锁定
 
 ![智算裸机极简基线交付与nvidia-smi五信号巡检图鉴：宿主机只装驱动与Container Toolkit、三大装机避坑要点、Persistence Mode常驻对比及Persistence-M/Perf/Memory/ECC/MIG五大巡检信号灯](<assets/智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入/image-1.webp>)
 
@@ -239,7 +239,7 @@ flowchart LR
 
 这样一来，假设调度器只把`0`号卡分给容器A、把`1`号卡分给容器B，那么容器A的`/dev`目录下就**物理上只存在`/dev/nvidia0`**，完全看不见也摸不着旁边的其他`7`张卡，实现了内核设备级的严密多租户隔离。
 
-## Ubuntu 26.04容器运行时CDI配置与多版本验证实操
+## Ubuntu 26.04容器CDI配置与多版本验证
 
 下面在已完成驱动基线的`Ubuntu 26.04 LTS`宿主机上，完整走一遍从安装工具包、生成`CDI`清单、配置`Docker / containerd`到单机多版本验证的全部操作。
 
@@ -401,7 +401,7 @@ docker run --rm \
 3. `memlock: unlimited`，确认锁页内存上限已放开；
 4. `/dev/shm`容量显示为`16G`，不会触发`PyTorch DataLoader`的`Bus error`。
 
-## 规模化集群延伸：宿主机预装驱动对比GPU Operator
+## 规模化延伸：宿主机预装对比GPU Operator
 
 当集群规模从单台服务器扩大到上百台千卡`Kubernetes`节点时，生产环境通常会引入云原生组件**`NVIDIA GPU Operator`**，将驱动、持久化服务、`Container Toolkit / CDI`、设备上报插件与`DCGM`监控统一纳入声明式运维体系。其中最常遇到的一个架构选型问题是：**到底应该像前文那样直接在宿主机预装驱动，还是改用`GPU Operator`内置的驱动容器镜像（`Driver Container`）自动下发驱动**？两者核心差异如下：
 
