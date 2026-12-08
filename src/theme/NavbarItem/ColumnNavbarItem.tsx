@@ -1,11 +1,11 @@
 import React from 'react';
 import clsx from 'clsx';
 import DefaultNavbarItem from '@theme/NavbarItem/DefaultNavbarItem';
-import {thousandGpuSidebarId} from '@site/src/thousandGpuColumn';
 import {
-  thousandGpuColumnHomeHref,
-  useEffectiveSidebarName,
-} from '@site/src/sidebarContext';
+  thousandGpuHomePath,
+  thousandGpuSidebarId,
+} from '@site/src/thousandGpuColumn';
+import {useEffectiveSidebarName} from '@site/src/sidebarContext';
 import {SectionLabel} from './sectionLabel';
 
 type Props = {
@@ -27,7 +27,7 @@ export default function ColumnNavbarItem({
       label={
         <SectionLabel name="cluster" text={label ?? 'AI Infra千卡集群实战'} />
       }
-      to={thousandGpuColumnHomeHref}
+      to={thousandGpuHomePath}
       className={clsx('navbar-column-link', className)}
       isActive={() => active}
     />

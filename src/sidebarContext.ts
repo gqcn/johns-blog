@@ -9,14 +9,22 @@ import {
 import {useLocation} from '@docusaurus/router';
 import {isSamePath} from '@docusaurus/theme-common/internal';
 import {
+  MAIN_SIDEBAR_QUERY_VALUE,
+  SIDEBAR_PENDING_DATASET_KEY,
+  SIDEBAR_QUERY_KEY,
+  mainSidebarId,
+} from './sidebarConstants';
+import {
   thousandGpuDocIdPrefix,
-  thousandGpuHomePath,
   thousandGpuSidebarId,
 } from './thousandGpuColumn';
 
-export const mainSidebarId = 'mainSidebar';
-export const SERIES_QUERY_KEY = 'series';
-export const SERIES_PENDING_DATASET_KEY = 'seriesSidebarPending';
+export {
+  MAIN_SIDEBAR_QUERY_VALUE,
+  SIDEBAR_PENDING_DATASET_KEY,
+  SIDEBAR_QUERY_KEY,
+  mainSidebarId,
+};
 
 function detectInitialClientQueryReady(): boolean {
   if (!ExecutionEnvironment.canUseDOM) {
@@ -46,16 +54,15 @@ export function useClientQueryReady(): boolean {
   return useContext(ClientQueryReadyContext);
 }
 
-const SIDEBAR_ID_TO_SERIES_VALUE: Record<string, string> = {
-  [thousandGpuSidebarId]: '1',
+const SIDEBAR_ID_TO_QUERY_VALUE: Record<string, string> = {
+  [mainSidebarId]: MAIN_SIDEBAR_QUERY_VALUE,
 };
 
-const SERIES_VALUE_TO_SIDEBAR_ID: Record<string, string> = {
-  '1': thousandGpuSidebarId,
+const QUERY_VALUE_TO_SIDEBAR_ID: Record<string, string> = {
+  [MAIN_SIDEBAR_QUERY_VALUE]: mainSidebarId,
+  [mainSidebarId]: mainSidebarId,
   [thousandGpuSidebarId]: thousandGpuSidebarId,
 };
-
-export const thousandGpuColumnHomeHref = `${thousandGpuHomePath}?${SERIES_QUERY_KEY}=${SIDEBAR_ID_TO_SERIES_VALUE[thousandGpuSidebarId]}`;
 
 export type SidebarTreeItem = {
   type: string;
@@ -76,8 +83,14 @@ export function normalizeDocPath(pathname: string): string {
   if (!trimmed) {
     return '/';
   }
+  let decoded = trimmed;
+  try {
+    decoded = decodeURIComponent(trimmed);
+  } catch {
+    decoded = trimmed;
+  }
   const withoutTrailing =
-    trimmed.length > 1 && trimmed.endsWith('/') ? trimmed.slice(0, -1) : trimmed;
+    decoded.length > 1 && decoded.endsWith('/') ? decoded.slice(0, -1) : decoded;
   return withoutTrailing.toLowerCase();
 }
 
@@ -89,7 +102,7 @@ export function queryValueToSidebarId(value: string | null): string | undefined 
   if (!normalized) {
     return undefined;
   }
-  return SERIES_VALUE_TO_SIDEBAR_ID[normalized];
+  return QUERY_VALUE_TO_SIDEBAR_ID[normalized];
 }
 
 export function getRequestedSidebarId(search: string): string | undefined {
@@ -97,19 +110,22 @@ export function getRequestedSidebarId(search: string): string | undefined {
     return undefined;
   }
   const params = new URLSearchParams(search);
-  return queryValueToSidebarId(params.get(SERIES_QUERY_KEY));
+  return queryValueToSidebarId(params.get(SIDEBAR_QUERY_KEY));
 }
 
 /**
  * Whether `doc` is reachable inside `sidebarId`.
- * All docs in `docs/` default to `mainSidebar`, while docs under
- * `thousandGpuDocsDir` also belong to `thousandGpuSidebar`.
+ * Column docs default to their column sidebar (e.g. `thousandGpuSidebar`),
+ * while also belonging to `mainSidebar` (all docs under `docs/`).
  */
 export function docBelongsToSidebar(
   doc: Pick<GlobalDoc, 'id' | 'sidebar'>,
   sidebarId: string,
 ): boolean {
   if (doc.sidebar === sidebarId) {
+    return true;
+  }
+  if (sidebarId === mainSidebarId && doc.id.startsWith('docs/')) {
     return true;
   }
   if (
@@ -187,9 +203,9 @@ function splitUrl(href: string): {pathname: string; search: string; hash: string
 }
 
 /**
- * Append `?series=1` (or future column slug) when an internal link rendered
- * inside a column sidebar points to a doc belonging to that column. Normal
- * sections (`mainSidebar`) always keep clean URLs without query parameters.
+ * Append `?sidebar=main` when an internal link rendered inside a normal section
+ * (`mainSidebar`) points to a doc whose default sidebar is a dedicated column
+ * sidebar. Column pages always keep clean URLs without query parameters.
  */
 export function decorateHrefForSidebar(
   href: string | undefined,
@@ -204,8 +220,8 @@ export function decorateHrefForSidebar(
   ) {
     return href;
   }
-  const seriesValue = SIDEBAR_ID_TO_SERIES_VALUE[currentSidebarId];
-  if (!seriesValue) {
+  const queryValue = SIDEBAR_ID_TO_QUERY_VALUE[currentSidebarId];
+  if (!queryValue) {
     return href;
   }
   const {pathname, search, hash} = splitUrl(href);
@@ -223,10 +239,10 @@ export function decorateHrefForSidebar(
     return href;
   }
   const params = new URLSearchParams(search);
-  if (params.has(SERIES_QUERY_KEY)) {
+  if (params.has(SIDEBAR_QUERY_KEY)) {
     return href;
   }
-  params.set(SERIES_QUERY_KEY, seriesValue);
+  params.set(SIDEBAR_QUERY_KEY, queryValue);
   return `${pathname}?${params.toString()}${hash}`;
 }
 

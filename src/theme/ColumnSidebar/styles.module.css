@@ -19,20 +19,9 @@
 
 .frame :global(.menu__link),
 .mobileFrame :global(.menu__link) {
-  align-items: flex-start;
   height: auto;
   border-radius: 8px;
   line-height: 1.45;
   white-space: normal;
   text-wrap: pretty;
-}
-
-.frame :global(.menu__list-item-collapsible),
-.mobileFrame :global(.menu__list-item-collapsible) {
-  align-items: flex-start;
-}
-
-.frame :global(.menu__caret),
-.mobileFrame :global(.menu__caret) {
-  margin-top: 0.2rem;
 }

@@ -5,7 +5,7 @@ import Layout from '@theme-original/Layout';
 import type LayoutType from '@theme/Layout';
 import {
   ClientQueryReadyContext,
-  SERIES_PENDING_DATASET_KEY,
+  SIDEBAR_PENDING_DATASET_KEY,
   getInitialClientQueryReady,
   markClientQueryReady,
 } from '@site/src/sidebarContext';
@@ -23,7 +23,7 @@ export default function LayoutWrapper(props: Props): JSX.Element {
       setClientQueryReady(true);
       return;
     }
-    delete document.documentElement.dataset[SERIES_PENDING_DATASET_KEY];
+    delete document.documentElement.dataset[SIDEBAR_PENDING_DATASET_KEY];
   }, [clientQueryReady]);
 
   return (

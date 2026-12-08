@@ -300,24 +300,24 @@ html[data-theme='dark'] .header-linapro-link:before {
   margin-top: 0.15rem;
   margin-left: 0.4rem;
   padding-left: 0.45rem;
-  border-left: 1px solid rgba(59, 91, 134, 0.25);
+  border-left: 1px solid rgba(59, 91, 134, 0.05);
 }
 
 html[data-theme='dark'] .theme-doc-sidebar-menu.menu__list .menu__list {
-  border-left-color: rgba(148, 163, 184, 0.28);
+  border-left-color: rgba(148, 163, 184, 0.06);
 }
 
 /*
- * 专栏页通过 `?series=1` 在客户端切换到独立侧边栏，而静态预渲染 HTML 默认输出
- * 站点主侧边栏。在水合切换完成前隐藏待替换的侧边栏与面包屑内容（保留占位尺寸，
- * 避免布局抖动），防止刷新时先闪现展开的主目录再折叠。
+ * 专栏文章静态预渲染 HTML 默认输出独立专栏侧边栏；从普通栏目进入时通过
+ * `?sidebar=main` 在客户端切换到站点主侧边栏。在水合切换完成前隐藏待替换的
+ * 侧边栏与面包屑内容（保留占位尺寸，避免布局抖动），防止刷新时先闪现专栏目录。
  */
-html[data-series-sidebar-pending='1'] #docs-sidebar .menu,
-html[data-series-sidebar-pending='1'] .theme-doc-breadcrumbs {
+html[data-sidebar-override-pending='1'] #docs-sidebar .menu,
+html[data-sidebar-override-pending='1'] .theme-doc-breadcrumbs {
   visibility: hidden;
 }
 
-html[data-series-sidebar-pending='1'] .navbar-column-link.navbar__link--active {
+html[data-sidebar-override-pending='1'] .navbar-column-link.navbar__link--active {
   color: var(--ifm-navbar-link-color);
 }
 

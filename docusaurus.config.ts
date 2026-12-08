@@ -7,7 +7,12 @@ import { themes as prismThemes, type PrismTheme } from 'prism-react-renderer';
 import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly';
 import remarkCjkFriendlyGfmStrikethrough from 'remark-cjk-friendly-gfm-strikethrough/parseOnly';
 import { sidebarItemsGenerator } from './sidebars-base-components';
-import { thousandGpuSidebarId } from './src/thousandGpuColumn';
+import {
+  MAIN_SIDEBAR_QUERY_VALUE,
+  SIDEBAR_PENDING_DATASET_KEY,
+  SIDEBAR_QUERY_KEY,
+  mainSidebarId,
+} from './src/sidebarConstants';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { buildSitemapMetadata } = require('./src/plugins/article-dates.js');
 
@@ -89,7 +94,7 @@ const config: Config = {
     {
       tagName: 'script',
       attributes: {},
-      innerHTML: `(function(){try{var s=new URLSearchParams(window.location.search).get('series');if(s==='1'||s==='${thousandGpuSidebarId}'){document.documentElement.dataset.seriesSidebarPending='1';}}catch(e){}})();`,
+      innerHTML: `(function(){try{var s=new URLSearchParams(window.location.search).get('${SIDEBAR_QUERY_KEY}');if(s==='${MAIN_SIDEBAR_QUERY_VALUE}'||s==='${mainSidebarId}'){document.documentElement.dataset.${SIDEBAR_PENDING_DATASET_KEY}='1';}}catch(e){}})();`,
     },
     {
       tagName: 'script',
