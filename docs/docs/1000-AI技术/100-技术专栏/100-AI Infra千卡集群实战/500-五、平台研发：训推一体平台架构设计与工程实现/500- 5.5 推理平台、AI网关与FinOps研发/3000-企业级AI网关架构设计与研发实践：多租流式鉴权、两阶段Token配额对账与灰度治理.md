@@ -28,7 +28,7 @@ last_update:
 
 ![企业级AI网关架构设计与研发实践全景：剖析传统API网关在流式Token场景下的四大错配，对比Envoy AI Gateway、Higress、LiteLLM与Bifrost选型，详解多租虚拟API Key、两阶段Token预扣对账、断连级联取消与灰度发布](<assets/企业级AI网关架构设计与研发实践：多租流式鉴权、两阶段Token配额对账与灰度治理/image.webp>)
 
-在完成了[分离式与多机分布式推理系统研发](/ai/thousand-gpu-cluster/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling)后，集群内部已经运行着高弹性的无状态推理服务池。然而，当平台需要将这些模型通过标准`OpenAI / Anthropic`兼容接口暴露给公司内数十个业务团队与外部应用调用时，如果直接在最前面挡一层传统的`NGINX`或普通微服务`API`网关，立刻就会遭遇四类致命错配：
+在完成了[分离式与多机分布式推理系统研发](/ai/thousand-gpu-cluster/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling)后，集群内部已经运行着高弹性的无状态推理服务池。然而，当平台需要将这些模型通过标准`OpenAI / Anthropic`兼容接口暴露给公司内数十个业务团队与外部应用调用时，如果直接在最前面挡一层传统的[`NGINX`](https://nginx.org/)或普通微服务`API`网关，立刻就会遭遇四类致命错配：
 
 - **按`QPS`限流彻底失效**：一条携带`100K`长文档的请求所消耗的显存与算力，顶得上`1000`条简短问候；只限每秒请求数（`RPS`）而不限每分钟`Token`吞吐（`TPM`），几十个并发大包就能瞬间打挂整组推理池；
 - **`SSE`长连接流式输出导致事后扣费击穿预算**：大模型采用`Server-Sent Events`（`SSE`）持续数十秒逐词吐出响应，直到底部最后一条`data: [DONE]`前的`usage`块才能拿到精确消耗——若不做前置预扣，恶意或死循环脚本可在余额归零前并发透支数百万`Token`；
@@ -39,7 +39,7 @@ last_update:
 
 因此，现代企业级推理流量入口普遍采用职责清晰的**三层网关协同架构**：
 1. **第`0`层——边缘南北向入口网关（`Edge WAF / Ingress`）**：负责公网/内网`TLS`卸载、`DDoS`防御与传统`REST`流量分流；
-2. **第`1`层——企业级`AI`治理网关（`Enterprise AI Gateway`）**：对接`OpenLDAP 2.6 + OIDC`统一组织与工作空间身份，负责多租虚拟`API Key`签发、多厂商协议归一化、两阶段`Token`限流与预算对账、敏感信息（`PII`）脱敏护栏、跨池容灾降级与多版本权重灰度；
+2. **第`1`层——企业级`AI`治理网关（`Enterprise AI Gateway`）**：对接[`OpenLDAP`](https://www.openldap.org/) `2.6 + OIDC`统一组织与工作空间身份，负责多租虚拟`API Key`签发、多厂商协议归一化、两阶段`Token`限流与预算对账、敏感信息（`PII`）脱敏护栏、跨池容灾降级与多版本权重灰度；
 3. **第`2`层——集群内推理调度路由层（`Inference Pool Router`）**：深入感知单集群后端每个推理`Pod`的`KV Cache`前缀分布与排队水位，完成最后一跳端点选择。
 
 本篇聚焦**第`1`层企业级`AI`治理网关**的架构选型、核心机制设计与`Ubuntu 26.04 LTS`落地实践。
@@ -50,14 +50,14 @@ last_update:
 
 ![Envoy AI Gateway企业级双层路由参考架构：第一层统一处理跨云与自建模型的上游凭证托管、基于Token的精细限流、可观测审计与故障回退，第二层深入Kubernetes集群内部协同推理池路由](<../../../../600-推理服务/assets/1000-AI网关：企业级大模型服务的统一入口与治理中枢/image-1.webp>)
 
-| 评估维度 | **`Envoy AI Gateway` (`Agent Router`)** | **阿里云`Higress`** | **`LiteLLM Proxy`** | **`Bifrost` (`Go`)** |
+| 评估维度 | **[`Envoy AI Gateway`](https://github.com/theagentrouter/agent-router)** (`Agent Router`) | **阿里云[`Higress`](https://github.com/higress-group/higress)** | **[`LiteLLM Proxy`](https://github.com/BerriAI/litellm)** | **[`Bifrost`](https://github.com/maximhq/bifrost)** (`Go`) |
 | :---: | :--- | :--- | :--- | :--- |
-| **底层技术底座** | `C++ Envoy Proxy` + `Kubernetes Gateway API` + `Go ExtProc` | `Envoy` + `Istio`控制面 + `Wasm`插件链 | `Python FastAPI`异步代理服务 | 纯`Go`编译型高性能轻量网关 |
+| **底层技术底座** | `C++` [`Envoy Proxy`](https://github.com/envoyproxy/envoy) + [`Kubernetes Gateway API`](https://gateway-api.sigs.k8s.io/) + `Go` [`ExtProc`](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/ext_proc_filter) | `Envoy` + [`Istio`](https://github.com/istio/istio)控制面 + `Wasm`插件链 | `Python` [`FastAPI`](https://github.com/fastapi/fastapi)异步代理服务 | 纯`Go`编译型高性能轻量网关 |
 | **流式并发与延迟开销** | **极低（亚毫秒级内存流式转发，万级长连接稳健）** | **低**（丰富现成`AI Wasm`插件开箱即用） | 中高（高并发`SSE`受`Python GIL`与序列化拖累明显） | **极低**（微秒级转发开销，极易嵌入`Go`技术栈） |
 | **云原生声明式契合度** | **极高（原生`AIGatewayRoute`标准`CRD`生态）** | 高（兼容`Ingress`与`Gateway API`） | 偏弱（依赖独立配置文件与关系库） | 中等（适合作为`SDK`或大仓内嵌模块二次开发） |
 | **平台适用场景定位** | **千卡云原生智算平台南北向主力数据面网关** | **偏好`Wasm`快速拼装内容安全与搜索插件的团队** | **百模型快速协议适配与早期内部研发原型验证** | **大仓`Go`控制面内嵌轻量计费代理或自定义网关底座** |
 
-在大仓（`Monorepo`）平台工程实践中，推荐采用**`Envoy AI Gateway`承载高并发数据面流量转发与声明式`TPM`限流，同时在基于`Go 1.24+`构建的大仓`apps/backend/internal/service/aigateway`模块中依托`MySQL 8.4 LTS`持久化维护虚拟密钥、租户预算账本与两阶段对账服务**的组合架构。
+在大仓（`Monorepo`）平台工程实践中，推荐采用**[`Envoy AI Gateway`](https://github.com/theagentrouter/agent-router)承载高并发数据面流量转发与声明式`TPM`限流，同时在基于`Go 1.24+`构建的大仓`apps/backend/internal/service/aigateway`模块中依托`MySQL 8.4 LTS`持久化维护虚拟密钥、租户预算账本与两阶段对账服务**的组合架构。
 
 ### AI网关平台建设目标与核心功能矩阵
 
@@ -75,12 +75,12 @@ last_update:
 | **流式限流与两阶段计费**<br/>（`token-billing`） | 多维`RPM / TPM`并发流控 | 同时约束每分钟请求数、输入输出总`Token`吞吐率与最大在途长连接数，抵御超长文档突发洪峰打挂推理池 | 在长连接流式场景下实现预算硬封顶防透支，并与下游`FinOps`成本账本严丝合缝对账 |
 | | 两阶段配额预冻与尾帧冲正 | 请求准入期按估算输入加默认封顶预冻结额度，强制注入`include_usage`并在`SSE`尾帧按实结扣款退差 | |
 | | 缓存命中识别与差异化计价 | 独立提取尾帧`cached_tokens`明细并执行折扣计价，精准反映前缀缓存复用带来的真实算力节省 | |
-| **双层智能推理路由**<br/>（`smart-routing`） | 混合模型复杂度语义路由 | 基于`Envoy ExtProc + Semantic Router`识别提示词意图与难度，简单任务分流轻量模型、复杂推演路由旗舰模型 | 兼顾大小模型组合降本与首字延迟（`TTFT`）成倍削减，规避热点实例排队雪崩 |
-| | `KV Cache`感知前缀亲和路由 | 订阅后端引擎`ZMQ KV`块事件维护全局近似前缀树，融合缓存命中率与实时排队水位做软亲和负载均衡 | |
+| **双层智能推理路由**<br/>（`smart-routing`） | 混合模型复杂度语义路由 | 基于[`Envoy ExtProc`](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/ext_proc_filter) + [`Semantic Router`](https://github.com/vllm-project/semantic-router)识别提示词意图与难度，简单任务分流轻量模型、复杂推演路由旗舰模型 | 兼顾大小模型组合降本与首字延迟（`TTFT`）成倍削减，规避热点实例排队雪崩 |
+| | `KV Cache`感知前缀亲和路由 | 订阅后端引擎[`ZMQ`](https://github.com/zeromq/libzmq) `KV`块事件维护全局近似前缀树，融合缓存命中率与实时排队水位做软亲和负载均衡 | |
 | **内容安全与合规护栏**<br/>（`guardrails`） | 双向`PII`敏感隐私脱敏拦截 | 在外发第三方模型或落盘日志前实时扫描身份证、手机、密钥与源码机密，支持拦截阻断或双向占位符脱敏还原 | 守住企业核心数据不出域与生成式内容合规底线，阻断提示词注入越狱攻击 |
 | | 提示词越狱与输出流式审核 | 异步旁路或滑动窗口检测越狱诱导与涉政暴恐输出，命中高危红线即时截断`SSE`流并替换为合规拒答话术 | |
-| **全链路追踪与数据回流**<br/>（`telemetry-flywheel`） | `OpenTelemetry GenAI`审计 | 按标准语义规范采集每次调用的租户、`TTFT / TPOT`、命中缓存比与状态码，输出应用级实时用量看板 | 看清线上每一笔`Token`去向，并将真实困难交互自动反哺至`5.2`节数据处理平台 |
-| | 线上脱敏`Badcase`回流归档 | 自动筛选用户点踩、高频重试或触发降级的会话，经`PII`脱敏后投递至数据处理平台`Argilla`精修队列闭环微调 | |
+| **全链路追踪与数据回流**<br/>（`telemetry-flywheel`） | [`OpenTelemetry GenAI`](https://github.com/open-telemetry/semantic-conventions-genai)审计 | 按标准语义规范采集每次调用的租户、`TTFT / TPOT`、命中缓存比与状态码，输出应用级实时用量看板 | 看清线上每一笔`Token`去向，并将真实困难交互自动反哺至`5.2`节数据处理平台 |
+| | 线上脱敏`Badcase`回流归档 | 自动筛选用户点踩、高频重试或触发降级的会话，经`PII`脱敏后投递至数据处理平台[`Argilla`](https://github.com/argilla-io/argilla)精修队列闭环微调 | |
 
 ## 两阶段流式计费与容错治理要点
 
@@ -117,7 +117,7 @@ sequenceDiagram
 ```
 
 这里有三个极易踩坑的实现细节：
-1. **强制改写注入`stream_options: {"include_usage": true}`**：很多客户端发起`stream: true`请求时默认未携带该参数，导致后端`vLLM / SGLang`不在尾帧吐出精确`usage`统计；网关转发前必须在请求`JSON`中幂等补齐该字段。
+1. **强制改写注入`stream_options: {"include_usage": true}`**：很多客户端发起`stream: true`请求时默认未携带该参数，导致后端[`vLLM`](https://github.com/vllm-project/vllm) / [`SGLang`](https://github.com/sgl-project/sglang)不在尾帧吐出精确`usage`统计；网关转发前必须在请求`JSON`中幂等补齐该字段。
 2. **未传`max_tokens`时的合理预冻上限**：若客户端未显式指定`max_tokens`，切勿直接按模型`128K`上下文全额冻结（否则并发`10`条请求就会把租户额度锁死），而应按路由策略配置的默认安全封顶值（如`4096 Token`）预冻，并在流式吐词超冻时动态续冻。
 3. **区分命中前缀缓存的差异化计价**：从尾帧提取`prompt_tokens_details.cached_tokens`独立入账，既能向调用方兑现前缀缓存折扣，又能支撑后续路由命中率审计。
 
@@ -132,7 +132,7 @@ sequenceDiagram
 
 ### Ubuntu 26.04环境Envoy AI Gateway声明式流控与灰度清单
 
-在已安装`Envoy Gateway`与`Envoy AI Gateway`控制器的`Ubuntu 26.04 LTS`集群中，下发绑定`Token`级`TPM`限流与`90/10`双版本金丝雀灰度的`AIGatewayRoute`配置示例如下：
+在已安装[`Envoy Gateway`](https://github.com/envoyproxy/gateway)与[`Envoy AI Gateway`](https://github.com/theagentrouter/agent-router)控制器的`Ubuntu 26.04 LTS`集群中，下发绑定`Token`级`TPM`限流与`90/10`双版本金丝雀灰度的`AIGatewayRoute`配置示例如下：
 
 ```yaml
 # envoy-ai-gateway-route.yaml —— 声明式多版本灰度分流与租户级 Token 速率限制配置清单
@@ -322,13 +322,17 @@ func ProxySSEWithTwoPhaseQuota(
 
 建设企业级`AI`网关的核心价值，在于将原本裸奔的推理算力接口纳入可鉴权、可控费、可容灾、可灰度的生产治理轨道：
 
-1. **构建三层解耦网关体系并选准高性能底座**：用传统边缘网关管`TLS`与`WAF`，用`Envoy AI Gateway`（或大仓`Go`代理层）专攻虚拟`API Key`、`TPM`流控与跨池灰度，避免在长连接`SSE`数据面引入高延迟解释型瓶颈。
+1. **构建三层解耦网关体系并选准高性能底座**：用传统边缘网关管`TLS`与`WAF`，用[`Envoy AI Gateway`](https://github.com/theagentrouter/agent-router)（或大仓`Go`代理层）专攻虚拟`API Key`、`TPM`流控与跨池灰度，避免在长连接`SSE`数据面引入高延迟解释型瓶颈。
 2. **以“前置预冻 + 尾帧实结”堵死流式超刷漏洞**：网关统一注入`include_usage`参数，请求准入前冻结预估上限额度，正常流毕按真实`prompt / cached / completion`精细冲正，异常断流按已吐块数兜底结算。
 3. **严守首包前重试边界与断连级联取消铁律**：禁止在首字节发出后静默重试以防半截报文拼接污染，并将客户端断连信号毫秒级透传至下游推理引擎释放`KV Cache`与解码算力。
 
 ## 参考资料
 
-- [Envoy AI Gateway (Agent Router) Official Documentation: Token Rate Limiting & Routing](https://aigateway.envoyproxy.io/)
+- [Envoy AI Gateway (Agent Router) Repository: Token Rate Limiting & Routing](https://github.com/theagentrouter/agent-router)
+- [Envoy Gateway: Kubernetes Gateway API Control Plane for Envoy Proxy](https://github.com/envoyproxy/gateway)
 - [Kubernetes Gateway API Inference Extension Overview](https://gateway-api-inference-extension.sigs.k8s.io/)
-- [Alibaba Higress AI Native API Gateway Architecture](https://higress.cn/)
+- [Higress: Cloud-Native AI Gateway Based on Envoy & Wasm](https://github.com/higress-group/higress)
+- [LiteLLM: Unified OpenAI-Compatible Proxy & Multi-Provider Gateway](https://github.com/BerriAI/litellm)
+- [Bifrost: High-Performance Go-Native Open-Source AI Gateway](https://github.com/maximhq/bifrost)
+- [OpenTelemetry Semantic Conventions for Generative AI (GenAI)](https://github.com/open-telemetry/semantic-conventions-genai)
 - [OpenAI Chat Completions Streaming API & stream_options Specification](https://platform.openai.com/docs/api-reference/chat/create)

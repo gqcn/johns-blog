@@ -81,7 +81,7 @@ flowchart TB
 
 | 流水线阶段 | 承载算力形态 | 典型代表算子 | 关键调优护栏 |
 | :---: | :--- | :--- | :--- |
-| **文档解析（复杂版面）** | 潮汐/切分`GPU Actor` | `MinerU`（版面检测 + 公式`LaTeX` + 表格还原） | 按页拆批并发，单`Actor`申请`1/2`卡或整卡避免显存争抢 |
+| <span style={{whiteSpace: 'nowrap'}}><strong>文档解析</strong></span>**（复杂版面）** | <span style={{whiteSpace: 'nowrap'}}>潮汐/切分`GPU Actor`</span> | `MinerU`（版面检测 + 公式`LaTeX` + 表格还原） | 按页拆批并发，单`Actor`申请`1/2`卡或整卡避免显存争抢 |
 | **规则清洗与启发式过滤** | 通用`CPU Task` | `clean_html`、`text_length_filter`、`alphanumeric_filter`、`perplexity_filter (KenLM)` | 开启算子融合减少`Arrow`反序列化；`CPU`与内存配比建议`1 Core : 4 GiB` |
 | **跨库全局模糊去重** | 通用`CPU Shuffle` | `ray_document_deduplicator`（`MinHash-LSH`） | `Jaccard`阈值常取`0.7 ~ 0.8`；确保节点`/tmp`或本地`NVMe`溢出盘空间充足 |
 | **模型精排与隐私脱敏** | `GPU Actor` + `CPU` | 领域质量分类器、安全毒性模型、`presidio_pii` | 固定推理`batch_size`压满算力；`PII`支持正则预筛缩小`NER`扫描范围 |
@@ -306,7 +306,10 @@ class OfflineVLLMSynthesizer:
 
     def __init__(self, model_local_path: str):
         from vllm import LLM, SamplingParams
-        self.llm = LLM(model=model_local_path, tensor_parallel_size=1, gpu_memory_utilization=0.90)
+
+        self.llm = LLM(
+            model=model_local_path, tensor_parallel_size=1, gpu_memory_utilization=0.90
+        )
         self.params = SamplingParams(n=4, temperature=0.7, max_tokens=2048)
 
     def synthesize_and_verify(self, batch: dict) -> dict:
@@ -314,7 +317,9 @@ class OfflineVLLMSynthesizer:
         outputs = self.llm.generate(prompts, self.params, use_tqdm=False)
         accepted_prompts, chosen_cot, rejected_cot = [], [], []
 
-        for prompt, req_out, expected_ans in zip(prompts, outputs, batch["ground_truth"]):
+        for prompt, req_out, expected_ans in zip(
+            prompts, outputs, batch["ground_truth"]
+        ):
             passed, failed = [], []
             for cand in req_out.outputs:
                 text = cand.text.strip()
@@ -335,10 +340,13 @@ class OfflineVLLMSynthesizer:
         }
 
 
-def run_incremental_shards(source_shards: list[str], out_prefix: str, model_path: str) -> None:
+def run_incremental_shards(
+    source_shards: list[str], out_prefix: str, model_path: str
+) -> None:
     fs = s3fs.S3FileSystem()
     pending_shards = [
-        uri for uri in source_shards
+        uri
+        for uri in source_shards
         if not fs.exists(f"{out_prefix}/_committed/{shard_id_for_uri(uri)}.done")
     ]
     if not pending_shards:

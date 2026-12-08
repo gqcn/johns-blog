@@ -40,7 +40,7 @@ last_update:
 
 ### 粗放静态配额包月分摊架构
 
-财务直接按各部门年初申请的`Volcano v1.15+ Queue`保底卡数（`Guarantee`）按月固定分摊整座机房折旧与电费，平台不采集细粒度运行时长。
+财务直接按各部门年初申请的[`Volcano`](https://github.com/volcano-sh/volcano) `v1.15+ Queue`保底卡数（`Guarantee`）按月固定分摊整座机房折旧与电费，平台不采集细粒度运行时长。
 
 - **架构特点**：零软件研发成本；但完全丧失弹性借用（`Borrowing`）与跨池复用的激励——多占配额不跑任务毫无惩罚，主动让渡闲置算力也无账单减免。
 - **适用场景**：**仅限两三个固定团队物理切分独占少量机器的早期阶段**。
@@ -101,12 +101,12 @@ flowchart TB
 
 ### 开源云原生成本方案选型与FinOps功能矩阵
 
-在落地选型前，很多团队会评估是否直接部署云原生社区知名的成本监控项目（如**`CNCF OpenCost`**或商业双核版**`Kubecost`**）。下表横向对比主流开源方案与平台自研`finops`模块的适配边界：
+在落地选型前，很多团队会评估是否直接部署云原生社区知名的成本监控项目（如**[`CNCF OpenCost`](https://github.com/opencost/opencost)**或商业双核版**[`Kubecost`](https://github.com/kubecost/kubecost)**）。下表横向对比主流开源方案与平台自研`finops`模块的适配边界：
 
-| 选型对比维度 | **`CNCF OpenCost`** | **`Kubecost`（社区版）** | **大仓自研`finops`双层穿透模块** |
+| 选型对比维度 | **[`CNCF OpenCost`](https://github.com/opencost/opencost)** | **[`Kubecost`](https://github.com/kubecost/kubecost)**（社区版） | **大仓自研`finops`双层穿透模块** |
 | :---: | :--- | :--- | :--- |
-| **核心采集与定价机制** | 结合`Prometheus + DCGM Exporter`采集容器`GPU`分配与利用率，按节点小时单价分摊 | 基于`OpenCost`内核叠加成本可视化看板、预算告警与存储网络分摊视图 | 基于控制面`Informer`与`VictoriaMetrics`执行`5`分钟时间桶幂等游标落账，耦合`AI`网关`MySQL`流水 |
-| **智算特色场景适配度** | 原生缺乏`Volcano`潮汐可抢占队列折扣、`HAMi vGPU`双维切分折算及网关`Token`穿透归因 | 单集群体验好，但跨集群聚合与高级企业报表受商业授权限制，同样不含`LLM Token`级成本核算 | **原生支持整卡/`vGPU`/潮汐三态折算，实时穿透计算共享推理池单百万等效`Token`真实硬件成本** |
+| **核心采集与定价机制** | 结合[`Prometheus`](https://github.com/prometheus/prometheus) + [`DCGM Exporter`](https://github.com/NVIDIA/dcgm-exporter)采集容器`GPU`分配与利用率，按节点小时单价分摊 | 基于`OpenCost`内核叠加成本可视化看板、预算告警与存储网络分摊视图 | 基于控制面`Informer`与[`VictoriaMetrics`](https://github.com/VictoriaMetrics/VictoriaMetrics)执行`5`分钟时间桶幂等游标落账，耦合`AI`网关`MySQL`流水 |
+| **智算特色场景适配度** | 原生缺乏[`Volcano`](https://github.com/volcano-sh/volcano)潮汐可抢占队列折扣、[`HAMi`](https://github.com/Project-HAMi/HAMi) `vGPU`双维切分折算及网关`Token`穿透归因 | 单集群体验好，但跨集群聚合与高级企业报表受商业授权限制，同样不含`LLM Token`级成本核算 | **原生支持整卡/`vGPU`/潮汐三态折算，实时穿透计算共享推理池单百万等效`Token`真实硬件成本** |
 | **推荐定位** | 通用云主机与常规`K8s`容器集群成本基线参考 | 单集群轻量容器成本看板参考 | **千卡训推一体平台主力`FinOps`成本与效能治理底座** |
 
 围绕**“算清每一张卡的真实产出、消灭静默空烧浪费、穿透度量每一次模型调用的单位经济效益”**的核心建设目标，平台`finops`系统划分为**五大核心功能模块**与**十二个二级子模块**：
@@ -114,12 +114,12 @@ flowchart TB
 | 核心功能模块 | 二级子模块 | 主要功能职责与关键技术实现 | 核心建设目标 |
 | :---: | :--- | :--- | :--- |
 | **物理`TCO`与定价引擎**<br/>（`pricing-model`） | 机房硬件折旧与电费分摊建模 | 录入各算力池服务器、高速网存`3~5`年折旧（`CapEx`）与液冷机房`PUE`电费运维（`OpEx`），推导标准卡时基准成本价 | 建立经得起财务审计的真实物理硬件成本标尺，告别拍脑袋内部定价 |
-| | 异构切分与潮汐折扣费率表 | 配置`MIG / HAMi vGPU`显存算力折算规则及夜间潮汐可抢占队列折扣系数（如`0.6`折），版本化生效不篡改历史账单 | |
+| | 异构切分与潮汐折扣费率表 | 配置`MIG` / [`HAMi`](https://github.com/Project-HAMi/HAMi) `vGPU`显存算力折算规则及夜间潮汐可抢占队列折扣系数（如`0.6`折），版本化生效不篡改历史账单 | |
 | **时间桶多池卡时账本**<br/>（`gpu-metering`） | `5`分钟时间桶幂等游标计量 | 由`master_only`协程按固定`5`分钟切片扫描开发、数据处理、训练与推理实例存活时长，唯一键幂等落盘支持跨月自然结转 | 实现零漏记、零重算的分钟级高精度算力消耗底账，抗住控制面任意重启 |
 | | 队列借入借出与存储配额联动 | 精确区分团队保底配额内消耗与跨队列弹性借用（`Borrowed`）卡时，同步汇总`XEOS`冷存与`MeshFS`热盘容量费用 | |
 | **`Token`单位经济归因**<br/>（`token-economics`） | 加权等效`Token`流水聚合 | 对接`AI`网关实结账单，按未命中输入、前缀缓存命中输入与自回归输出的不同算力权重折算窗口等效`Token`总量 | 彻底打破共享推理池成本黑盒，为模型量化、`PD`分离与潮汐缩容提供`ROI`量化依据 |
 | | 单百万`Token`成本穿透分摊 | 将共享推理池窗口总硬件卡时成本除以总等效`Token`得出实时单价，并按各业务部门调用占比穿透分摊总成本 | |
-| **低效治理与效能巡检**<br/>（`idle-governance`） | 核心活跃度与低效空烧识别 | 联动`VictoriaMetrics`聚合`DCGM SM_ACTIVE / DRAM_ACTIVE`指标，自动标记多卡长时利用率低于`15%`的低效燃烧时间桶 | 将账面高分配率转化为真实高有效算力利用率（`MFU`），主动揪出死锁与`I/O`阻塞作业 |
+| **低效治理与效能巡检**<br/>（`idle-governance`） | 核心活跃度与低效空烧识别 | 联动[`VictoriaMetrics`](https://github.com/VictoriaMetrics/VictoriaMetrics)聚合[`DCGM`](https://github.com/NVIDIA/dcgm-exporter) `SM_ACTIVE / DRAM_ACTIVE`指标，自动标记多卡长时利用率低于`15%`的低效燃烧时间桶 | 将账面高分配率转化为真实高有效算力利用率（`MFU`），主动揪出死锁与`I/O`阻塞作业 |
 | | 自动告警触达与治理周报 | 对连续空烧大作业触发实时告警，每周向团队负责人推送闲置开发机、低效训练任务榜单及切卡/错峰优化建议 | |
 | **多维对账与预算预警**<br/>（`billing-budget`） | 多层级财务月结账单导出 | 支持按一级部门、二级项目空间、任务类型（数据处理/开发/训练/推理）与模型维度下钻查询并导出合规对账单 | 形成“预算分配→实时监控→超额预警→复盘降本”的企业算力财务运营闭环 |
 | | 团队预算水位阶梯预警 | 当月度累计卡时或`Token`账单触及`80% / 100%`阈值时自动通知负责人，可选联动网关或低优队列实施软限流保护 | |
@@ -134,9 +134,9 @@ flowchart TB
 
 1. **三类分配形态统一折算为“等效标准卡时（`Effective GPU-Hours`）”**：
    - **整卡独占任务**：`等效卡数 = 申请物理卡数 × 1.0`；
-   - **`MIG / HAMi vGPU`细粒度切分实例**：按`max(申请显存占比, 申请算力配额占比)`折算等效卡数（如切分`1/4`显存与算力记为`0.25`等效卡），鼓励轻量调试主动选小切片；
+   - **`MIG` / [`HAMi`](https://github.com/Project-HAMi/HAMi) `vGPU`细粒度切分实例**：按`max(申请显存占比, 申请算力配额占比)`折算等效卡数（如切分`1/4`显存与算力记为`0.25`等效卡），鼓励轻量调试主动选小切片；
    - **潮汐混部可抢占任务（`Spot / Reclaimable`）**：借用闲置弹性池且声明允许被高优业务抢占驱逐的批作业，自动乘上潮汐折扣系数（如`0.6`折），用价格信号把可容错离线评测与数据合成吸引至夜间波谷。
-2. **闲置与低利用率作业分级治理报表**：在同一`5`分钟时间桶内，计量器通过`VictoriaMetrics`（结合`vmalert`预聚合规则）拉取`DCGM Exporter v4.x`采集的任务关联`Pod`平均核心计算活跃度（`DCGM_FI_DEV_PROF_SM_ACTIVE`）与显存带宽利用率（`DCGM_FI_DEV_PROF_DRAM_ACTIVE`），一旦发现**有效占用`>= 8`卡且连续`2`小时平均利用率`< 15%`**（常见于`DataLoader CPU`单线程阻塞、跨`NUMA`错配或代码死锁空挂），自动将该时间桶标记为**“低效燃烧卡时（`Underutilized GPU-Hours`）”**，经`Alertmanager v0.28+`实时触发连续空烧告警并每日向团队负责人推送`TOP`低效作业治理周报。
+2. **闲置与低利用率作业分级治理报表**：在同一`5`分钟时间桶内，计量器通过[`VictoriaMetrics`](https://github.com/VictoriaMetrics/VictoriaMetrics)（结合[`vmalert`](https://docs.victoriametrics.com/victoriametrics/vmalert/)预聚合规则）拉取[`DCGM Exporter`](https://github.com/NVIDIA/dcgm-exporter) `v4.x`采集的任务关联`Pod`平均核心计算活跃度（`DCGM_FI_DEV_PROF_SM_ACTIVE`）与显存带宽利用率（`DCGM_FI_DEV_PROF_DRAM_ACTIVE`），一旦发现**有效占用`>= 8`卡且连续`2`小时平均利用率`< 15%`**（常见于`DataLoader CPU`单线程阻塞、跨`NUMA`错配或代码死锁空挂），自动将该时间桶标记为**“低效燃烧卡时（`Underutilized GPU-Hours`）”**，经[`Alertmanager`](https://github.com/prometheus/alertmanager) `v0.28+`实时触发连续空烧告警并每日向团队负责人推送`TOP`低效作业治理周报。
 
 ## 单百万Token真实成本穿透核算
 
@@ -262,6 +262,10 @@ platform-cli finops report \
 ## 参考资料
 
 - [FinOps Foundation: Cloud & AI Workloads Financial Management Framework](https://www.finops.org/wg/finops-for-ai-overview/)
-- [OpenCost / Kubecost Specification: Kubernetes GPU & Shared Resource Cost Allocation](https://opencost.io/docs/specification)
-- [VictoriaMetrics Official Documentation: vmalert Recording Rules & MetricsQL](https://docs.victoriametrics.com/victoriametrics/vmalert/)
-- [NVIDIA DCGM Exporter Official Documentation & Profiling Metrics](https://docs.nvidia.com/datacenter/cloud-native/gpu-telemetry/latest/dcgm-exporter.html)
+- [CNCF OpenCost: Vendor-Neutral Open-Source Kubernetes & GPU Cost Monitoring](https://github.com/opencost/opencost)
+- [Kubecost: Open-Source Kubernetes Cost Visibility & Optimization](https://github.com/kubecost/kubecost)
+- [OpenCost Specification: Kubernetes GPU & Shared Resource Cost Allocation](https://opencost.io/docs/specification/)
+- [VictoriaMetrics & vmalert Official Documentation: Recording Rules & MetricsQL](https://docs.victoriametrics.com/victoriametrics/vmalert/)
+- [NVIDIA DCGM Exporter: GPU Telemetry & Profiling Metrics for Kubernetes](https://github.com/NVIDIA/dcgm-exporter)
+- [Prometheus & Alertmanager: Cloud-Native Monitoring and Alert Routing](https://github.com/prometheus/alertmanager)
+- [CNCF HAMi: Heterogeneous AI Computing Virtualization & vGPU Sharing](https://github.com/Project-HAMi/HAMi)

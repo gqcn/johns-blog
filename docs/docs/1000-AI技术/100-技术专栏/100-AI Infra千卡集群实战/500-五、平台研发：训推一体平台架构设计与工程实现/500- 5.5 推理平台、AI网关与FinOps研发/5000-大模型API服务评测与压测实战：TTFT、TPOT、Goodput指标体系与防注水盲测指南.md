@@ -84,9 +84,9 @@ flowchart TB
 
 | 工具名称 | 核心技术特点 | 优势与局限 | 平台集成适用定位 |
 | :--- | :--- | :--- | :--- |
-| **`vllm bench serve`** | `vLLM`官方原生内置子命令，直接原生支持`--goodput ttft:X tpot:Y`双门槛测算与`ShareGPT`真实变长分布 | 开箱即用，与`OpenAI Chat API`完全兼容；但单进程`Python`在极高并发（`> 500 QPS`）下需留心客户端自身`CPU`瓶颈 | **日常上线前单池阶梯并发扫描与`Goodput`拐点标定主力工具** |
-| **`NVIDIA AIPerf`** (`GenAI-Perf`演进版) | 采用多进程架构彻底消除客户端`Python GIL`阻塞，支持精确泊松到达率、多轮会话前缀模拟与细粒度遥测导出 | 客户端并发压榨能力极强，统计报表严谨规范；容器体积略大 | **千卡级全集群极限网关压力测试与多轮`Prefix Cache`仿真压测** |
-| **`lm-evaluation-harness`** | 覆盖数百项推理、数学、代码与指令遵循基准，支持直连远程`openai-chat-completions`接口评测 | 业界标准智力尺子；需配合私域盲测集防范题库污染 | **量化压缩损耗核验与第三方/混合路由后端防注水准入测试** |
+| **[`vllm bench serve`](https://docs.vllm.ai/en/latest/cli/bench/serve/)** | [`vLLM`](https://github.com/vllm-project/vllm)官方原生内置子命令，直接原生支持`--goodput ttft:X tpot:Y`双门槛测算与`ShareGPT`真实变长分布 | 开箱即用，与`OpenAI Chat API`完全兼容；但单进程`Python`在极高并发（`> 500 QPS`）下需留心客户端自身`CPU`瓶颈 | **日常上线前单池阶梯并发扫描与`Goodput`拐点标定主力工具** |
+| **[`NVIDIA AIPerf`](https://github.com/ai-dynamo/aiperf)** (`GenAI-Perf`演进版) | 采用多进程架构彻底消除客户端`Python GIL`阻塞，支持精确泊松到达率、多轮会话前缀模拟与细粒度遥测导出 | 客户端并发压榨能力极强，统计报表严谨规范；容器体积略大 | **千卡级全集群极限网关压力测试与多轮`Prefix Cache`仿真压测** |
+| **[`lm-evaluation-harness`](https://github.com/EleutherAI/lm-evaluation-harness)** | 覆盖数百项推理、数学、代码与指令遵循基准，支持直连远程`openai-chat-completions`接口评测 | 业界标准智力尺子；需配合私域盲测集防范题库污染 | **量化压缩损耗核验与第三方/混合路由后端防注水准入测试** |
 
 ## 防模型注水与盲测治理规范
 
@@ -94,14 +94,14 @@ flowchart TB
 
 1. **压测负载必须拟真输入输出分布**：严禁用全员固定`128`输入、`128`输出且内容完全相同的假字符串做容量终审（否则`100%`命中同一块`Prefix Cache`，测出的虚假高吞吐上线即崩）！必须使用关闭或按真实比例混入公共前缀的随机合成词表或脱敏线上真实长度分布（`ISL / OSL`直方图）进行压测。
 2. **客户端与服务端物理隔离并强制预热（`Warmup`）**：压测发压容器严禁与被测推理`Pod`调度在同一台宿主机抢占`CPU`与网卡软中断；正式计时前先发送`20 ~ 50`条预热请求完成即时编译与稳态缓存建池。
-3. **私域动态黄金盲测集防题库泄露**：平台维护一套按月轮换、研发与供应商均不可见明文的私域业务金标集（涵盖复杂多步工具调用`JSON Schema`校验、长文档事实抽取与幻觉诱导题），每次引擎升级或切换`FP8 / INT4`量化后联动`Argo Workflows v4.0+`评测流水线自动触发回归比对。
-4. **输出长度分布与对数概率指纹巡检**：针对外部商业`API`通道，定时投递固定随机种子（`seed`、`temperature=0`）探针题并将时序指标上报`VictoriaMetrics`（压测期间同步对照`DCGM Exporter v4.x`硬件遥测），监控思维链推理步长与结构化工具调用错误率（要求`Tool Call`格式错误率`<= 1%`），一旦检出供应商在高峰期静默路由至缩水蒸馏小模型立即经`Alertmanager v0.28+`触发网关熔断告警。
+3. **私域动态黄金盲测集防题库泄露**：平台维护一套按月轮换、研发与供应商均不可见明文的私域业务金标集（涵盖复杂多步工具调用`JSON Schema`校验、长文档事实抽取与幻觉诱导题），每次引擎升级或切换`FP8 / INT4`量化后联动[`Argo Workflows`](https://github.com/argoproj/argo-workflows) `v4.0+`评测流水线自动触发回归比对。
+4. **输出长度分布与对数概率指纹巡检**：针对外部商业`API`通道，定时投递固定随机种子（`seed`、`temperature=0`）探针题并将时序指标上报[`VictoriaMetrics`](https://github.com/VictoriaMetrics/VictoriaMetrics)（压测期间同步对照[`DCGM Exporter`](https://github.com/NVIDIA/dcgm-exporter) `v4.x`硬件遥测），监控思维链推理步长与结构化工具调用错误率（要求`Tool Call`格式错误率`<= 1%`），一旦检出供应商在高峰期静默路由至缩水蒸馏小模型立即经[`Alertmanager`](https://github.com/prometheus/alertmanager) `v0.28+`触发网关熔断告警。
 
 ## 阶梯压测与拐点标定实战
 
 ### Ubuntu 26.04执行Goodput阶梯并发扫描实操
 
-在独立的`Ubuntu 26.04 LTS`压测节点上，使用`vllm bench serve`与`AIPerf`针对线上兼容`OpenAI`接口的无状态推理服务执行阶梯请求率（`Request Rate`）扫描，精准测定满足`TTFT <= 800ms`且`TPOT <= 40ms`的最大有效`Goodput`：
+在独立的`Ubuntu 26.04 LTS`压测节点上，使用[`vllm bench serve`](https://docs.vllm.ai/en/latest/cli/bench/serve/)与[`AIPerf`](https://github.com/ai-dynamo/aiperf)针对线上兼容`OpenAI`接口的无状态推理服务执行阶梯请求率（`Request Rate`）扫描，精准测定满足`TTFT <= 800ms`且`TPOT <= 40ms`的最大有效`Goodput`：
 
 ```bash
 # 1. 在独立 Ubuntu 26.04 LTS 压测机上扫描不同到达率 (QPS = 2, 4, 8, 12) 下的真实 Goodput
@@ -204,6 +204,9 @@ func FindOptimalKneePoint(steps []StepResult, sla SLAConstraint) (*StepResult, e
 
 ## 参考资料
 
-- [vLLM Benchmark Suite Documentation: Serving Benchmarks & Goodput SLA Metrics](https://docs.vllm.ai/en/latest/contributing/benchmarks.html)
+- [vLLM CLI Documentation: vllm bench serve & Goodput SLA Benchmarking](https://docs.vllm.ai/en/latest/cli/bench/serve/)
 - [NVIDIA AIPerf / GenAI-Perf: Client-Side Generative AI Performance Profiling Tool](https://github.com/ai-dynamo/aiperf)
+- [EleutherAI lm-evaluation-harness: Unified Generative LLM Accuracy Evaluation](https://github.com/EleutherAI/lm-evaluation-harness)
+- [Argo Workflows: Cloud-Native Automated Evaluation Pipeline Engine](https://github.com/argoproj/argo-workflows)
+- [VictoriaMetrics & Prometheus Alertmanager: Time-Series Telemetry & Alerting](https://github.com/VictoriaMetrics/VictoriaMetrics)
 - [Databricks / Anyscale Guide: LLM Inference Performance Engineering & Best Practices](https://www.databricks.com/blog/llm-inference-performance-engineering-best-practices)

@@ -30,7 +30,7 @@ last_update:
 
 在[企业级AI网关架构设计与研发实践](/ai/thousand-gpu-cluster/enterprise-ai-gateway-streaming-billing-quota-and-canary-practice)中，我们完成了南北向虚拟密钥鉴权、两阶段流式`Token`计费与跨池灰度分流。然而，当请求穿过鉴权层真正准备落向后端推理集群时，若依然沿用传统微服务的随机或轮询（`Round-Robin`）负载均衡，生产集群会立刻暴露出两处巨大的算力黑洞：
 
-- **轮询打散彻底摧毁多轮对话与`Agent`前缀缓存**：一个部署了`8`个无状态`vLLM / SGLang`副本的推理服务，用户第`1`轮携带`20K`代码仓库背景落在`Pod-0`算出了热乎的`Prefix KV Cache`，第`2`轮追问被轮询甩到了显存空空的`Pod-3`——`Pod-3`被迫从头重算一遍`20K`提示词，令集群理论命中率骤降至`1/N`（仅`12.5%`），首字延迟（`TTFT`）居高不下；
+- **轮询打散彻底摧毁多轮对话与`Agent`前缀缓存**：一个部署了`8`个无状态[`vLLM`](https://github.com/vllm-project/vllm) / [`SGLang`](https://github.com/sgl-project/sglang)副本的推理服务，用户第`1`轮携带`20K`代码仓库背景落在`Pod-0`算出了热乎的`Prefix KV Cache`，第`2`轮追问被轮询甩到了显存空空的`Pod-3`——`Pod-3`被迫从头重算一遍`20K`提示词，令集群理论命中率骤降至`1/N`（仅`12.5%`），首字延迟（`TTFT`）居高不下；
 - **全量流量无脑打向重型模型造成数倍算力浪费**：线上请求中往往有`40% ~ 60%`属于格式提取、简单摘要或常规闲聊，轻量`7B ~ 14B`模型即可在毫秒级给出满分回答；若不加甄别统统发往高成本的`72B / 671B`深度推理模型，不仅响应变慢，推理卡时成本更会翻升数倍。
 
 为此，现代训推平台在网关与推理池之间构建了**“先选对模型梯队（混合模型语义路由）、再选准最优副本（`KVCache`感知亲和路由）”**的二级接力智能路由管线：
@@ -94,7 +94,7 @@ flowchart TB
 | :--- | :--- | :--- | :--- |
 | **`Header`一致性哈希粘滞** | 对`x-session-id`或对话`ID`做`Rendezvous Hash`固定打向单`Pod` | 零状态开销；但**无法跨不同用户的公共长系统提示词/知识库文档共享前缀**，且大客户单会话并发易打爆单卡 | 常规双人短对话早期快速落地基线 |
 | **近似前缀树路由** | 网关侧按块切分输入文本维护带`TTL`的近似`Radix / Hash`路由树 | 无需侵入引擎内部即可识别跨会话公共前缀；但网关淘汰时机与底层`GPU`真实显存驱逐存在轻微偏差 | 多租共享长提示词与`RAG`中等规模池 |
-| **`ZMQ KV Events`精确目录** | 引擎（如`vLLM / SGLang`）实时通过`ZeroMQ`广播物理块存入与驱逐事件（`BlockStored / BlockRemoved`），路由器（如`Kthena Router / llm-d`）维护全局精确视图 | **集群前缀块定位`100%`精准**，支持跨会话任意粒度公共前缀复用 | **长上下文`Agent`高频循环与核心大集群生产首选** |
+| **`ZMQ KV Events`精确目录** | 引擎（如[`vLLM`](https://github.com/vllm-project/vllm) / [`SGLang`](https://github.com/sgl-project/sglang)）实时通过[`ZeroMQ`](https://github.com/zeromq/libzmq)广播物理块存入与驱逐事件（`BlockStored / BlockRemoved`），路由器（如[`Kthena Router`](https://github.com/volcano-sh/kthena) / [`llm-d`](https://github.com/llm-d/llm-d)）维护全局精确视图 | **集群前缀块定位`100%`精准**，支持跨会话任意粒度公共前缀复用 | **长上下文`Agent`高频循环与核心大集群生产首选** |
 
 ### 软亲和联合打分：防止热点缓存实例排队崩塌
 
@@ -114,18 +114,18 @@ Score_i = w_cache × H_i + w_queue × (1 - Q_i) + w_mem × (1 - M_i)
 
 ## 混合模型语义路由架构设计
 
-在进入单池`EPP`选副本之前，第`1`层**混合模型语义路由（如`vLLM Semantic Router`）**通过`Envoy External Processing`（`ExtProc`双向`gRPC`流协议）挂载在数据面旁路，遵循**“先硬约束合规、再多因子选模”**原则完成毫秒级模型分诊：
+在进入单池`EPP`选副本之前，第`1`层**混合模型语义路由（如[`vLLM Semantic Router`](https://github.com/vllm-project/semantic-router)）**通过[`Envoy External Processing`](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/ext_proc_filter)（`ExtProc`双向`gRPC`流协议）挂载在数据面旁路，遵循**“先硬约束合规、再多因子选模”**原则完成毫秒级模型分诊：
 
 ![基于Envoy ExtProc解耦的语义路由控制面与数据面架构：Envoy保持高吞吐流式转发，通过双向gRPC将请求头与提示词摘要交由Semantic Router执行意图识别并注入目标模型路由头](<../../../../600-推理服务/assets/vLLM Semantic Router：面向混合模型的智能推理路由/image-5.webp>)
 
-1. **信号提取与安全约束前置（`Constrain First`）**：利用极轻量的`ModernBERT / CPU`嵌入分类器在`5 ~ 15ms`内并行提取输入文本的领域类别、推理复杂度得分以及是否包含企业私密代码/个人敏感信息（`PII`）。一旦命中`PII`信号，硬约束规则直接锁死**仅允许路由至机房内网私有化模型池**，严禁外溢至任何公有云兜底通道。
+1. **信号提取与安全约束前置（`Constrain First`）**：利用极轻量的[`ModernBERT`](https://github.com/AnswerDotAI/ModernBERT) / `CPU`嵌入分类器在`5 ~ 15ms`内并行提取输入文本的领域类别、推理复杂度得分以及是否包含企业私密代码/个人敏感信息（`PII`）。一旦命中`PII`信号，硬约束规则直接锁死**仅允许路由至机房内网私有化模型池**，严禁外溢至任何公有云兜底通道。
 2. **复杂度驱动的大小模型动态分流（`Optimize Second`）**：对常规文本润色、意图分类与简单翻译自动改写`x-selected-model`指向低成本高吞吐小模型池；仅当复杂度评分突破推理阈值（如多步数学证明、跨文件架构重构或复杂工具规划）时，才精准导向旗舰深度推理池，实测可在综合评测准确率损耗`< 1%`的前提下节省`35% ~ 55%`的总推理算力消耗。
 
 ## 实战部署与亲和打分参考实现
 
 ### Ubuntu 26.04开启vLLM缓存事件与语义路由配置
 
-在`Ubuntu 26.04 LTS`推理集群中，为`vLLM`实例开启`ZMQ KV Cache`实时事件广播，并配置`Kubernetes Gateway API Inference Extension`（`InferencePool`）与`vLLM Semantic Router`规则示例如下：
+在`Ubuntu 26.04 LTS`推理集群中，为[`vLLM`](https://github.com/vllm-project/vllm)实例开启`ZMQ KV Cache`实时事件广播，并配置[`Kubernetes Gateway API Inference Extension`](https://github.com/kubernetes-sigs/gateway-api-inference-extension)（`InferencePool`）与[`vLLM Semantic Router`](https://github.com/vllm-project/semantic-router)规则示例如下：
 
 ```yaml
 # inference-pool-and-semantic-config.yaml —— 开启 KV 事件广播的推理池声明与语义路由策略示例
@@ -268,13 +268,15 @@ func PickOptimalPod(modelSalt, prompt string, pods []PodEndpointState) (string, 
 
 研发大模型智能推理路由系统，本质上是用毫秒级的控制面算力换取后端昂贵`GPU`集群成倍的有效吞吐与成本收益：
 
-1. **建立“语义选模 + 缓存选点”双层接力架构**：先由`ExtProc`混合模型语义路由遵循“合规约束先行、复杂度分级在后”将流量精准分诊至合适尺寸的模型池，再由集群内`EPP`选出最优副本。
-2. **坚持前缀连续哈希与`Fail-Open`软亲和联合评分**：引导上游应用保持系统提示词前缀稳定，利用`ZMQ KV Events`或链式块索引追踪热缓存分布，并通过融合排队深度与显存水位的软亲和打分彻底规避单点热点排队雪崩。
+1. **建立“语义选模 + 缓存选点”双层接力架构**：先由[`Envoy ExtProc`](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/ext_proc_filter)混合模型语义路由遵循“合规约束先行、复杂度分级在后”将流量精准分诊至合适尺寸的模型池，再由集群内`EPP`选出最优副本。
+2. **坚持前缀连续哈希与`Fail-Open`软亲和联合评分**：引导上游应用保持系统提示词前缀稳定，利用[`ZMQ`](https://github.com/zeromq/libzmq) `KV Events`或链式块索引追踪热缓存分布，并通过融合排队深度与显存水位的软亲和打分彻底规避单点热点排队雪崩。
 3. **以真实`Token`命中率与`TTFT`尾延迟闭环度量效果**：拒绝仅看粗粒度的会话粘滞率，持续围绕`cached_tokens / prompt_tokens`比例与`P95 TTFT`下降幅度迭代路由权重。
 
 ## 参考资料
 
-- [Kubernetes Gateway API Inference Extension: Endpoint Picker (EPP) Architecture](https://gateway-api-inference-extension.sigs.k8s.io/)
-- [llm-d: Kubernetes-Native Distributed LLM Inference & KV-Cache Aware Routing](https://llm-d.ai/)
+- [Kubernetes Gateway API Inference Extension: Endpoint Picker (EPP) Architecture](https://github.com/kubernetes-sigs/gateway-api-inference-extension)
+- [llm-d: Kubernetes-Native Distributed LLM Inference & KV-Cache Aware Routing](https://github.com/llm-d/llm-d)
+- [CNCF Volcano Kthena Router: KV-Cache Aware Inference Routing](https://github.com/volcano-sh/kthena)
 - [vLLM Semantic Router Official Architecture & Envoy ExtProc Integration](https://github.com/vllm-project/semantic-router)
+- [ModernBERT: Smarter, Better, Faster, Longer Encoder-Only Model](https://github.com/AnswerDotAI/ModernBERT)
 - [vLLM Prefix Caching & ZeroMQ KV Cache Events Design Guide](https://docs.vllm.ai/en/latest/design/prefix_caching.html)

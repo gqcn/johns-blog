@@ -43,28 +43,28 @@ last_update:
 
 ### Kubeflow Pipelines专用机器学习流水线架构
 
-采用`Kubeflow`生态内的`Kubeflow Pipelines`（`KFP v2`），用户使用专属`Python @dsl.pipeline`装饰器编写组件并编译为中间`IR YAML`提交运行。
+采用[`Kubeflow`](https://github.com/kubeflow/kubeflow)生态内的[`Kubeflow Pipelines`](https://github.com/kubeflow/pipelines)（`KFP v2`），用户使用专属`Python @dsl.pipeline`装饰器编写组件并编译为中间`IR YAML`提交运行。
 
-- **架构特点**：内置机器学习元数据（`MLMD`）组件视图；但整套控制面强耦合`MySQL / MinIO`等多套外围有状态服务，专属`Python DSL`对直接编排外部异构`Kubernetes CRD`（如联动`Volcano`队列的`TrainJob`与`RayJob`）显得笨重且二次定制链路冗长。
+- **架构特点**：内置机器学习元数据（`MLMD`）组件视图；但整套控制面强耦合`MySQL` / [`MinIO`](https://github.com/minio/minio)等多套外围有状态服务，专属`Python DSL`对直接编排外部异构`Kubernetes CRD`（如联动[`Volcano`](https://github.com/volcano-sh/volcano)队列的[`TrainJob`](https://github.com/kubeflow/trainer)与[`RayJob`](https://github.com/kuberay-project/kuberay)）显得笨重且二次定制链路冗长。
 - **适用场景**：**已全套部署`Kubeflow`单体生态、且流水线内以单容器轻量脚本步骤为主的小规模算法团队**。
 
 ### Apache Airflow传统调度器架构
 
-利用数据工程领域广泛普及的`Apache Airflow`（通过`KubernetesPodOperator`）按拓扑或定时计划触发容器任务。
+利用数据工程领域广泛普及的[`Apache Airflow`](https://github.com/apache/airflow)（通过`KubernetesPodOperator`）按拓扑或定时计划触发容器任务。
 
 - **架构特点**：外部异构系统连接器极其丰富，极其擅长上游离线数仓`ETL`日度调度；但其核心并非云原生声明式控制器，轮询`Kubernetes`千卡长周期分布式`CRD`状态时进程开销大，且缺乏原生容器制品与共享存储卷生命周期协同。
 - **适用场景**：**上游离线数据湖采集清洗与定时批处理调度（适合作为向智算平台投递就绪数据集的上游系统，而非集群内训练编排器）**。
 
 ### Argo Workflows云原生DAG引擎加平台流水线模块架构
 
-在大仓控制面自研高层业务流水线模块（`apps/backend/internal/service/pipeline`），底层委托`CNCF`毕业级云原生工作流引擎**`Argo Workflows v4.0+`（`argoproj.io/v1alpha1`）**执行状态机推进：
+在大仓控制面自研高层业务流水线模块（`apps/backend/internal/service/pipeline`），底层委托`CNCF`毕业级云原生工作流引擎**[`Argo Workflows`](https://github.com/argoproj/argo-workflows) `v4.0+`（`argoproj.io/v1alpha1`）**执行状态机推进：
 
 ![Argo WorkflowController核心调谐与模板分发机制：控制器监听Workflow变更后统一创建持久化卷，按DAG或Steps拓扑解析Container、Script与原生Kubernetes Resource模板并驱动节点执行](</attachments/KubernetesArgoController.webp>)
 
 - **架构特点**：`100%`原生`Kubernetes CRD`轻量架构，内置强大的**`resource`原生资源模板**——可直接声明式下发并阻塞等待`TrainJob`、`RayJob`等任意自定义资源到达终态（`successCondition / failureCondition`），同时支持扇出（`Fan-Out`）并发评测与扇入（`Fan-In`）门禁汇总。
 - **适用场景**：**需要跨`SPMD`同步微调、异构`RLHF`与并发基准评测无缝编排的企业级千卡训推一体平台**。
 
-| 评估维度 | `Kubeflow Pipelines (KFP)` | `Apache Airflow` | **`Argo Workflows` + 大仓`pipeline`模块** |
+| 评估维度 | [`Kubeflow Pipelines`](https://github.com/kubeflow/pipelines) (`KFP`) | [`Apache Airflow`](https://github.com/apache/airflow) | **[`Argo Workflows`](https://github.com/argoproj/argo-workflows)** + 大仓`pipeline`模块 |
 | :---: | :--- | :--- | :--- |
 | **异构`CRD`原生编排力** | 偏弱（依赖封装组件桥接） | 中等（轮询传感器开销较高） | **极强（原生`resource`模板零代码调谐任意`CRD`）** |
 | **系统轻量化与可维护性** | 重（外围依赖组件众多） | 中重（独立调度器与元数据库） | **极轻（单一`Controller`原生融入`K8s`生态）** |
@@ -117,7 +117,7 @@ flowchart TB
 
 | 评测与门禁维度 | 典型评测工具与数据集 | 平台质量门禁（`Quality Gate`）判定准则 |
 | :--- | :--- | :--- |
-| **通用推理与专业能力** | `lm-evaluation-harness`（`GPQA`、`MMLU-Pro`、`GSM8K`、`HumanEval`） | 关键主指标相比父基座模型提升达标，且非目标通用维度退化幅度不超过容忍阈值（如`>= -1.0%`） |
+| **通用推理与专业能力** | [`lm-evaluation-harness`](https://github.com/EleutherAI/lm-evaluation-harness)（[`GPQA`](https://github.com/idavidrein/gpqa)、[`MMLU-Pro`](https://github.com/TIGER-AI-Lab/MMLU-Pro)、[`GSM8K`](https://github.com/openai/grade-school-math)、[`HumanEval`](https://github.com/openai/human-eval)） | 关键主指标相比父基座模型提升达标，且非目标通用维度退化幅度不超过容忍阈值（如`>= -1.0%`） |
 | **企业私域防注水盲测** | 平台加密挂载的业务黄金回归集（对研发人员只读不可见样本原文） | 防止训练语料意外混入公开测试集导致虚高刷分，真实业务准确率须不低于当前线上基线版本 |
 | **安全合规与格式遵循** | 越狱攻击拒答集、`JSON Schema`结构化输出校验集 | **一票否决硬红线**：高危违规率必须严格`<= 0.5%`，结构化解析错误率`<= 1.0%` |
 
@@ -316,12 +316,15 @@ func EvaluateAndPromote(
 
 端到端模型自动化生产流水线将散落的单点作业串联成了昼夜运转的标准化模型工厂，其工程落地围绕三条核心准则展开：
 
-1. **选准`Argo Workflows v4.0+`原生`resource`异构编排架构**：摒弃单容器硬塞分布式训练或重型外围调度框架，利用轻量`DAG`与`resource`模板无缝衔接`Kubeflow TrainJob`同步训练、`KubeRay RayJob`强化学习对齐与扇出并发评测。
+1. **选准[`Argo Workflows`](https://github.com/argoproj/argo-workflows) `v4.0+`原生`resource`异构编排架构**：摒弃单容器硬塞分布式训练或重型外围调度框架，利用轻量`DAG`与`resource`模板无缝衔接[`Kubeflow TrainJob`](https://github.com/kubeflow/trainer)同步训练、[`KubeRay RayJob`](https://github.com/kuberay-project/kuberay)强化学习对齐与扇出并发评测。
 2. **坚持共享网盘中间零拷贝与定稿`CAS`归档分工**：集群内流水线各阶段通过同一`XSKY MeshFS`高速共享网盘原位读写检查点、仅用轻量参数传递目录指针，唯有通过最终门禁的定稿模型才固化至`XSKY XEOS`内容寻址制品库，兼顾零搬运损耗与持久防篡改。
 3. **以刚性自动化质量门禁守住模型交付出口**：结合公开基准、企业加密私域盲测集与安全合规一票否决红线构建机器门禁，并将评测证据与上游数据、训练任务一并锚定在模型版本的不可变血缘链上。
 
 ## 参考资料
 
+- [Argo Workflows: Cloud-Native Container & Kubernetes Resource DAG Engine](https://github.com/argoproj/argo-workflows)
 - [Argo Workflows Official Documentation: Kubernetes Resource Templates & DAG Dependencies](https://argo-workflows.readthedocs.io/en/latest/walk-through/kubernetes-resources/)
+- [Kubeflow Pipelines (KFP): Machine Learning Workflows on Kubernetes](https://github.com/kubeflow/pipelines)
+- [Apache Airflow: Platform to Programmatically Author, Schedule, and Monitor Workflows](https://github.com/apache/airflow)
 - [EleutherAI lm-evaluation-harness: Unified Framework for Generative Language Model Evaluation](https://github.com/EleutherAI/lm-evaluation-harness)
-- [Kubeflow Trainer & Cloud-Native ML Pipeline Integration Patterns](https://www.kubeflow.org/docs/components/trainer/)
+- [Kubeflow Trainer v2 & KubeRay Cloud-Native ML Training Integration](https://github.com/kubeflow/trainer)

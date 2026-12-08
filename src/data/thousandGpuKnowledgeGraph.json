@@ -384,7 +384,7 @@
         },
         {
           "id": "s5-2",
-          "title": "5.2 数据处理平台研发",
+          "title": "5.2 数据处理平台与语料流水线研发",
           "children": [
             {
               "id": "a5-2-1",
@@ -396,19 +396,18 @@
               "id": "a5-2-2",
               "title": "44 | 大规模语料清洗与合成蒸馏流水线研发：基于KubeRay与Data-Juicer的CPU与GPU异构混跑实践",
               "summary": "针对整机GPU空等正则脚本与TB级内存溢出瓶颈，基于KubeRay与Data-Juicer设计通用CPU池与潮汐GPU池Arrow流式反压管线、分布式MinHash-LSH近似去重及离线vLLM拒采样合成蒸馏，基于Ubuntu 26.04落地异构RayJob编排与分片断点续跑。",
-              "href": "/ai/thousand-gpu-cluster/distributed-corpus-curation-and-synthetic-distillation-kuberay-data-juicer",
-              "featured": true
+              "href": "/ai/thousand-gpu-cluster/distributed-corpus-curation-and-synthetic-distillation-kuberay-data-juicer"
             }
           ]
         },
         {
           "id": "s5-3",
-          "title": "5.3 统一资产平台研发",
+          "title": "5.3 统一资产平台与大制品加速研发",
           "children": [
             {
               "id": "a5-3-1",
               "title": "45 | 统一AI资产平台架构设计与核心功能研发：多维资产模型、版本血缘与冷热存储治理",
-              "summary": "剖析资产孤岛、血缘失溯与存储垃圾黑洞痛点，对比主流开源资产管理方案（LakeFS/DVC/MLflow/CSGHub/Harbor），拆解四层分离架构、六大核心功能与子模块矩阵、三层CAS不可变血缘模型、Safetensors安全准入状态机及两阶段引用计数GC治理。",
+              "summary": "剖析资产孤岛、血缘失溯与存储垃圾黑洞痛点，对比主流开源资产管理方案（LakeFS/DVC/MLflow/CSGHub/Harbor）并锁定当前选型与理由，拆解四层分离架构、六大核心功能与子模块矩阵、三层CAS不可变血缘模型、Safetensors安全准入状态机及两阶段引用计数GC治理。",
               "href": "/ai/thousand-gpu-cluster/unified-ai-asset-platform-architecture-and-governance"
             },
             {
@@ -452,7 +451,7 @@
         },
         {
           "id": "s5-5",
-          "title": "5.5 分布式推理平台、AI网关与FinOps研发",
+          "title": "5.5 推理平台、AI网关与FinOps研发",
           "children": [
             {
               "id": "a5-5-1",

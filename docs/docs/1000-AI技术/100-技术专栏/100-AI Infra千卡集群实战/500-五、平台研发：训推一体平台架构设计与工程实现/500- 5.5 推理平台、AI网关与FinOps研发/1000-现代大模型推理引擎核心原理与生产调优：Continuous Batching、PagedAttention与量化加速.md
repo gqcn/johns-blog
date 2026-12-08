@@ -28,7 +28,7 @@ last_update:
 
 ![现代大模型推理引擎核心原理与生产调优全景：剖析Prefill计算受限与Decode访存受限双阶段特征，拆解Continuous Batching、PagedAttention、前缀复用与量化投机加速，对比vLLM、SGLang与TensorRT-LLM并落地无状态本地加载](<assets/现代大模型推理引擎核心原理与生产调优：Continuous Batching、PagedAttention与量化加速/image.webp>)
 
-当模型通过[端到端模型自动化生产流水线](/ai/thousand-gpu-cluster/end-to-end-model-production-pipeline-dag-and-quality-gate)的质量门禁并归档至统一制品库后，下一步便是将其部署为承载高并发实时流量的在线推理服务。若直接拿原生`PyTorch HuggingFace generate()`循环去跑线上服务，单张旗舰加速卡往往连每秒十几个并发请求都撑不住——要设计高性能推理平台，首先必须看透自回归生成内部截然分立的**两阶段物理特征**。
+当模型通过[端到端模型自动化生产流水线](/ai/thousand-gpu-cluster/end-to-end-model-production-pipeline-dag-and-quality-gate)的质量门禁并归档至统一制品库后，下一步便是将其部署为承载高并发实时流量的在线推理服务。若直接拿原生[`PyTorch`](https://github.com/pytorch/pytorch) [`HuggingFace Transformers`](https://github.com/huggingface/transformers) `generate()`循环去跑线上服务，单张旗舰加速卡往往连每秒十几个并发请求都撑不住——要设计高性能推理平台，首先必须看透自回归生成内部截然分立的**两阶段物理特征**。
 
 ### Prefill算力受限与Decode显存带宽受限
 
@@ -109,24 +109,24 @@ flowchart LR
     style PhysHBM fill:#F8FAFC,stroke:#94A3B8,stroke-width:1.5px,color:#1E293B;
 ```
 
-在此基础上，引擎自然衍生出**前缀缓存自动复用（`Prefix Caching`）**：`vLLM`通过链式块哈希索引实现自动前缀缓存（`APC`），而`SGLang`则构建支持`LRU`淘汰的基数树（`RadixAttention`）——只要多轮对话、智能体循环或共享系统提示词的前缀`Token`序列一致，新请求直接命中物理块引用（`Ref+1`），**彻底跳过重复的`Prefill`矩阵计算**，将长上下文首字延迟削减`50% ~ 80%`。
+在此基础上，引擎自然衍生出**前缀缓存自动复用（`Prefix Caching`）**：[`vLLM`](https://github.com/vllm-project/vllm)通过链式块哈希索引实现自动前缀缓存（`APC`），而[`SGLang`](https://github.com/sgl-project/sglang)则构建支持`LRU`淘汰的基数树（`RadixAttention`）——只要多轮对话、智能体循环或共享系统提示词的前缀`Token`序列一致，新请求直接命中物理块引用（`Ref+1`），**彻底跳过重复的`Prefill`矩阵计算**，将长上下文首字延迟削减`50% ~ 80%`。
 
 ### 低比特量化与投机采样加速
 
 既然`Decode`瓶颈卡在`HBM`显存读写字节数上，最立竿见影的突破口就是**压缩字节体积**与**一次访存多吐词**：
 
-1. **硬件原生`FP8`与权重量化（`AWQ / GPTQ`）**：将`BF16`（`2 Bytes`）权重与`KV Cache`压缩为`FP8 (W8A8)`，不仅单卡显存容量瞬间翻倍（支撑双倍并发批次），还能直接调用现代加速卡原生`FP8 Tensor Core`获得近`1.6 ~ 1.9`倍吞吐提升且精度近乎无损；若在显存受限资源池运行超大模型，则可采用`AWQ / GPTQ INT4 (W4A16)`仅权重量化将模型体积压缩至四分之一。
-2. **投机采样（`Speculative Decoding / EAGLE / MTP`）**：利用极轻量的草稿头（如模型原生多`Token`预测头`MTP`或`EAGLE`特征预测层）低成本连续猜出未来`3 ~ 5`个候选`Token`，再交由主模型在**单次权重读取的前向过程中并行验证**全部候选词——在数学分布`100%`等价无损的前提下，将单请求吐词速度直接提升`1.8 ~ 2.5`倍。
+1. **硬件原生`FP8`与权重量化（[`AWQ`](https://github.com/mit-han-lab/llm-awq) / [`GPTQ`](https://github.com/IST-DASLab/gptq)）**：将`BF16`（`2 Bytes`）权重与`KV Cache`压缩为`FP8 (W8A8)`，不仅单卡显存容量瞬间翻倍（支撑双倍并发批次），还能直接调用现代加速卡原生`FP8 Tensor Core`获得近`1.6 ~ 1.9`倍吞吐提升且精度近乎无损；若在显存受限资源池运行超大模型，则可采用`AWQ / GPTQ INT4 (W4A16)`仅权重量化将模型体积压缩至四分之一。
+2. **投机采样（`Speculative Decoding` / [`EAGLE`](https://github.com/SafeAILab/EAGLE) / `MTP`）**：利用极轻量的草稿头（如模型原生多`Token`预测头`MTP`或`EAGLE`特征预测层）低成本连续猜出未来`3 ~ 5`个候选`Token`，再交由主模型在**单次权重读取的前向过程中并行验证**全部候选词——在数学分布`100%`等价无损的前提下，将单请求吐词速度直接提升`1.8 ~ 2.5`倍。
 
 ## 三大主流推理引擎架构对比
 
-在大仓推理模块（`apps/backend/internal/service/inference`）构建标准化运行时目录时，业界主要由**`vLLM`**、**`SGLang`**与**`TensorRT-LLM`**三足鼎立，各自具备鲜明的架构特点与适用边界：
+在大仓推理模块（`apps/backend/internal/service/inference`）构建标准化运行时目录时，业界主要由**[`vLLM`](https://github.com/vllm-project/vllm)**、**[`SGLang`](https://github.com/sgl-project/sglang)**与**[`TensorRT-LLM`](https://github.com/NVIDIA/TensorRT-LLM)**三足鼎立，各自具备鲜明的架构特点与适用边界：
 
-| 评估维度 | **`vLLM`** | **`SGLang`** | **`TensorRT-LLM`** |
+| 评估维度 | **[`vLLM`](https://github.com/vllm-project/vllm)** | **[`SGLang`](https://github.com/sgl-project/sglang)** | **[`TensorRT-LLM`](https://github.com/NVIDIA/TensorRT-LLM)** |
 | :---: | :--- | :--- | :--- |
 | **核心架构优势** | 首创`PagedAttention`与`V1`异步流水线架构，新模型首日适配最快、异构芯片兼容性最广 | 首创`RadixAttention`前缀树、零开销`CPU`重叠调度器与高性能结构化`JSON`约束解码，原生`MoE`极强 | 静态图提前编译（`AOT`）深度融合自定义`CUDA Kernel`，压榨同代硬件极致吞吐上限 |
 | **前缀与复杂流表现** | 链式哈希块缓存（`APC`），极其适合常规多轮对话与标准`API`服务 | **基数树多分支共享最佳**，极其适合多轮`Agent`工具循环、树搜索与`DeepSeek`等`MoE`模型 | 支持上下文块复用，但动态多分支灵活性弱于前两者 |
-| **工程运维门槛** | **极低**（开箱直读`Safetensors`权重启动） | **低**（与`vLLM`同样直读标准权重，兼容`OpenAI API`） | **高**（需绑定驱动、架构与最大长度预先离线编译`Engine`制品） |
+| **工程运维门槛** | **极低**（开箱直读[`Safetensors`](https://github.com/safetensors/safetensors)权重启动） | **低**（与`vLLM`同样直读标准权重，兼容`OpenAI API`） | **高**（需绑定驱动、架构与最大长度预先离线编译`Engine`制品） |
 | **平台选型与适用定位** | **平台主力默认无状态运行时（通用基座与多资源池统一底座）** | **平台并列主力无状态运行时（高频`Agent`、严苛`JSON`与大型`MoE`首选）** | 硬件与版本强耦合且离线编译重，平台默认不纳入标准无状态运行时目录（仅作静态编译对照） |
 
 ## 无状态推理部署实战
@@ -265,12 +265,16 @@ kubectl exec -n ws-infer-prod deploy/qwen25-72b-fp8-infer -- \
 吃透现代推理引擎内核机理并建立无状态标准化交付基线，是构建高弹性在线推理平台的第一块基石：
 
 1. **顺应双阶段物理规律组合四大加速杠杆**：用连续批处理与分块预填充摊薄`Decode`权重读取并隔离长提示词阻塞，用`PagedAttention`与`APC / RadixAttention`消灭显存碎片与重复`Prefill`计算，再借`FP8`量化与投机采样突破显存带宽天花板。
-2. **收敛平台标准化无状态双引擎底座**：摒弃高耦合的离线静态编译链路，以生态最全的`vLLM`与兼具基数树缓存及`MoE`优势的`SGLang`共同组成平台标准无状态推理运行时目录，按通用对话、多轮`Agent`与结构化输出场景按需匹配。
+2. **收敛平台标准化无状态双引擎底座**：摒弃高耦合的离线静态编译链路，以生态最全的[`vLLM`](https://github.com/vllm-project/vllm)与兼具基数树缓存及`MoE`优势的[`SGLang`](https://github.com/sgl-project/sglang)共同组成平台标准无状态推理运行时目录，按通用对话、多轮`Agent`与结构化输出场景按需匹配。
 3. **坚守无共享网盘挂载的纯无状态服务架构**：依托`InitContainer`从`XSKY XEOS`高并发分片拉取加宿主机本地`NVMe CAS`只读缓存，彻底隔离`XSKY MeshFS`训练存储故障域，配合合理的`startupProbe`与优雅排水钩子实现秒级弹性交付。
 
 ## 参考资料
 
+- [vLLM: High-Throughput and Memory-Efficient Inference Engine for LLMs](https://github.com/vllm-project/vllm)
+- [SGLang: Fast Serving Framework for Large Language Models and VLMs](https://github.com/sgl-project/sglang)
+- [NVIDIA TensorRT-LLM: TensorRT Toolbox for Optimized LLM Inference](https://github.com/NVIDIA/TensorRT-LLM)
 - [Efficient Memory Management for Large Language Model Serving with PagedAttention (vLLM SOSP Paper)](https://arxiv.org/abs/2309.06180)
 - [SGLang: Efficient Execution of Structured Language Model Programs (RadixAttention)](https://arxiv.org/abs/2312.07104)
 - [vLLM Official Documentation: Optimization, Tuning & Prefix Caching Guide](https://docs.vllm.ai/en/latest/configuration/optimization.html)
-- [NVIDIA TensorRT-LLM Documentation: Quantization & Speculative Decoding](https://nvidia.github.io/TensorRT-LLM/)
+- [AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration](https://github.com/mit-han-lab/llm-awq)
+- [EAGLE: Speculative Sampling Requires Rethinking Feature Uncertainty](https://github.com/SafeAILab/EAGLE)
