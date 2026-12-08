@@ -360,7 +360,7 @@ def run_incremental_shards(source_shards: list[str], out_prefix: str, model_path
             f.write(json.dumps({"source": uri, "shard_id": sid}))
 ```
 
-作业在`Ubuntu 26.04 LTS`终端提交后，研发人员可通过`platform-cli dataops logs`或内嵌`Ray Dashboard`实时观测各算子阶段的输入输出样本削减比、`Arrow`对象存储内存水位与每秒处理`Token`速率；待全部分片`.done`标记齐备并通过控制面质量合规门禁，即可一键定稿进入下游`5.3`节统一资产平台供千卡训练集群消费。
+作业在`Ubuntu 26.04 LTS`终端提交后，研发人员可通过`platform-cli dataops logs`或内嵌`Ray Dashboard`实时观测各算子阶段的输入输出样本削减比、`Arrow`对象存储内存水位与每秒处理`Token`速率；待全部分片`.done`标记齐备并通过控制面质量合规门禁，即可一键定稿进入下游统一资产平台供千卡训练集群消费。
 
 ## 总结
 

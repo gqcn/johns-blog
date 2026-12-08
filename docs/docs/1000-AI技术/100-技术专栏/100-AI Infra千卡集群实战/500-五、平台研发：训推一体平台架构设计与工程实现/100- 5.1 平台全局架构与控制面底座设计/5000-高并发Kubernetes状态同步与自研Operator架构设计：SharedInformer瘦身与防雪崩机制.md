@@ -105,10 +105,10 @@ flowchart TB
 | <span style={{whiteSpace: 'nowrap'}}><strong>阶段二：<br/>成长期与千卡主力期</strong></span> | `1 ~ 3`座集群，百卡至千卡级，全局活跃`Pod < 5,000`，以标准开源算子编排为主 | **中心控制面裁剪版`SharedInformer` + `master_only`防抖限流同步器** | ① 跨集群活跃`Pod`突破`5,000 ~ 10,000+`且跨专线`Watch`带宽与控制面内存逼近瓶颈；② 单个自定义负载需原子联动十余种异构子对象，跨网遥控在网络闪断时出现半成品悬空态 |
 | <span style={{whiteSpace: 'nowrap'}}><strong>阶段三：<br/>多集群超大规模期</strong></span> | 多地域`5+`集群，数千至万卡，活跃`Pod > 10,000`或重度自定义复合状态机 | **数据面下沉自研`Operator` + 控制面极简`Informer`** | 终态自治架构（后续重点转向集群内控制器按命名空间哈希分片`Sharding`） |
 
-:::tip 专栏实践基线与编排防腐层（Anti-Corruption Layer）设计
+:::tip 实践基线与编排防腐层（Anti-Corruption Layer）设计
 为了确保上层业务模块在阶段演进时无需推倒重写，控制面在`internal/service/kube`中向上层`dataops`、`devbox`、`training`、`pipeline`与`inference`模块统一暴露领域化的**`WorkloadOrchestrator`编排接口**（输入平台标准规格、输出统一相位枚举与资源快照，屏蔽底层究竟是直接操作`TrainJob / RayJob / Pod`还是下发自研`AIWorkload CRD`）。
 
-鉴于**阶段二（中心控制面裁剪版`SharedInformer`方案）**兼具零集群侵入、极低维护成本与支撑千卡生产集群的高可靠性，**本篇核心实现以及后续所有业务实战章节，均统一以高性价比的控制面`SharedInformer`方案为主线展开设计与代码示例**，并在本文末节提供自研`Operator`下沉要点供超大规模演进参考。
+鉴于**阶段二（中心控制面裁剪版`SharedInformer`方案）**兼具零集群侵入、极低维护成本与支撑千卡生产集群的高可靠性，**本篇核心实现统一以高性价比的控制面`SharedInformer`方案为主线展开设计与代码示例**，并在本文末节提供自研`Operator`下沉要点供超大规模演进参考。
 :::
 
 ## 控制面状态同步底座模块设计概要

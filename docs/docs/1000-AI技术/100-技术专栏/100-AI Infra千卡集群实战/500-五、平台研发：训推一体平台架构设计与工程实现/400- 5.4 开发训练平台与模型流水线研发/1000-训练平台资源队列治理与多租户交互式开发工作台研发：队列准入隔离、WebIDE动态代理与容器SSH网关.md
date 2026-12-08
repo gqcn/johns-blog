@@ -45,14 +45,14 @@ last_update:
 | :---: | :--- | :--- | :--- |
 | **一体式开源机器学习平台** | `Kubeflow`、`ClearML`、`OpenPAI`、`Cube Studio` | 功能模块齐全，但重度绑定`Istio`网格或自有单集群权限体系，难以深度定制多集群正交队列与双轨`RDMA`注入 | **不整包直装外壳**，仅按需剥离复用其底层声明式云原生算子（详见第`37`篇路线对比） |
 | **交互式云端开发工作台** | `JupyterHub (Z2JH)`、`Coder`、`code-server` | `JupyterHub`精于网页`Notebook`但不支持四层`SSH`直连；`Coder`基于`Terraform`偏通用云主机开发管理 | 容器内集成**`JupyterLab + code-server + 用户态 sshd`**，上层自研`devbox`七/四层双网关与无损判闲器 |
-| **云原生分布式训练编排** | **`Kubeflow Trainer v2`**、**`KubeRay`**、`VolcanoJob` | `Trainer v2`分离管理员运行时蓝图与轻量`TrainJob`擅长同步训练；`KubeRay`擅长异构`Actor`与强化学习编排 | **双主力引擎并驱**（统一对接`Volcano v1.15+`成组与`HyperNode`拓扑调度，详见下一篇专章） |
+| **云原生分布式训练编排** | **`Kubeflow Trainer v2`**、**`KubeRay`**、`VolcanoJob` | `Trainer v2`分离管理员运行时蓝图与轻量`TrainJob`擅长同步训练；`KubeRay`擅长异构`Actor`与强化学习编排 | **双主力引擎并驱**（统一对接`Volcano v1.15+`成组与`HyperNode`拓扑调度） |
 | **预训练、微调与对齐框架** | `Megatron-LM`、`DeepSpeed`、`LLaMA-Factory`、**`verl`**、`OpenRLHF` | `Megatron`压榨`5D`并行极限`MFU`；`LLaMA-Factory`零代码覆盖百款模型微调；`verl`实现高吞吐混合引擎`GRPO/PPO` | 封装为**官方预置认证镜像与版本化启动模板（`template`）**，由平台提交前`5D`显存校验器统一护航 |
 | **实验跟踪与训练可视化** | **`TensorBoard`**、**`MLflow`**、**`SwanLab`**、`Aim`（及私有`W&B`） | `TensorBoard`零外部依赖直接读写共享网盘日志；`SwanLab / MLflow`提供现代多实验超参对比看板与离线同步能力 | 原生内嵌受权限保护的**按需`TensorBoard`反向代理**，并标准化注入`SwanLab / MLflow / W&B`实验血缘元数据 |
-| **流水线编排与基准评测** | **`Argo Workflows`**、`Kubeflow Pipelines` + **`OpenCompass` / `lm-evaluation-harness`** | `Argo`原生`resource`模板可零代码调谐任意训练`CRD`；`OpenCompass`与`lm-eval`覆盖中英全维度能力与安全评测 | 选定**`Argo Workflows v4.0+`**串联微调、对齐与并发评测门禁（详见本节末篇专章） |
+| **流水线编排与基准评测** | **`Argo Workflows`**、`Kubeflow Pipelines` + **`OpenCompass` / `lm-evaluation-harness`** | `Argo`原生`resource`模板可零代码调谐任意训练`CRD`；`OpenCompass`与`lm-eval`覆盖中英全维度能力与安全评测 | 选定**`Argo Workflows v4.0+`**串联微调、对齐与并发评测门禁 |
 
 ### 开发与分布式训练平台核心功能模块及子模块矩阵
 
-整个开发与分布式训练平台由**六大一级核心功能模块**与**十八个二级子模块**协同构成（本篇重点拆解前两大入口模块，后续三篇依次深入后四大模块）：
+整个开发与分布式训练平台由**六大一级核心功能模块**与**十八个二级子模块**协同构成（本篇重点拆解前两大入口模块）：
 
 | 核心功能模块 | 二级子模块 | 主要功能职责与关键技术实现 | 核心建设目标 |
 | :---: | :--- | :--- | :--- |

@@ -142,7 +142,7 @@ flowchart TB
 
 | 配额治理层级 | 核心承载对象与职责边界 | 关键工程校验与防旁路闭环规则 |
 | :---: | :--- | :--- |
-| **控制面配置真值账本** | `MySQL`配额表 + `Outbox`事务发件箱 | 使用`SELECT ... FOR UPDATE`锁定父队列行校验三水位单调性与父子守恒；同时维护队列级业务准入开关（如是否允许个人开发机入队，详见`5.4`节） |
+| **控制面配置真值账本** | `MySQL`配额表 + `Outbox`事务发件箱 | 使用`SELECT ... FOR UPDATE`锁定父队列行校验三水位单调性与父子守恒；同时维护队列级业务准入开关（如是否允许个人开发机入队） |
 | **数据面动态算力引擎** | 集群级`Volcano Queue`（层级或资源池正交划分） | 训练作业、开发工作台与混部集群推理服务统一由控制面强制注入`schedulerName: volcano`与队列归属注解（独立纯无状态推理专群则由控制面按库表配额硬约束`maxReplicas`上限） |
 | <span style={{whiteSpace: 'nowrap'}}><strong>命名空间静态防爆护栏</strong></span> | 收口`RBAC` + 一次性纯对象数`ResourceQuota` | 仅在工作空间`Namespace`首次创建时静态限制`count/pods`、`count/secrets`、`persistentvolumeclaims`等API对象总数防止异常脚本打爆`etcd`，**绝不声明任何`GPU/CPU/Memory`算力限额** |
 
@@ -340,8 +340,6 @@ func applyResource(
 1. **以两级角色矩阵加创建人属主守卫实现职责分离**：通过平台全局治理域与团队工作空间域的`7`类可裁剪内置角色，将离线实验、生产推理灰度发布、`AI`网关纯消费与`FinOps`只读审计清晰隔离，并在工作空间内部兼顾实验指标透明共享与个人开发机/写操作的属主严格保护。
 2. **贯通从目录数字身份到容器沙箱的四道基础设施安全防线**：基于`OpenLDAP / OIDC`确定性注入非`root`数字`POSIX UID/GID`实现`MeshFS`共享网盘内核级隔离，区分人机与机器多通道哈希鉴权脱敏，开启命名空间`baseline`准入并关闭`ServiceAccount`令牌自动挂载，将宿主机`Node Shell`严格限制在独立审计隔离区内。
 3. **剥离动态算力`ResourceQuota`，落地事务发件箱与`Volcano`队列双向同步**：在关系库行锁事务内强制校验`guarantee <= deserved <= capability`单调性与父子容量守恒，命名空间仅设纯对象数防爆护栏以保障超额入队顺畅排队，通过`Transactional Outbox + Server-Side Apply + Slim Informer`实现配额账本与底层集群实时水位的账实合一。
-
-至此，我们已经定型了全局架构、多集群双通道连接以及多租户配额同步机制。下一篇作为`5.1`节收官底座，我们将深入攻克控制面对接千节点集群时的最大性能难关——**高并发`Kubernetes`状态同步、裁剪版`SharedInformer`内存瘦身与`300ms`防抖防雪崩机制**。
 
 ## 参考资料
 
