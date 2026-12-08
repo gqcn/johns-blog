@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting"
-title: "55 | 智算集群FinOps成本账单与运营系统研发：多维卡时计量、低效治理与单百万Token成本核算"
+title: "56 | 智算集群FinOps成本账单与运营系统研发：多维卡时计量、低效治理与单百万Token成本核算"
 hide_title: true
 keywords:
   - 千卡集群实战

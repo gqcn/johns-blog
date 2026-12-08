@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/multi-tenant-interactive-dev-workbench-jupyterhub-webide-and-ssh-gateway"
-title: "46 | 训练平台资源队列治理与多租户交互式开发工作台研发：队列准入隔离、WebIDE动态代理与容器SSH网关"
+title: "47 | 训练平台资源队列治理与多租户交互式开发工作台研发：队列准入隔离、WebIDE动态代理与容器SSH网关"
 hide_title: true
 keywords:
   - 千卡集群实战
@@ -29,7 +29,7 @@ last_update:
 
 ## 开发训练平台定位、选型与功能矩阵
 
-![多租户交互式开发工作台建设与设计全景：围绕队列准入隔离与默认0-GPU无卡启动、共享网盘同路径非特权容器与断线保活、七层泛域名WebIDE与四层单端口SSH双网关以及四维复合判闲休眠状态机展开](<assets/多租户交互式开发工作台建设与研发：JupyterHub体系、WebIDE动态代理与容器SSH网关/image.webp>)
+![训练平台资源队列治理与多租户交互式开发工作台全景：涵盖四类资源队列分级准入隔离与默认0-GPU无卡启动、XSKY MeshFS并行文件存储同路径与断线保活、零NodePort七层泛域名WebIDE与四层单端口SSH双网关，以及四维复合交集判闲与三态无损休眠状态机](<assets/多租户交互式开发工作台建设与研发：JupyterHub体系、WebIDE动态代理与容器SSH网关/image.webp>)
 
 在完成了[数据处理平台研发](/ai/thousand-gpu-cluster/ai-platform-engineering/data-processing-platform)与[统一资产平台研发](/ai/thousand-gpu-cluster/ai-platform-engineering/unified-asset-platform)之后，高纯度就绪数据集快照、不可变模型与镜像目录以及高速共享网盘挂载规范均已就绪。接下来正式进入承载百名算法研究员日常编码调试与千卡模型生产的**开发与分布式训练平台研发域（大仓`devbox`、`training`、`template`与`pipeline`模块）**。
 

@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/enterprise-ai-gateway-streaming-billing-quota-and-canary-practice"
-title: "52 | 企业级AI网关架构设计与研发实践：多租流式鉴权、两阶段Token配额对账与灰度治理"
+title: "53 | 企业级AI网关架构设计与研发实践：多租流式鉴权、两阶段Token配额对账与灰度治理"
 hide_title: true
 keywords:
   - 千卡集群实战

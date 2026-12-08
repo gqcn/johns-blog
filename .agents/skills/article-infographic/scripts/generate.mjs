@@ -22,10 +22,11 @@
  *   --thinking <level>      Preferred thinking level or "highest" (default: highest)
  *   --port <num>            Preferred Chrome CDP port (default: 9333)
  *   --quality <1-100>       WebP quality (default: 90)
- *   --timeout <sec>         Generation timeout per attempt in seconds (default: 240)
+ *   --timeout <sec>         Generation timeout per attempt in seconds (default: 420)
  *   --max-retries <num>     Max on-page retry clicks on failure before closing tab (default: 10)
  *   --retry-interval <sec>  Seconds to wait before each on-page retry click (default: 5)
  *   --keep-tab              Do not close the created Gemini tab when finished
+ *   --allow-generic-labels  Allow generic container labels like "区块一/栏目一/模块一" in outline
  *   --dry-run               Verify model/thinking/tool/aspect setup without sending
  */
 
@@ -54,10 +55,11 @@ function parseArgs(argv) {
     thinking: 'highest',
     port: 9333,
     quality: 90,
-    timeout: 240,
+    timeout: 420,
     maxRetries: 10,
     retryInterval: 5,
     keepTab: false,
+    allowGenericLabels: false,
     dryRun: false,
     help: false,
   };
@@ -80,6 +82,7 @@ function parseArgs(argv) {
       case '--max-retries': opts.maxRetries = Number(next()); break;
       case '--retry-interval': opts.retryInterval = Number(next()); break;
       case '--keep-tab': opts.keepTab = true; break;
+      case '--allow-generic-labels': opts.allowGenericLabels = true; break;
       case '--dry-run': opts.dryRun = true; break;
       case '-h':
       case '--help': opts.help = true; break;
@@ -108,15 +111,117 @@ function loadPromptTemplateFromSkill() {
   return match[1];
 }
 
+const HEADING_PREFIX_RE = /^\s*(?:(?:#{1,6}\s+)|(?:[-*•>]\s+)|(?:\d+[.、)\]]\s*)|(?:[（(]\d+[)）]\s*)|(?:[一二三四五六七八九十]+[、.．]\s*))*\s*(?:\*\*|__|【|\[|「|『|（|\()?\s*/;
+
+const CN_ORDINAL_SOURCE = '(?:一(?!(?:体|致|键|般|定|样|起|同|律|并|步|次|个|种|套|整|直|旦|经|边|侧|端|站|览|网|些|切|味|贯|举|手))|[二三四五六七八九]|十(?!(?:分|足|倍|万|亿|余|几|多))[一二三四五六七八九]?)';
+
+const GENERIC_LABEL_INLINE_PATTERNS = [
+  // Chinese generic container + ordinal (e.g. 区块一 / 栏目二 / 模块1 / 板块A)
+  new RegExp(
+    `(?<!光)(?:区块|栏目|模块|板块|版块|区域|分栏|栏位|卡片|面板|方框|章节)\\s*(?:${CN_ORDINAL_SOURCE}|(?:#\\s*)?(?:0?[1-9]|1\\d|20)(?![\\d.%％a-zA-Z_万千百亿个台卡张条次秒分时天倍路轨槽口核])|[A-Za-z](?![A-Za-z0-9_]))`,
+    'g',
+  ),
+  // Chinese "第X" + generic container (e.g. 第一区块 / 第二栏目 / 第一部分)
+  /第\s*(?:[一二三四五六七八九十]+|(?:0?[1-9]|1\d|20))\s*(?:区块|栏目|模块|板块|版块|区域|分区|分栏|栏位|卡片|面板|方框|部分|章节)/g,
+  // Chinese "部分一/部分二" or delimited "部分1：" (avoids prose like "部分 8 卡节点")
+  new RegExp(
+    `部分\\s*(?:${CN_ORDINAL_SOURCE}|(?:(?:#\\s*)?(?:0?[1-9]|1\\d|20)|[A-Za-z])(?=(?:\\*\\*|__|】|\\]|」|』|）|\\))?(?:\\s*[:：—–\\-、|｜/（(]|\\s*$)))`,
+    'g',
+  ),
+  // Chinese directional/positional generic container (e.g. 左侧区块 / 右侧栏 / 顶部栏 / 左上角卡片)
+  /(?:左侧|右侧|左边|右边|上方|下方|顶部|底部|左上角?|左下角?|右上角?|右下角?|中间|中部)\s*(?:区块|栏目|模块|板块|版块|区域|分区|卡片|面板|方框|栏)/g,
+];
+
+const GENERIC_LABEL_HEADING_PATTERNS = [
+  // Concise Chinese directional columns & "分区一/分区1" at heading/label start
+  new RegExp(
+    `^(?:左栏|右栏|中栏|上栏|下栏|顶栏|底栏|分区\\s*(?:${CN_ORDINAL_SOURCE}|(?:0?[1-9]|1\\d|20)(?![\\d.%％a-zA-Z_])|[A-Za-z](?![A-Za-z0-9_])))(?:(?:\\*\\*|__|】|\\]|」|』|）|\\))|\\s*(?:[:：—–\\-、|｜/（(]|$)|\\s+(?!\\d)|(?=展示|介绍|说明|呈现|对比|列出|总结|放置|放|为|是))`,
+  ),
+  // English generic container/layout headings (e.g. Section 1 / Block 2 / Module A / Left Panel)
+  /^(?:(?:Block|Section|Module|Column|Col|Panel|Part|Card|Box|Zone|Area)\s*(?:#\s*)?(?:(?:0?[1-9]|1\d|20)(?![\d.%a-zA-Z_])|[IVX]{1,4}\b|[A-Za-z](?![A-Za-z0-9_]))|(?:Left|Right|Top|Bottom|Center|Middle|Upper|Lower)\s+(?:Block|Section|Module|Column|Panel|Part|Card|Box|Zone|Area))(?:(?:\*\*|__|】|\]|」|』|）|\))|\s*(?:[:：—–\-|｜/（(]|$)|\s+)/i,
+];
+
+function findGenericLayoutLabels(text) {
+  const findings = [];
+  const lines = String(text || '').split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+
+    const seenInLine = new Set();
+    for (const re of GENERIC_LABEL_INLINE_PATTERNS) {
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(trimmed)) !== null) {
+        const hit = m[0].trim();
+        const key = `${m.index}:${hit}`;
+        if (!seenInLine.has(key)) {
+          seenInLine.add(key);
+          findings.push({ line: i + 1, match: hit, text: trimmed });
+        }
+      }
+    }
+
+    const stripped = trimmed.replace(HEADING_PREFIX_RE, '');
+    for (const re of GENERIC_LABEL_HEADING_PATTERNS) {
+      const m = stripped.match(re);
+      if (m) {
+        const hit = m[0].replace(/[\s:：—–\-、|｜/（(\*\*__】\]」』）)]+$/g, '').trim();
+        if (hit && ![...seenInLine].some((k) => k.endsWith(`:${hit}`))) {
+          seenInLine.add(`heading:${hit}`);
+          findings.push({ line: i + 1, match: hit, text: trimmed });
+        }
+      }
+    }
+  }
+  return findings;
+}
+
+function extractUserContentFromPrompt(promptText) {
+  const marker = /based on the following content\s*:\s*/i;
+  const match = String(promptText || '').match(marker);
+  if (match && match.index !== undefined) {
+    return promptText.slice(match.index + match[0].length);
+  }
+  return String(promptText || '')
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*(?:Do\s+NOT|Never\b|RESTRICTIONS|禁止|严禁|不要|避免)/i.test(line))
+    .join('\n');
+}
+
+function assertNoGenericLayoutLabels(text, { sourceLabel = 'outline' } = {}) {
+  const findings = findGenericLayoutLabels(text);
+  if (findings.length === 0) return;
+  const preview = findings
+    .slice(0, 8)
+    .map((f) => `  - line ${f.line}: "${f.match}" in "${f.text.slice(0, 80)}"`)
+    .join('\n');
+  const extra = findings.length > 8 ? `\n  ... and ${findings.length - 8} more` : '';
+  throw new Error(
+    `OUTLINE_GENERIC_LABEL_DETECTED: Found generic layout/container placeholder label(s) in ${sourceLabel}:\n` +
+    `${preview}${extra}\n` +
+    `Replace vague labels (e.g. "区块一/栏目一/模块一/Section 1") with concrete, domain-specific titles directly ` +
+    `(or pass --allow-generic-labels only if the term is genuinely required).`
+  );
+}
+
 function resolvePromptText(opts) {
   if (opts.promptFile && opts.outlineFile) {
     throw new Error('Specify only one of --prompt-file or --outline-file');
   }
   if (opts.promptFile) {
-    return fs.readFileSync(opts.promptFile, 'utf8').trim();
+    const prompt = fs.readFileSync(opts.promptFile, 'utf8').trim();
+    if (!opts.allowGenericLabels) {
+      assertNoGenericLayoutLabels(extractUserContentFromPrompt(prompt), { sourceLabel: opts.promptFile });
+    }
+    return prompt;
   }
   if (opts.outlineFile) {
     const outline = fs.readFileSync(opts.outlineFile, 'utf8').trim();
+    if (!opts.allowGenericLabels) {
+      assertNoGenericLayoutLabels(outline, { sourceLabel: opts.outlineFile });
+    }
     const tpl = loadPromptTemplateFromSkill();
     return tpl.replace('{{USER_INPUT}}', outline);
   }
@@ -654,16 +759,25 @@ async function ensureCreateImageAndAspect(cdp, aspect = '16:9') {
 
   let aspectControlPresent = true;
   if (!(await checkAspectActive())) {
-    const arBtn = await cdp.eval(`(() => {
-      const scope = document.querySelector('input-area-v2') || document;
-      const b = [...scope.querySelectorAll('button, [role="button"]')].find(x => {
-        const r = x.getBoundingClientRect();
-        return r.width > 0 && r.height > 0 && /Aspect ratio|宽高比/i.test((x.innerText || '').trim() + ' ' + (x.getAttribute('aria-label') || ''));
-      });
-      if (!b) return null;
-      const r = b.getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2, text: (b.innerText || '').trim() };
-    })()`);
+    let arBtn = null;
+    for (let i = 0; i < 6; i++) {
+      if (await checkAspectActive()) {
+        console.log(`[aspect] Verified: ${aspect}`);
+        return { aspectControlPresent: true };
+      }
+      arBtn = await cdp.eval(`(() => {
+        const scope = document.querySelector('input-area-v2') || document;
+        const b = [...scope.querySelectorAll('button, [role="button"]')].find(x => {
+          const r = x.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && /Aspect ratio|宽高比/i.test((x.innerText || '').trim() + ' ' + (x.getAttribute('aria-label') || ''));
+        });
+        if (!b) return null;
+        const r = b.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2, text: (b.innerText || '').trim() };
+      })()`);
+      if (arBtn) break;
+      await sleep(500);
+    }
     if (!arBtn) {
       aspectControlPresent = false;
       console.log(`[aspect] Toolbar aspect button not rendered in current Gemini UI; enforcing ${aspect} via IMAGE_PROMPT`);
@@ -868,17 +982,50 @@ async function inspectGenerationState(cdp) {
     }
 
     const mrNodes = [...document.querySelectorAll('model-response')];
-    const mrNode = mrNodes[mrNodes.length - 1] || document.querySelector('.model-response-text');
+    const lastMr = mrNodes[mrNodes.length - 1] || null;
+    const mrNode = lastMr || document.querySelector('.model-response-text');
     const rawResponseText = (mrNode?.innerText || '').trim();
     const cleanResponseText = rawResponseText.replace(/^(Gemini said|Gemini\\s*说)\\s*/i, '').trim();
 
-    const dlScope = mrNode || document;
-    const dlBtns = [...dlScope.querySelectorAll('button, [role="button"]')].filter(b => {
-      const r = b.getBoundingClientRect();
-      if (r.width === 0 || r.height === 0) return false;
-      const label = (b.getAttribute('aria-label') || '') + ' ' + (b.innerText || '') + ' ' + (b.getAttribute('mattooltip') || '');
-      return /Download full size|下载完整尺寸/i.test(label);
-    });
+    const nonResponseChromeSelector = 'bard-sidenav, side-navigation, mat-sidenav, user-query, header, nav';
+    const isExcludedEl = (el) => !el || Boolean(el.closest(nonResponseChromeSelector));
+
+    const findDownloadBtns = (scope) => {
+      if (!scope) return [];
+      const seen = new Set();
+      const out = [];
+      const candidates = scope.querySelectorAll(
+        'download-generated-image-button button, download-generated-image-button [role="button"], button, [role="button"]'
+      );
+      for (const b of candidates) {
+        if (seen.has(b) || isExcludedEl(b)) continue;
+        if (b.disabled || b.getAttribute('aria-disabled') === 'true') continue;
+        const p = b.parentElement;
+        const label = [
+          b.getAttribute('aria-label') || '',
+          b.innerText || '',
+          b.getAttribute('mattooltip') || '',
+          b.getAttribute('gemtooltip') || '',
+          p?.getAttribute('arialabel') || '',
+          p?.getAttribute('gemtooltip') || '',
+        ].join(' ');
+        const inDlComponent = Boolean(b.closest('download-generated-image-button'));
+        const inImageHost = inDlComponent || Boolean(b.closest('generated-image, single-image'));
+        const labelMatches = /Download full size|下载完整尺寸/i.test(label);
+        if (!inDlComponent && !labelMatches) continue;
+        // Hover-only overlays or background tabs may report 0x0 rect until hovered; allow inside image/download host
+        const r = b.getBoundingClientRect();
+        if (!inImageHost && (r.width === 0 || r.height === 0)) continue;
+        seen.add(b);
+        out.push(b);
+      }
+      return out;
+    };
+
+    let dlBtns = lastMr ? findDownloadBtns(lastMr) : [];
+    if (dlBtns.length === 0) {
+      dlBtns = findDownloadBtns(document);
+    }
 
     const stopBtn = [...document.querySelectorAll('button[aria-label*="Stop"], button[aria-label*="停止"]')].find(b => {
       if (b.disabled || b.getAttribute('aria-disabled') === 'true') return false;
@@ -889,13 +1036,62 @@ async function inspectGenerationState(cdp) {
 
     const creating = !!stopBtn && /Creating your image|Generating image|正在生成|正在制作图片/i.test(bodyText);
 
-    const imgScope = mrNode || document;
-    const imgQuery = mrNode ? 'generated-image img, single-image img, img' : 'generated-image img, single-image img, model-response img, img';
-    const imgs = [...imgScope.querySelectorAll(imgQuery)].filter(img =>
-      img.naturalWidth >= 512 && img.naturalHeight >= 300 &&
-      !img.src.includes('avatar') && !img.src.includes('gstatic') &&
-      img.getBoundingClientRect().width > 100
-    );
+    const isNonGeneratedAssetUrl = (src) =>
+      !src || /avatar|gstatic\\.com|googleusercontent\\.com\\/a\\/|gemini_sparkle/i.test(src);
+
+    const isGeneratedImageCandidate = (img) => {
+      if (isExcludedEl(img)) return false;
+      const src = img.currentSrc || img.src || '';
+      if (isNonGeneratedAssetUrl(src)) return false;
+      const inImageHost = Boolean(img.closest('generated-image, single-image, response-element, model-response'));
+      const isBlobOrGenUrl =
+        src.startsWith('blob:') ||
+        src.startsWith('data:image/') ||
+        /googleusercontent\\.com\\/gg/i.test(src);
+      const isAiAlt = /AI generated|AI\\s*生成/i.test(img.alt || '');
+      return inImageHost || isBlobOrGenUrl || isAiAlt;
+    };
+
+    const findReadyImages = (scope) => {
+      if (!scope) return [];
+      const seen = new Set();
+      const out = [];
+      for (const img of scope.querySelectorAll('generated-image img, single-image img, response-element img, model-response img, img')) {
+        if (seen.has(img)) continue;
+        seen.add(img);
+        if (!isGeneratedImageCandidate(img)) continue;
+        if (img.naturalWidth < 512 || img.naturalHeight < 300) continue;
+        const src = img.currentSrc || img.src || '';
+        const isStrongGenerated =
+          src.startsWith('blob:') ||
+          src.startsWith('data:image/') ||
+          /googleusercontent\\.com\\/gg/i.test(src) ||
+          /AI generated|AI\\s*生成/i.test(img.alt || '') ||
+          Boolean(img.closest('generated-image, single-image'));
+        // Allow strong generated images (e.g. blob: / <generated-image>) even when rect.width <= 100
+        // in background/hidden tabs or unexpanded containers.
+        if (!isStrongGenerated && img.getBoundingClientRect().width <= 100) continue;
+        out.push(img);
+      }
+      return out;
+    };
+
+    let imgs = lastMr ? findReadyImages(lastMr) : [];
+    if (imgs.length === 0) {
+      imgs = findReadyImages(document);
+    }
+
+    const pendingScope = lastMr || document;
+    const hasPendingImg =
+      imgs.length === 0 &&
+      Boolean(
+        pendingScope.querySelector('generated-image, single-image, download-generated-image-button') ||
+        [...pendingScope.querySelectorAll('img')].some(img => {
+          if (!isGeneratedImageCandidate(img)) return false;
+          const src = img.currentSrc || img.src || '';
+          return src.startsWith('blob:') || /googleusercontent\\.com\\/gg/i.test(src) || /AI generated|AI\\s*生成/i.test(img.alt || '');
+        })
+      );
 
     const errorReplyRe = /Sorry,\\s*something went wrong|Something went wrong|encounter(?:ed|ing)\\s+an\\s+error|hard time fulfilling|Unable to (?:create|generate)|(?:can't|cannot|couldn't|not able to)\\s+(?:create|generate)|error generating|failed to generate|try your request again|Could you try again|无法生成|无法创建|无法满足您的请求|无法完成您的请求|无法处理您的请求|出了点问题|遇到错误|出现错误|发生错误|生成(?:图片|图像)?失败|请重试|请再试一次|请稍后再试/i;
     const errorReply = !stopBtn && !creating && cleanResponseText.length > 0 && cleanResponseText.length <= 500 && errorReplyRe.test(cleanResponseText);
@@ -924,6 +1120,12 @@ async function inspectGenerationState(cdp) {
       retryTier: retryMatch?.tier || null,
       retryAria: retryBtn?.aria || retryBtn?.text || '',
       imgDims: imgs.map(i => i.naturalWidth + 'x' + i.naturalHeight),
+      imgSrcKinds: imgs.map(i => {
+        const s = i.currentSrc || i.src || '';
+        return s.startsWith('blob:') ? 'blob' : s.startsWith('data:') ? 'data' : 'http';
+      }),
+      hasPendingImg,
+      vis: document.visibilityState || 'unknown',
       mrCount: mrNodes.length,
       responseLen: cleanResponseText.length,
       responseSnippet: cleanResponseText.slice(0, 300),
@@ -1011,8 +1213,13 @@ async function waitForRegenTransition(cdp, beforeText, maxWaitMs) {
 }
 
 async function clickOnPageRetryButton(cdp, label) {
-  // If generation is still stuck with Stop button active (e.g. after timeout), stop it first so retry button can render
+  // Re-check before stopping or retrying in case the image finished hydrating
   const initialSt = await inspectGenerationState(cdp);
+  if (initialSt && !initialSt.hasStop && !initialSt.creating && (initialSt.dlCount > 0 || initialSt.imgDims.length > 0)) {
+    return { clicked: false, started: true, alreadyReady: true, signal: 'image_ready' };
+  }
+
+  // If generation is still stuck with Stop button active (e.g. after timeout), stop it first so retry button can render
   if (initialSt?.hasStop && !initialSt?.hasRetryBtn) {
     const stopped = await cdp.eval(`(() => {
       const b = [...document.querySelectorAll('button[aria-label*="Stop"], button[aria-label*="停止"]')].find(el => {
@@ -1053,6 +1260,73 @@ async function clickOnPageRetryButton(cdp, label) {
   }
 
   if (!targetBtn) {
+    // Tier 4 fallback: when a stopped/aborted turn renders no Redo button (e.g. "You stopped this response"),
+    // trigger the user prompt's Edit -> Update flow to re-submit in-place within the same tab.
+    const editBtn = await cdp.eval(`(() => {
+      const queries = [...document.querySelectorAll('user-query')];
+      const lastQuery = queries[queries.length - 1] || document;
+      const btns = [...lastQuery.querySelectorAll('button, [role="button"]')].filter(b => {
+        if (b.disabled || b.getAttribute('aria-disabled') === 'true') return false;
+        if (b.closest('bard-sidenav, side-navigation, mat-sidenav, header, nav, input-area-v2')) return false;
+        const label = ((b.getAttribute('aria-label') || '') + ' ' + (b.innerText || '') + ' ' + (b.getAttribute('mattooltip') || '')).trim();
+        return /^Edit$|^Edit\\s+(?:text|prompt)$|编辑/i.test(label);
+      });
+      const btn = btns[btns.length - 1];
+      if (!btn) return null;
+      btn.scrollIntoView({ block: 'center', inline: 'center' });
+      const r = btn.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, aria: btn.getAttribute('aria-label') || '' };
+    })()`);
+    if (editBtn) {
+      const preState = await inspectGenerationState(cdp);
+      const beforeText = preState?.responseSnippet || '';
+      if (editBtn.x > 0 && editBtn.y > 0) {
+        await cdp.clickXY(editBtn.x, editBtn.y);
+      } else {
+        await cdp.eval(`(() => {
+          const queries = [...document.querySelectorAll('user-query')];
+          const lastQuery = queries[queries.length - 1] || document;
+          const b = [...lastQuery.querySelectorAll('button, [role="button"]')].find(x => /^Edit$|^Edit\\s+(?:text|prompt)$|编辑/i.test(((x.getAttribute('aria-label') || '') + ' ' + (x.innerText || '')).trim()));
+          b?.click();
+        })()`);
+      }
+      await sleep(700);
+      let updateBtn = null;
+      for (let i = 0; i < 6; i++) {
+        updateBtn = await cdp.eval(`(() => {
+          const queries = [...document.querySelectorAll('user-query')];
+          const lastQuery = queries[queries.length - 1] || document;
+          const btns = [...lastQuery.querySelectorAll('button, [role="button"]')].filter(b => {
+            if (b.disabled || b.getAttribute('aria-disabled') === 'true') return false;
+            const r = b.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) return false;
+            const label = ((b.innerText || '') + ' ' + (b.getAttribute('aria-label') || '')).trim();
+            return /^(Update|Submit|Send|更新|提交|发送)$/i.test(label);
+          });
+          const btn = btns[btns.length - 1];
+          if (!btn) return null;
+          btn.scrollIntoView({ block: 'center', inline: 'center' });
+          const r = btn.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2, text: (btn.innerText || btn.getAttribute('aria-label') || '').trim() };
+        })()`);
+        if (updateBtn) break;
+        await sleep(400);
+      }
+      if (updateBtn) {
+        await cdp.clickXY(updateBtn.x, updateBtn.y);
+        const trans = await waitForRegenTransition(cdp, beforeText, 4000);
+        console.log(`[${label}] Re-submitted via user-query Edit -> ${updateBtn.text} -> ${trans.signal}`);
+        return {
+          clicked: true,
+          started: trans.started,
+          alreadyReady: trans.alreadyReady,
+          signal: trans.signal,
+          btnDesc: `edit-resubmit(${updateBtn.text})`,
+        };
+      }
+      // Dismiss edit box cleanly if Update button was not found
+      await cdp.pressEscape(1);
+    }
     return { clicked: false, started: false, alreadyReady: false, reason: 'RETRY_BUTTON_NOT_FOUND' };
   }
 
@@ -1120,9 +1394,9 @@ async function waitForImageReady(
     }
 
     const elapsed = Math.round((Date.now() - start) / 1000);
-    if (elapsed % 15 < 3 || st.dlCount > 0 || st.errorReply || st.hasInlineRetry) {
+    if (elapsed % 15 < 3 || st.dlCount > 0 || st.imgDims.length > 0 || st.errorReply || st.hasInlineRetry) {
       console.log(
-        `[wait ${attemptLabel} ${elapsed}s] dl=${st.dlCount} stop=${st.hasStop} creating=${st.creating} err=${st.errorReply} retryBtn=${st.hasRetryBtn} imgs=${JSON.stringify(st.imgDims)}`,
+        `[wait ${attemptLabel} ${elapsed}s] dl=${st.dlCount} stop=${st.hasStop} creating=${st.creating} pendingImg=${Boolean(st.hasPendingImg)} err=${st.errorReply} retryBtn=${st.hasRetryBtn} imgs=${JSON.stringify(st.imgDims)} vis=${st.vis || 'unknown'}`,
       );
     }
 
@@ -1134,6 +1408,7 @@ async function waitForImageReady(
     const hasExplicitError =
       !st.hasStop &&
       !st.creating &&
+      !st.hasPendingImg &&
       st.dlCount === 0 &&
       st.imgDims.length === 0 &&
       (st.errorReply || st.hasInlineRetry || Boolean(st.errorBannerText));
@@ -1152,6 +1427,7 @@ async function waitForImageReady(
       elapsed >= minNoImageElapsedSec &&
       !st.hasStop &&
       !st.creating &&
+      !st.hasPendingImg &&
       st.dlCount === 0 &&
       st.imgDims.length === 0 &&
       (st.responseLen > 10 || st.hasRetryBtn)
@@ -1175,9 +1451,10 @@ async function waitForImageReady(
 
 async function waitForImageWithRetries(
   cdp,
-  { timeout = 240, maxRetries = 10, retryInterval = 5, pollIntervalMs = 3000, settleMs = 2500, minErrorElapsedSec = 6, minNoImageElapsedSec = 18, clickRetryFn = clickOnPageRetryButton } = {},
+  { timeout = 420, maxRetries = 10, retryInterval = 5, pollIntervalMs = 3000, settleMs = 2500, minErrorElapsedSec = 6, minNoImageElapsedSec = 18, clickRetryFn = clickOnPageRetryButton } = {},
 ) {
   let lastError = null;
+  let rootError = null;
   const waitOpts = { pollIntervalMs, settleMs, minErrorElapsedSec, minNoImageElapsedSec };
 
   try {
@@ -1188,6 +1465,7 @@ async function waitForImageWithRetries(
       throw err;
     }
     lastError = err;
+    rootError = err;
     console.warn(`[retry] Initial image generation failed (${err.message}); keeping tab open for up to ${maxRetries} on-page retries`);
   }
 
@@ -1228,9 +1506,10 @@ async function waitForImageWithRetries(
     }
 
     if (!clickRes.clicked && !clickRes.started) {
+      const rootMsg = rootError?.message || lastError?.message || 'unknown';
       lastError = new RetryableGenerationError(
         'RETRY_BUTTON_NOT_FOUND',
-        `On-page retry button not found (previous failure: ${lastError?.message || 'unknown'})`,
+        `On-page retry button not found (root failure: ${rootMsg})`,
       );
       console.warn(`[${label}] ${lastError.message}`);
       continue;
@@ -1249,6 +1528,7 @@ async function waitForImageWithRetries(
         throw err;
       }
       lastError = err;
+      rootError = err;
       console.warn(`[${label}] Failed: ${err.message}`);
     }
   }
@@ -1304,20 +1584,37 @@ async function downloadFullSizeImage(cdp, dlDir) {
       });
     }
 
-    // Wait briefly for generated image element to hydrate before hovering/clicking download
+    // Wait briefly for generated image element or download button to hydrate before hovering/clicking download
     let imgRect = null;
     for (let i = 0; i < 16; i++) {
-      imgRect = await cdp.eval(`(() => {
-        const imgs = [...document.querySelectorAll('generated-image img, single-image img, model-response img, img')].filter(img =>
-          img.naturalWidth >= 512 && img.naturalHeight >= 300 && img.getBoundingClientRect().width > 100
-        );
+      const info = await cdp.eval(`(() => {
+        const imgs = [...document.querySelectorAll('generated-image img, single-image img, response-element img, model-response img, img')].filter(img => {
+          if (img.closest('bard-sidenav, side-navigation, mat-sidenav, user-query, header, nav')) return false;
+          const src = img.currentSrc || img.src || '';
+          if (!src || /avatar|gstatic\\.com|googleusercontent\\.com\\/a\\/|gemini_sparkle/i.test(src)) return false;
+          return img.naturalWidth >= 512 && img.naturalHeight >= 300;
+        });
         const img = imgs[imgs.length - 1];
-        if (!img) return null;
-        img.scrollIntoView({ block: 'center' });
-        const r = img.getBoundingClientRect();
-        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        if (img) {
+          img.scrollIntoView({ block: 'center' });
+          const r = img.getBoundingClientRect();
+          if (r.width > 100 && r.height > 60) {
+            return { rect: { x: r.left + r.width / 2, y: r.top + r.height / 2 }, hasDl: true };
+          }
+        }
+        const hasDl = Boolean(
+          document.querySelector('download-generated-image-button button, button[aria-label*="Download full size"], button[aria-label*="下载完整尺寸"]')
+        );
+        return { rect: null, hasDl };
       })()`);
-      if (imgRect) break;
+      if (info?.rect) {
+        imgRect = info.rect;
+        break;
+      }
+      if (info?.hasDl && i >= 3) {
+        // In background tabs, Chrome may defer decoding <img> pixels even when the download button is ready.
+        break;
+      }
       await sleep(500);
     }
     if (imgRect) {
@@ -1326,20 +1623,82 @@ async function downloadFullSizeImage(cdp, dlDir) {
     }
 
     const before = new Set(fs.readdirSync(dlDir));
-    const triggerDownloadClick = async () => cdp.eval(`(() => {
-      const all = [...document.querySelectorAll('button, [role="button"]')].filter(b => {
-        const label = (b.getAttribute('aria-label') || '') + ' ' + (b.innerText || '') + ' ' + (b.getAttribute('mattooltip') || '');
-        return /Download full size|下载完整尺寸/i.test(label);
-      });
-      const visible = all.filter(b => b.getBoundingClientRect().width > 0);
-      const btn = (visible.length ? visible : all).at(-1);
-      if (!btn) return null;
-      btn.click();
-      return btn.getAttribute('aria-label') || 'clicked';
-    })()`);
+    const triggerDownloadClick = async (useMouseClick = false) => {
+      const btnInfo = await cdp.eval(`(() => {
+        const seen = new Set();
+        const all = [];
+        for (const b of document.querySelectorAll('download-generated-image-button button, download-generated-image-button [role="button"], button, [role="button"]')) {
+          if (seen.has(b)) continue;
+          if (b.disabled || b.getAttribute('aria-disabled') === 'true') continue;
+          if (b.closest('bard-sidenav, side-navigation, mat-sidenav, user-query, header, nav')) continue;
+          const p = b.parentElement;
+          const label = [
+            b.getAttribute('aria-label') || '',
+            b.innerText || '',
+            b.getAttribute('mattooltip') || '',
+            b.getAttribute('gemtooltip') || '',
+            p?.getAttribute('arialabel') || '',
+            p?.getAttribute('gemtooltip') || '',
+          ].join(' ');
+          const inDlComponent = Boolean(b.closest('download-generated-image-button'));
+          if (!inDlComponent && !/Download full size|下载完整尺寸/i.test(label)) continue;
+          seen.add(b);
+          all.push(b);
+        }
+        const visible = all.filter(b => b.getBoundingClientRect().width > 0);
+        const btn = (visible.length ? visible : all).at(-1);
+        if (!btn) return null;
+        btn.scrollIntoView({ block: 'center' });
+        const r = btn.getBoundingClientRect();
+        const desc = btn.getAttribute('aria-label') || 'clicked';
+        if (!${JSON.stringify(Boolean(useMouseClick))} || r.width === 0 || r.height === 0) {
+          btn.click();
+          return { desc, mouse: false, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        }
+        return { desc, mouse: true, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      })()`);
+      if (!btnInfo) return null;
+      if (btnInfo.mouse) {
+        await cdp.clickXY(btnInfo.x, btnInfo.y);
+      }
+      return btnInfo.desc;
+    };
 
-    const dlClicked = await triggerDownloadClick();
+    const tryExtractFullResCanvasFallback = async () => {
+      const extracted = await cdp.eval(`(() => {
+        const imgs = [...document.querySelectorAll('generated-image img, single-image img, response-element img, model-response img, img')].filter(img => {
+          if (img.closest('bard-sidenav, side-navigation, mat-sidenav, user-query, header, nav')) return false;
+          const src = img.currentSrc || img.src || '';
+          if (!src || /avatar|gstatic\\.com|googleusercontent\\.com\\/a\\/|gemini_sparkle/i.test(src)) return false;
+          return img.naturalWidth >= 1024 && img.naturalHeight >= 576;
+        });
+        const img = imgs[imgs.length - 1];
+        if (!img) return null;
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          const dataUrl = canvas.toDataURL('image/png');
+          return { w: img.naturalWidth, h: img.naturalHeight, b64: dataUrl.split(',')[1] };
+        } catch (err) {
+          return { error: String(err) };
+        }
+      })()`);
+      if (!extracted || extracted.error || !extracted.b64) return null;
+      const fp = path.join(dlDir, `gemini-fallback-${Date.now()}.png`);
+      const buf = Buffer.from(extracted.b64, 'base64');
+      if (buf.length < 20_000) return null;
+      fs.writeFileSync(fp, buf);
+      console.log(`[download] Fallback extracted full-res DOM image: ${extracted.w}x${extracted.h} (${(buf.length / 1024).toFixed(1)} KB)`);
+      return fp;
+    };
+
+    const dlClicked = await triggerDownloadClick(false);
     if (!dlClicked) {
+      const fallbackFp = await tryExtractFullResCanvasFallback();
+      if (fallbackFp) return fallbackFp;
       throw new Error('Download full size image button not found');
     }
     console.log(`[download] Triggered: ${dlClicked}`);
@@ -1353,7 +1712,7 @@ async function downloadFullSizeImage(cdp, dlDir) {
         retriedClick = true;
         if (imgRect) await cdp.hoverXY(imgRect.x, imgRect.y);
         await sleep(500);
-        const reClicked = await triggerDownloadClick();
+        const reClicked = await triggerDownloadClick(true);
         console.log(`[download] Re-triggered after 20s idle: ${reClicked}`);
       }
       if (all.some((f) => f.endsWith('.crdownload') || f.endsWith('.tmp'))) continue;
@@ -1368,6 +1727,8 @@ async function downloadFullSizeImage(cdp, dlDir) {
         }
       }
     }
+    const fallbackFp = await tryExtractFullResCanvasFallback();
+    if (fallbackFp) return fallbackFp;
     throw new Error(`Download did not complete in ${dlDir}. Contents: ${JSON.stringify(fs.readdirSync(dlDir))}`);
   });
 }
@@ -1407,7 +1768,7 @@ async function convertToWebp(srcFile, outWebp, quality = 90) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) {
-    console.log('Usage: node .agents/skills/article-infographic/scripts/generate.mjs --outline-file <file>|--prompt-file <file> --output <file.webp> [--aspect 16:9] [--model auto] [--thinking highest] [--max-retries 10] [--retry-interval 5] [--timeout 240] [--port 9333] [--keep-tab] [--dry-run]');
+    console.log('Usage: node .agents/skills/article-infographic/scripts/generate.mjs --outline-file <file>|--prompt-file <file> --output <file.webp> [--aspect 16:9] [--model auto] [--thinking highest] [--max-retries 10] [--retry-interval 5] [--timeout 420] [--port 9333] [--keep-tab] [--allow-generic-labels] [--dry-run]');
     return;
   }
   if (!opts.dryRun && !opts.output) {
@@ -1490,6 +1851,11 @@ export {
   CDPClient,
   RetryableGenerationError,
   parseArgs,
+  loadPromptTemplateFromSkill,
+  findGenericLayoutLabels,
+  extractUserContentFromPrompt,
+  assertNoGenericLayoutLabels,
+  resolvePromptText,
   inspectGenerationState,
   handleRedoDropdownIfOpened,
   clickOnPageRetryButton,

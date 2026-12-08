@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling"
-title: "51 | 分离式与多机分布式推理系统研发：PD分离架构、跨机编排（Dynamo与Kthena）与弹性伸缩"
+title: "52 | 分离式与多机分布式推理系统研发：PD分离架构、跨机编排（Dynamo与Kthena）与弹性伸缩"
 hide_title: true
 keywords:
   - 千卡集群实战

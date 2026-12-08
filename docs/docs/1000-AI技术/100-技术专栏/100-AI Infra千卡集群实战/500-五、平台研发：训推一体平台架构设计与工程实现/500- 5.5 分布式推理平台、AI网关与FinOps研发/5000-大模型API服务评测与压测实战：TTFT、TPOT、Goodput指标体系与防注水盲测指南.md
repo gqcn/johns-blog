@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation"
-title: "54 | 大模型API服务评测与压测实战：TTFT、TPOT、Goodput指标体系与防注水盲测指南"
+title: "55 | 大模型API服务评测与压测实战：TTFT、TPOT、Goodput指标体系与防注水盲测指南"
 hide_title: true
 keywords:
   - 千卡集群实战

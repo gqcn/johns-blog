@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/end-to-end-model-production-pipeline-dag-and-quality-gate"
-title: "49 | 端到端模型自动化生产流水线（Pipeline）研发：串联语料准备、微调对齐与评测准入"
+title: "50 | 端到端模型自动化生产流水线（Pipeline）研发：串联语料准备、微调对齐与评测准入"
 hide_title: true
 keywords:
   - 千卡集群实战

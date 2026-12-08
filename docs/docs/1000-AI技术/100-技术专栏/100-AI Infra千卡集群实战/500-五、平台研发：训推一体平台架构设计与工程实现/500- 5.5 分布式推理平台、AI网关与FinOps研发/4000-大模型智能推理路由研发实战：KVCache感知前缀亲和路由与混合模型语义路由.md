@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/intelligent-inference-routing-kvcache-affinity-and-semantic-router-practice"
-title: "53 | 大模型智能推理路由研发实战：KVCache感知前缀亲和路由与混合模型语义路由"
+title: "54 | 大模型智能推理路由研发实战：KVCache感知前缀亲和路由与混合模型语义路由"
 hide_title: true
 keywords:
   - 千卡集群实战

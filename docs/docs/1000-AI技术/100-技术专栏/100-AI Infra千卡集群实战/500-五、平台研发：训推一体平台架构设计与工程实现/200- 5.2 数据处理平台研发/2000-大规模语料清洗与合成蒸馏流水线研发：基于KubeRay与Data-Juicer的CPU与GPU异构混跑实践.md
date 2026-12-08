@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/distributed-corpus-curation-and-synthetic-distillation-kuberay-data-juicer"
-title: "43 | 大规模语料清洗与合成蒸馏流水线研发：基于KubeRay与Data-Juicer的CPU与GPU异构混跑实践"
+title: "44 | 大规模语料清洗与合成蒸馏流水线研发：基于KubeRay与Data-Juicer的CPU与GPU异构混跑实践"
 hide_title: true
 keywords:
   - 千卡集群实战

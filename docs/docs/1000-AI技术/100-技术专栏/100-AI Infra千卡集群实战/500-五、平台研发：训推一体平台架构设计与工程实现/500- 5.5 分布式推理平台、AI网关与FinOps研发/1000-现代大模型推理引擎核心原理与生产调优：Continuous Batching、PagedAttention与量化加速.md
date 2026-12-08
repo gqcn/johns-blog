@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/llm-inference-engines-continuous-batching-pagedattention-and-quantization"
-title: "50 | 现代大模型推理引擎核心原理与生产调优：Continuous Batching、PagedAttention与量化加速"
+title: "51 | 现代大模型推理引擎核心原理与生产调优：Continuous Batching、PagedAttention与量化加速"
 hide_title: true
 keywords:
   - 千卡集群实战

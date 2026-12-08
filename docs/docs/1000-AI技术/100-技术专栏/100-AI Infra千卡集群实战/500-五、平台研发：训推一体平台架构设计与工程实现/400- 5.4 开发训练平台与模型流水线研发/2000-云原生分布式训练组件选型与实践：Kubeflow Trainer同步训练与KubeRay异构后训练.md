@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/kubeflow-trainer-and-kuberay-distributed-training-practice"
-title: "47 | 云原生分布式训练组件选型与实践：Kubeflow Trainer同步训练与KubeRay异构后训练"
+title: "48 | 云原生分布式训练组件选型与实践：Kubeflow Trainer同步训练与KubeRay异构后训练"
 hide_title: true
 keywords:
   - 千卡集群实战
