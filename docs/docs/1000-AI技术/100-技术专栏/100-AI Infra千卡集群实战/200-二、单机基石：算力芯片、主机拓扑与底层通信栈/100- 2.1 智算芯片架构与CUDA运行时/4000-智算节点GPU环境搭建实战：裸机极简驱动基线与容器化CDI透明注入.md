@@ -422,7 +422,7 @@ docker run --rm \
 2. **常驻持久化与五信号验收**：上线前务必启用`nvidia-persistenced`消除休眠唤醒卡顿，并围绕`Persistence-M`、`Perf/Pwr`、`Memory-Usage`、`Volatile Uncorr. ECC`与`MIG M.`五个信号位建立自动化入群健康基线。
 3. **声明式CDI注入与双内存红线**：严禁在业务容器镜像内混装显卡驱动，按需选用`-base / -runtime / -devel`官方基础镜像；使用`nvidia-ctk cdi generate`白盒化声明单卡隔离挂载，在`Docker`与`containerd`侧放开`memlock`与`/dev/shm`红线；规模化`Kubernetes`集群推荐采用“裸机预装驱动 + `GPU Operator`上层托管”混合架构。
 
-单卡软硬件运行基线全面就绪后，后续我们将正式把视角从单张加速卡扩展到整台八卡服务器，从[八卡智算服务器内部拓扑详解：SMP/NUMA架构、PCIe树与NVLink/NVSwitch全互联](/ai/thousand-gpu-cluster/eight-gpu-server-internal-topology-numa-pcie-nvswitch)开始，彻底拆穿机箱内部的物理互联与底层通信栈。
+单卡软硬件运行基线全面就绪后，后续我们将正式把视角从单张加速卡扩展到整台八卡服务器，从[八卡服务器内部拓扑详解：SMP/NUMA、PCIe树与NVLink全互联](/ai/thousand-gpu-cluster/eight-gpu-server-internal-topology-numa-pcie-nvswitch)开始，彻底拆穿机箱内部的物理互联与底层通信栈。
 
 ## 参考资料
 

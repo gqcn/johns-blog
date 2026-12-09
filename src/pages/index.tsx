@@ -87,7 +87,7 @@ const structuredData = {
 const EMPTY_HOMEPAGE: HomepageData = {
   stats: {docCount: 0, blogCount: 0, sectionCount: 0},
   column: {
-    title: 'AI Infra千卡集群实战：从智算集群建设到云原生训推平台研发',
+    title: 'AI Infra千卡集群实战：从底层智算集群到云原生训推平台建设',
     subtitle: '',
     href: thousandGpuHomePath,
     liveCount: 0,

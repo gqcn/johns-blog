@@ -1796,11 +1796,17 @@ async function main() {
     // 2. Select Create image tool + target aspect ratio (16:9)
     const { aspectControlPresent } = await ensureCreateImageAndAspect(cdp, opts.aspect);
 
-    // 3. Re-verify highest model + highest thinking level RIGHT BEFORE sending
-    const mode2 = await ensureHighestModelAndThinking(cdp, {
-      preferredModel: opts.model,
-      preferredThinking: opts.thinking,
-    });
+    // 3. Re-verify highest model + highest thinking level RIGHT BEFORE sending (when mode picker remains mounted)
+    const postToolModeBtn = await getModeButtonState(cdp);
+    let mode2 = mode1;
+    if (postToolModeBtn && postToolModeBtn.w > 0 && postToolModeBtn.h > 0) {
+      mode2 = await ensureHighestModelAndThinking(cdp, {
+        preferredModel: opts.model,
+        preferredThinking: opts.thinking,
+      });
+    } else {
+      console.log(`[mode] Mode picker hidden while Images tool chip is active; retaining pre-locked mode="${mode1.aria}"`);
+    }
 
     // 3b. Final toolbar assertion: Images tool (+ aspect ratio when toolbar renders it) still intact after menu interactions
     const toolbar = await cdp.eval(`(() => {

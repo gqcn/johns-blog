@@ -29,7 +29,7 @@ const TOPIC_BUNDLES = [
     id: 'thousand-gpu-cluster',
     title: '专栏：AI Infra 千卡集群实战',
     description:
-      '系统化千卡智算集群建设与云原生 AI 平台研发全栈专栏（引言、单机基石、高速组网与并行存储等）',
+      '系统化千卡智算集群与云原生 AI 平台建设全栈专栏（引言、单机基石、高速组网与并行存储等）',
     match: (doc) => doc.isThousandGpu,
   },
   {
@@ -1335,7 +1335,7 @@ function buildHomepageColumn(knowledgeGraph, docsList) {
   return {
     title:
       columnHomeDoc?.title ||
-      'AI Infra千卡集群实战：从智算集群建设到云原生训推平台研发',
+      'AI Infra千卡集群实战：从底层智算集群到云原生训推平台建设',
     subtitle:
       columnHomeDoc?.description ||
       String(knowledgeGraph?.summary || '').trim(),
