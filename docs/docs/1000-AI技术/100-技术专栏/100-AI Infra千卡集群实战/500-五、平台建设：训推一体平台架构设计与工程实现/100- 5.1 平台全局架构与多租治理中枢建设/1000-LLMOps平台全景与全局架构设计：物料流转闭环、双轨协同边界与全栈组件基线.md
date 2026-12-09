@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/llmops-panorama-and-distributed-task-execution-lifecycle"
-title: "37 | LLMOps平台全景与全局架构设计：双轨协同边界、建设路线选型与全栈组件基线"
+title: "37 | LLMOps平台全景与全局架构设计：物料流转闭环、双轨协同边界与全栈组件基线"
 hide_title: true
 keywords:
   - 千卡集群实战
@@ -18,14 +18,14 @@ keywords:
   - 训推存储分离
   - 无状态推理服务
   - 不可变制品摘要
-  - 平台建设选型
-  - Kubeflow对比
+  - 五平面全栈架构
+  - 四正交交互链路
   - 分层自研控制面
   - 云原生算子底座
   - Volcano批调度
   - Harbor镜像中心
   - VictoriaMetrics监控
-description: "大模型时代语料、镜像与权重体量剧增，训推存储状态与研发节奏迥异，盲套重型套件或缺乏跨层组件契约极易陷入耦合泥潭。梳理LLMOps四大物料闭环与DevOps双轨协同边界，对比三大建设路线，绘出五平面全栈架构并锁定生产组件版本基线。"
+description: "大模型时代语料、镜像与权重体量剧增，有盘训练与无盘推理状态迥异且应用发版与模型演进节奏错位，缺乏跨层协同边界极易陷入耦合泥潭。系统梳理LLMOps四大物料飞轮与DevOps双轨协同架构，绘出五平面全栈依赖蓝图并锁定生产组件版本基线。"
 toc_max_heading_level: 4
 last_update:
   date: "2026-12-09"
@@ -33,62 +33,15 @@ last_update:
 
 ## LLMOps物料流转与全链路闭环
 
-![LLMOps平台全景与全局架构设计：串联四大核心物料闭环、与DevOps双轨协同全流程、三大平台建设路线对比以及五平面全栈服务与开源组件基线](<assets/LLMOps平台全景与全局架构设计：双轨协同边界、建设路线选型与全栈组件基线/image.webp>)
-
-在完成了千卡`Kubernetes`集群底座、多平面`RDMA`容器网络、`vGPU`切分以及`Volcano`拓扑与潮汐混部调度的建设后，底层云原生算力池已全面就绪。但在企业真实生产研发中，平台工程团队切忌一上来就盲目堆砌前端表单与常规`CRUD`业务接口——若未能先从顶层看清大模型工程体系（`LLMOps`）的全链路物料流转闭环、划清与`DevOps`协同的全局工程边界、选准契合千卡规模的平台建设路线并定型全栈组件依赖基线，设计出来的平台极易沦为耦合臃肿或脱离底层事实的拼接壳。
+在完成了千卡`Kubernetes`集群底座、多平面`RDMA`容器网络、`vGPU`切分以及`Volcano`拓扑与潮汐混部调度的建设后，底层云原生算力池已全面就绪。但在企业真实生产研发中，平台工程团队切忌一上来就盲目堆砌前端表单与常规`CRUD`业务接口——若未能先从顶层看清大模型工程体系（`LLMOps`）的全链路物料流转闭环、划清与`DevOps`协同的全局工程边界并定型跨平面全栈组件依赖基线，设计出来的平台极易沦为耦合臃肿或脱离底层事实的拼接壳。
 
 ### 从传统MLOps到大模型LLMOps
 
 传统中小模型时代的机器学习工程（`MLOps`）主要围绕单机单卡实验、结构化特征库（`Feature Store`）与百`MB`级轻量权重展开；而进入百亿至千亿参数大模型时代，**`LLMOps`（大语言与多模态模型运营工程）的核心矛盾彻底转向了对“超大规模异构物料流转”、“强耦合多机协同训练”与“高弹性无状态在线推理”的系统化治理**。
 
-在企业级训推一体平台内部，一切模型生产与上线活动本质上都围绕**数据、镜像、代码、模型权重**四大核心物料，贯通**多源数据处理、统一资产治理、交互开发与分布式训练、独立评测与安全准入、无状态推理与线上治理**五大核心业务子平台（并由横向多租控制面与`FinOps`运营中枢全局治理），各环节通过不可变制品摘要与线上反馈数据飞轮紧密咬合：
+在企业级训推一体平台内部，一切模型生产与上线活动本质上都依托**底层智算基础设施与算力调度底座（`IaaS`）**，在**统一多租户控制面（横向中枢`A`）**与**全栈可观测及`AI FinOps`平台（横向中枢`B`）**的全局治理下，围绕**数据、镜像、代码、模型权重**四大不可变核心物料，贯通**`AI`数据处理、统一`AI`资产、开发与训练、模型评测与安全、推理服务与`AI`网关**五大核心业务子平台，通过不可变制品摘要与线上反馈数据飞轮紧密咬合：
 
-```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#475569", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}, "flowchart": {"curve": "basis", "wrappingWidth": 480, "nodeSpacing": 18, "rankSpacing": 46, "padding": 16, "subGraphTitleMargin": {"top": 10, "bottom": 16}}}}%%
-flowchart TB
-    subgraph DataEng ["<span style='white-space:nowrap'><b>① AI 数据处理平台</b>（通用 CPU 池 + 潮汐 GPU 池异构混跑）</span>"]
-        direction LR
-        D1["<b>多源采集与版面解析</b><br/>PDF / 网页 / 多模态抽取<br/>MinerU / Docling 结构化"] --> D2["<b>分布式清洗与去重</b><br/>Data-Juicer / Ray Data<br/>MinHash 去重与质量打分"] --> D3["<b>合成蒸馏与偏好标注</b><br/>Distilabel 造题蒸馏<br/>Argilla / Label Studio 对齐脱敏"]
-    end
-
-    subgraph Assets ["<span style='white-space:nowrap'><b>② 统一 AI 资产平台</b>（静态物料交换中枢 · 不可变版本与血缘管理）</span>"]
-        direction LR
-        A1["<b>就绪数据集快照</b><br/>TB~PB 级不可变语料<br/>XEOS 真源 + MeshFS 热预热"]
-        A2["<b>容器运行环境镜像</b><br/>数十 GB 级训推运行时<br/>Harbor 锁定不可变摘要"]
-        A3["<b>算法代码与配置模板</b><br/>训练配方与标准评测基准<br/>Git / 模板版本化托管"]
-        A4["<b>基座与产出模型权重</b><br/>百 GB 级 Safetensors<br/>三层 CAS 去重与血缘树"]
-        A1 ~~~ A2 ~~~ A3 ~~~ A4
-    end
-
-    subgraph DevTrain ["<span style='white-space:nowrap'><b>③ 开发与训练平台</b>（挂载高速共享网盘） + <b>④ 模型评测与安全平台</b>（独立上线硬门禁）</span>"]
-        direction LR
-        T1["<b>交互式开发工作台</b><br/>默认 0-GPU 或按需申卡调试<br/>共享网盘统一逻辑路径"] --> T2["<b>分布式预训练、微调与 Pipeline</b><br/>多机整卡独占 · Gang 成组调度<br/>RDMA 集合通信与零拷贝流水线"] --> T3["<b>独立评测、红队与服务压测</b><br/>能力基准 · 安全红队 · 防注水盲测<br/>Goodput 拐点标定并签发准入结论"]
-    end
-
-    subgraph Serve ["<span style='white-space:nowrap'><b>⑤ 推理服务与 AI 网关平台</b>（纯无状态服务） + <b>横向 FinOps 运营中枢</b></span>"]
-        direction LR
-        S1["<b>高弹性无状态在线推理池</b><br/>仅消费 Released 定稿制品<br/>单机多卡 / 跨机 PD 分离伸缩"] --> S2["<b>企业级 AI 网关与 FinOps 归因</b><br/>流式鉴权计费 · 前缀与语义路由<br/>多池卡时/存储与百万 Token 成本核算"] --> S3["<b>线上反馈脱敏回流闭环</b><br/>线上真实困难样本归档<br/>回流数据与评测平台持续迭代"]
-    end
-
-    DataEng ==>|"<span style='white-space:nowrap'>注册不可变就绪数据集快照（Manifest + CAS）</span>"| Assets
-    Assets <==>|"<span style='white-space:nowrap'>热盘预热供给训练物料 · 回写候选权重与独立评测准入结论</span>"| DevTrain
-    Assets ==>|"<span style='white-space:nowrap'>无状态极速分发已晋升 Released 的不可变模型与镜像</span>"| Serve
-    Serve -.->|"<span style='white-space:nowrap'>脱敏 Badcase 回流反哺数据提纯与回归评测飞轮</span>"| DataEng
-
-    classDef c0 fill:#FFFFFF,stroke:#D97706,stroke-width:1.5px,color:#0F172A;
-    classDef c1 fill:#FFFFFF,stroke:#2563EB,stroke-width:1.5px,color:#0F172A;
-    classDef c2 fill:#FFFFFF,stroke:#059669,stroke-width:1.5px,color:#0F172A;
-    classDef c3 fill:#FFFFFF,stroke:#7C3AED,stroke-width:1.5px,color:#0F172A;
-    class D1,D2,D3 c0;
-    class A1,A2,A3,A4 c1;
-    class T1,T2,T3 c2;
-    class S1,S2,S3 c3;
-
-    style DataEng fill:#FFFBEB,stroke:#FCD34D,stroke-width:1.5px,color:#92400E;
-    style Assets fill:#EFF6FF,stroke:#93C5FD,stroke-width:1.5px,color:#1E3A8A;
-    style DevTrain fill:#ECFDF5,stroke:#6EE7B7,stroke-width:1.5px,color:#065F46;
-    style Serve fill:#FAF5FF,stroke:#C4B5FD,stroke-width:1.5px,color:#5B21B6;
-```
+![企业级大模型LLMOps平台全景架构：以1个底层智算底座、5个核心业务子平台与2个横向公共中枢为核心分层，展示数据、镜像、代码、模型权重四大不可变物料流转、独立评测上线硬门禁、无状态推理分发及线上Badcase回流飞轮](<assets/LLMOps平台全景与全局架构设计：物料流转闭环、双轨协同边界与全栈组件基线/image.webp>)
 
 对比传统`MLOps`，千卡级`LLMOps`平台在工程底座上呈现出四项决定性的架构差异：
 
@@ -105,7 +58,7 @@ flowchart TB
 
 要彻底化解业务应用迭代与大模型研发节奏迥异的矛盾，企业级`LLMOps`全流程架构需要将**`DevOps`应用工程流水线**与**`LLMOps`大模型工程流水线**置于同一张全局蓝图中，按“团队职责”与“架构边界”两个正交维度划清**四大专业工程分工域**（软件工程、数据工程、模型工程、系统工程）与**两大公共解耦底座**（静态制品底座**资产中心**、动态算力底座**推理集群**）：
 
-![企业级LLMOps全流程协同架构：展示软件工程需求双轨拆解、DevOps应用工程流水线、资产中心四大统一不可变制品仓库、LLMOps大模型全流程流水线、测试与生产双隔离推理集群以及线上反馈回流数据飞轮](<assets/LLMOps平台全景与全局架构设计：双轨协同边界、建设路线选型与全栈组件基线/image-1.svg>)
+![企业级LLMOps全流程协同架构：展示软件工程需求双轨拆解、DevOps应用工程流水线、资产中心四大统一不可变制品仓库、LLMOps大模型全流程流水线、测试与生产双隔离推理集群以及线上反馈回流数据飞轮](<assets/LLMOps平台全景与全局架构设计：物料流转闭环、双轨协同边界与全栈组件基线/image-1.svg>)
 
 沿着全景架构图中的五类正交链路自顶向下追踪，企业级`LLMOps`全流程通过**四条主干协同机制**闭环运转：
 
@@ -125,115 +78,11 @@ flowchart TB
 | <span style={{whiteSpace: 'nowrap'}}><strong>公共底座 · 资产中心</strong></span> | 四大仓库统一托管与制品晋级分发 | 汇聚数据、代码、工程/训推镜像与模型文件；向下游分发不可变制品 | 作为全链路唯一静态制品真值枢纽，承担版本锁定、安全准入、镜像晋级与全链路溯源 |
 | <span style={{whiteSpace: 'nowrap'}}><strong>公共底座 · 推理集群</strong></span> | 测试集群与生产集群异构推理运行时底座 | 从资产中心拉取推理镜像并加载模型文件；对外暴露标准`HTTP`推理服务 | 严格隔离测试与生产算力故障域，兼容`GPU / NPU`等异构加速卡，实现无状态同构交付与高吞吐低延迟承载 |
 
-## 训推平台三大建设路线选型
-
-面对横跨数据工程、资产管理、开发训练、在线推理与成本治理的庞大功能版图，企业在启动训推一体平台建设时，究竟应当直接部署一套开源机器学习全家桶、让算法团队直接用原生命令行，还是走自研控制面与云原生底座分层组装路线？工业界目前主要演化出以下**三种典型平台建设架构**。
-
-### 开源全栈套件直装架构
-
-以社区知名度较高的**`Kubeflow`**（以及`ClearML`、`Polyaxon`、`Cube Studio`等）为代表，提供从在线`Notebooks`、分布式训练、超参搜索（`Katib`）、工作流（`Pipelines`）到模型服务（`KServe`）的一体化开源套件。
-
-![以Kubeflow为代表的开源全栈机器学习平台架构：串联Spark数据预处理、Notebooks交互开发、Kubeflow Trainer分布式训练微调、Katib超参优化、Model Registry模型仓库与KServe推理服务](<../../../../600-训练微调/100-开发训练平台/assets/AI模型开发训练平台开源项目调研/image.webp>)
-
-- **架构特点**：功能概念开箱即有；但整套系统强耦合大量外围重量级依赖（如`Kubeflow`深度绑定`Istio`服务网格与`Dex`认证，单层`Profile`命名空间难以贴合企业“多部门/虚拟团队—多队列—多集群”复杂治理诉求），对多轨`RDMA`注解、共享盘身份对齐及细粒度队列配额的二次改造牵一发而动全身。
-- **适用场景**：**缺乏专职平台建设投入、集群规模较小且仅需单集群标准化环境快速验证的科研团队**。
-
-### 云原生组件拼装与GitOps自助架构
-
-不在上层编写统一管理控制台与后端控制面服务，仅在`Kubernetes`集群内部署好`Volcano`、训练`Operator`与监控面板，算法工程师直接通过受控终端利用`Helm Chart`模板、`kubectl`命令行或`GitOps`仓库提交任务。
-
-```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#475569", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}, "flowchart": {"curve": "basis", "wrappingWidth": 520, "nodeSpacing": 18, "rankSpacing": 52, "padding": 16, "subGraphTitleMargin": {"top": 10, "bottom": 16}}}}%%
-flowchart TB
-    subgraph SelfServe ["<span style='white-space:nowrap'><b>上层：工程师自助提交面</b>（无统一业务控制面 · 人工维护模板与多集群上下文）</span>"]
-        direction LR
-        G1["<b>算法 / 系统工程师</b><br/>手写 PodSpec、Multus 网卡注解<br/>存储路径与 NCCL 环境变量"] --> G2["<b>Git 仓库与 Helm Chart 模板</b><br/>版本化维护各作业 YAML 清单<br/>依赖人工评审，无提交前拓扑预检"] --> G3["<b>GitOps 引擎 / 受控终端</b><br/>Argo CD / Flux 自动拉取同步<br/>或切换 kubeconfig 执行 kubectl"]
-    end
-
-    subgraph ClusterStack ["<span style='white-space:nowrap'><b>下层：集群内拼装云原生开源组件底座</b>（直接面向 YAML / CRD 原语运行）</span>"]
-        direction LR
-        K1["<b>批调度与队列</b><br/>Volcano 静态队列配置"]
-        K2["<b>数据与训练算子</b><br/>KubeRay / Kubeflow Trainer"]
-        K3["<b>原生推理负载</b><br/>Deployment / Kthena + vLLM"]
-        K4["<b>独立监控与日志面板</b><br/>Grafana / Prometheus 排障"]
-        K1 ~~~ K2 ~~~ K3 ~~~ K4
-    end
-
-    SelfServe ==>|"<span style='white-space:nowrap'>直接提交原始 Kubernetes YAML / CRD 清单（缺失跨集群统一配额账本与成本审计）</span>"| ClusterStack
-
-    classDef usr fill:#FFFFFF,stroke:#D97706,stroke-width:1.5px,color:#0F172A;
-    classDef bot fill:#FFFFFF,stroke:#059669,stroke-width:1.5px,color:#0F172A;
-    class G1,G2,G3 usr;
-    class K1,K2,K3,K4 bot;
-
-    style SelfServe fill:#FFFBEB,stroke:#FCD34D,stroke-width:1.5px,color:#92400E;
-    style ClusterStack fill:#ECFDF5,stroke:#6EE7B7,stroke-width:1.5px,color:#065F46;
-```
-
-- **架构特点**：零上层业务平台建设负担，白盒透明度高；代价是将底层数百行`Pod`容器规格、`Multus`网卡声明、存储路径与通信环境变量复杂度原原本本暴露给算法人员，且缺失跨集群统一配额账本、提交前预检与细粒度成本审计。
-- **适用场景**：**全员兼具深厚系统工程功底的十余人极客预训练小团队，或平台建设早期的内部种子验证阶段**。
-
-### 自研控制面加云原生底座引擎架构
-
-采用“**上层自研企业级业务控制面 + 下层按需选配`CNCF / Kubeflow`精品底座引擎**”的分层解耦组装范式——摒弃重型开源全家桶臃肿的外壳与外围网格包袱，在下层精选成熟稳固的云原生调度与运行时算子（如`Volcano v1.15+`批调度器、`Kubeflow Trainer`、`KubeRay`、`Kthena v1.1.0`无状态推理编排引擎），在上层结合企业多租户组织与治理诉求自主研发业务控制面，对外统一收口`Web`管理门户、`CLI / Agent Skill`一等操作面以及数据处理、资产、训推与成本治理等核心业务编排能力。
-
-```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#475569", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}, "flowchart": {"curve": "basis", "wrappingWidth": 520, "nodeSpacing": 18, "rankSpacing": 52, "padding": 16, "subGraphTitleMargin": {"top": 10, "bottom": 16}}}}%%
-flowchart TB
-    subgraph SelfBuilt ["<span style='white-space:nowrap'><b>上层：自研企业级业务控制面</b>（五大核心业务子平台 + 多租治理与 FinOps 横向中枢）</span>"]
-        direction LR
-        U0["<b>AI 数据处理模块</b><br/>语料配方 · 合成蒸馏与脱敏"]
-        U1["<b>统一 AI 资产模块</b><br/>不可变血缘 · 双轨存储编排"]
-        U2["<b>开发与分布式训练模块</b><br/>无卡工作台 · 拓扑预检与流水线"]
-        U3["<b>模型评测与安全准入模块</b><br/>能力红队门禁 · Goodput 压测"]
-        U4["<b>推理服务与 AI 网关模块</b><br/>无状态/PD 弹性 · 缓存语义路由"]
-        U5["<b>多租治理与 FinOps 模块</b><br/>多集群队列配额 · 穿透成本归因"]
-        U0 ~~~ U1 ~~~ U2 ~~~ U3 ~~~ U4 ~~~ U5
-    end
-
-    subgraph OpenOperators ["<span style='white-space:nowrap'><b>下层：精选云原生开源算子与引擎底座</b>（复用成熟底层调度、数据处理与训推运行时）</span>"]
-        direction LR
-        O1["<b>批调度与队列</b><br/>Volcano v1.15+"]
-        O2["<b>数据处理与异构后训练</b><br/>KubeRay + Data-Juicer"]
-        O3["<b>同步分布式训练</b><br/>Kubeflow Trainer"]
-        O4["<b>分布式推理编排</b><br/>Kthena + vLLM / SGLang"]
-        O1 ~~~ O2 ~~~ O3 ~~~ O4
-    end
-
-    SelfBuilt ==>|"<span style='white-space:nowrap'>Server-Side Apply 声明式下发 + 裁剪版 SharedInformer 状态汇聚</span>"| OpenOperators
-
-    classDef top fill:#FFFFFF,stroke:#2563EB,stroke-width:1.5px,color:#0F172A;
-    classDef bot fill:#FFFFFF,stroke:#059669,stroke-width:1.5px,color:#0F172A;
-    class U0,U1,U2,U3,U4,U5 top;
-    class O1,O2,O3,O4 bot;
-
-    style SelfBuilt fill:#EFF6FF,stroke:#93C5FD,stroke-width:1.5px,color:#1E3A8A;
-    style OpenOperators fill:#ECFDF5,stroke:#6EE7B7,stroke-width:1.5px,color:#065F46;
-```
-
-- **架构特点**：既避免了从零重写底层分布式调度器与训推运行时引擎的高风险，又彻底剥离了重型开源全家桶的外围网格包袱；上层控制面保持极短调用链与完全自主的演进掌控力，能够精准贴合企业多租户组织、多集群配额治理、提交前拓扑预检与成本审计诉求，并向算法研发人员屏蔽底层容器编排与多轨`RDMA`网络配置复杂度。
-- **适用场景**：**百机千卡及以上规模、服务多个研发团队、需同时承载交互式开发、大规模分布式训练与`7×24`小时无状态在线推理的企业级主力智算平台**。
-
-### 三大建设路线横向对比
-
-上述三种平台建设架构在落地门槛、人机协同易用性、多集群适配能力与核心适用场景上的横向对比如下：
-
-| 评估维度 | 开源全栈套件直装（如`Kubeflow`） | 云原生组件 + `GitOps`自助 | **自研控制面 + 云原生算子分层架构** |
-| :---: | :---: | :---: | :---: |
-| **初期落地门槛** | 中高<br/>（外围`Istio`等依赖链繁琐） | **极低**<br/>（装好算子即可用脚本提单） | 中等<br/>（下层复用成熟云原生算子，仅聚焦上层业务控制面建设） |
-| **人机协同易用性** | 中等<br/>（通用原生界面偏工程化） | 低<br/>（需手写容器、挂载与网络细节） | **极高**<br/>（统一`Web`门户与`CLI/Skill`共享校验契约） |
-| **多集群与千卡适配** | 弱<br/>（单集群基因重，深度定制难） | 依赖人工切换上下文与手工维护模板 | **极强**<br/>（原生支持多集群纳管与底层拓扑透明注入） |
-| **核心适用场景** | **小规模单集群标准环境体验** | **极客型纯预训练精英小团队** | **企业级多租户千卡训推一体生产平台** |
-
-:::info 延伸阅读
-若需进一步查阅主流开源训练平台的功能矩阵与项目优劣势调研，可参考站内专题文档[开发训练平台概述](/ai/hpc-development-training-platform)与[模型开发训练开源项目对比分析](/ai/ml-platform-opensource-projects)。
-:::
-
 ## 平台全栈服务与组件依赖全景
 
-在锚定“上层自研企业级业务控制面 + 下层按需选配云原生底座算子”的分层建设路线后，下一步便是将上述双层抽象示意进一步展开为生产级全局架构蓝图——把支撑整座千卡智算平台运转的**多端接入与流量网关、自研业务控制面、有状态存储制品底座、多集群云原生算力数据面以及五维可观测侧翼**置于同一张工程视图中，厘清跨层依赖边界、通信协议与生产选型版本基线。
+在厘清物料流转闭环与双轨工程协同边界后，平台落地遵循“**上层自研企业级业务控制面 + 下层按需选配云原生底座算子**”的分层解耦范式，将支撑整座千卡智算平台运转的**多端接入与流量网关、自研业务控制面、有状态存储制品底座、多集群云原生算力数据面以及五维可观测侧翼**统一收敛至同一张全局工程蓝图中，厘清跨层依赖边界、通信协议与生产选型版本基线。
 
-![企业级千卡训推一体平台全景架构：自顶向下贯通多角色统一入口与南北向流量网关层、统一大仓六大核心业务子平台与技术选型及公共控制底座、共享账本与双轨存储制品底座和多集群双通道通信桥接层、底层多集群云原生技术栈与智算数据面，以及纵向贯穿的五维可观测与硬件容错自愈侧翼](<assets/LLMOps平台全景与全局架构设计：双轨协同边界、建设路线选型与全栈组件基线/image-2.svg>)
+![企业级千卡训推一体平台全景架构：自顶向下贯通多角色统一入口与南北向流量网关层、统一大仓六大核心业务子平台与技术选型及公共控制底座、共享账本与双轨存储制品底座和多集群双通道通信桥接层、底层多集群云原生技术栈与智算数据面，以及纵向贯穿的五维可观测与硬件容错自愈侧翼](<assets/LLMOps平台全景与全局架构设计：物料流转闭环、双轨协同边界与全栈组件基线/image-2.svg>)
 
 ### 跨平面服务依赖与四类正交交互链路
 
@@ -294,12 +143,11 @@ flowchart TB
 
 ## 总结
 
-站在平台软件工程的起点厘清`LLMOps`全局版图、建设路线选型与全栈组件架构，是保障后续控制面与各业务子平台高内聚演进的顶层基石：
+站在平台软件工程的起点厘清`LLMOps`物料闭环、双轨协同边界与全栈组件架构，是保障后续控制面与各业务子平台高内聚演进的顶层基石：
 
 1. **围绕四大核心物料打通五大核心业务子平台飞轮**：以数据、镜像、代码、模型权重的不可变流转为主轴，串联多源数据处理、统一资产治理、有盘交互开发与分布式训练、独立模型评测与安全准入，以及无共享网盘的无状态在线推理与`AI`网关五大业务域，并通过线上反馈回流与横向`FinOps`归因驱动持续迭代。
 2. **以双轨协同架构衔接`LLMOps`与`DevOps`工程体系**：通过需求双轨拆解异步解耦应用与模型迭代节奏，划清软件工程、数据工程、模型工程与系统工程**四大工程分工域**，并以**资产中心**（静态制品枢纽）与**双隔离推理集群**（动态算力底座）两大公共底座解耦训推状态与服务汇合边界。
-3. **锚定“自研控制面 + 云原生底座算子”分层建设路线**：摒弃重型开源全家桶的外围网格耦合与纯手工拼写`YAML`的高门槛，在上层自主研发贴合企业治理诉求的业务控制面与`Web / CLI / Skill`统一操作面，在下层按需组装`Volcano`、`Kubeflow Trainer`、`KubeRay`与`Kthena`成熟算子。
-4. **定型五平面全栈依赖边界与生产组件版本基线**：以`MySQL 8.4 LTS`账本库、`Harbor`（含`Nydus`加速索引）、`XSKY XEOS`对象存储与`XSKY MeshFS`并行文件存储构筑持久底座，严守“训练与开发挂载共享网盘、在线推理纯无状态免挂共享网盘”及“数据流量直达容器、控制编排幂等调谐、状态防抖汇聚、五维遥测闭环自愈”四条正交交互链路。
+3. **定型五平面全栈依赖边界与生产组件版本基线**：遵循“上层自研业务控制面 + 下层精选云原生算子”分层范式，以`MySQL 8.4 LTS`账本库、`Harbor`（含`Nydus`加速索引）、`XSKY XEOS`对象存储与`XSKY MeshFS`并行文件存储构筑持久底座，严守“训练与开发挂载共享网盘、在线推理纯无状态免挂共享网盘”及“数据流量直达容器、控制编排幂等调谐、状态防抖汇聚、五维遥测闭环自愈”四条正交交互链路。
 
 ## 参考资料
 

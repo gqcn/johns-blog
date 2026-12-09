@@ -342,8 +342,8 @@
           "children": [
             {
               "id": "a5-1-1",
-              "title": "37 | LLMOps平台全景与全局架构设计：双轨协同边界、建设路线选型与全栈组件基线",
-              "summary": "梳理LLMOps围绕四大核心物料与五大业务子平台运转的全链路闭环，厘清LLMOps与DevOps双轨并行协同机制、四大工程分工域与两大公共解耦底座，对比三大平台建设路线，并绘出五平面全栈服务依赖架构图与开源组件生产版本基线。",
+              "title": "37 | LLMOps平台全景与全局架构设计：物料流转闭环、双轨协同边界与全栈组件基线",
+              "summary": "梳理LLMOps围绕四大核心物料与五大业务子平台运转的全链路闭环，厘清LLMOps与DevOps双轨并行协同机制、四大工程分工域与两大公共解耦底座，绘出五平面全栈服务依赖架构图并锁定开源组件生产版本基线。",
               "href": "/ai/thousand-gpu-cluster/llmops-panorama-and-distributed-task-execution-lifecycle",
               "featured": true
             },
