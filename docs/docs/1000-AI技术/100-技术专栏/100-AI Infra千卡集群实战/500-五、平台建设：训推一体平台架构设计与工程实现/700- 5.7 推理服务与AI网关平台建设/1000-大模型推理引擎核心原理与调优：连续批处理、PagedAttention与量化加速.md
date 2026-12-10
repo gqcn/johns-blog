@@ -21,20 +21,18 @@ keywords:
 description: "传统静态批处理与连续显存预留会让在线推理显存浪费超六成，盲目挂载共享网盘更会引爆冷启动元数据风暴。拆解推理双阶段物理特征、连续批处理、分页注意力与量化机制，对比主流引擎并落地Ubuntu 26.04无状态部署。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-09"
+  date: "2026-12-10"
 ---
 
 ## 自回归推理特征与瓶颈剖析
 
-![现代大模型推理引擎核心原理与生产调优全景：剖析Prefill计算受限与Decode访存受限双阶段特征，拆解Continuous Batching、PagedAttention、前缀复用与量化投机加速，对比vLLM、SGLang与TensorRT-LLM并落地无状态本地加载](<assets/大模型推理引擎核心原理与调优：连续批处理、PagedAttention与量化加速/image.webp>)
+![大模型自回归推理双阶段物理特征与三大核心瓶颈：Prefill算力受限与Decode访存带宽受限、批大小吞吐响应及单实例引擎攻关痛点](<assets/大模型推理引擎核心原理与调优：连续批处理、PagedAttention与量化加速/image.webp>)
 
 当候选模型通过[模型评测、安全准入与服务压测平台建设](/ai/thousand-gpu-cluster/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation)的三维硬门禁并在统一`AI`资产平台晋升为`Released`不可变制品后，下一步便是将其部署为承载高并发实时流量的无状态在线推理服务。若直接拿原生[`PyTorch`](https://github.com/pytorch/pytorch) [`HuggingFace Transformers`](https://github.com/huggingface/transformers) `generate()`循环去跑线上服务，单张旗舰加速卡往往连每秒十几个并发请求都撑不住——要设计高性能推理平台，首先必须看透自回归生成内部截然分立的**两阶段物理特征**。
 
 ### Prefill算力受限与Decode显存带宽受限
 
 一次完整的大模型对话请求在底层严格经历两个计算访存比（`Arithmetic Intensity`）天差地别的阶段：
-
-![大模型自回归生成全链路与前缀复用机理：Prefill阶段并行通读全部输入构建KV Cache注意力中间态，Decode阶段复用历史KV Cache逐词自回归生成并支持多轮公共前缀复用](<../../../../600-推理服务/assets/会话保持技术方案/image-2.webp>)
 
 1. **预填充阶段（`Prefill Phase`）——重度算力受限（`Compute-Bound`）**：模型一次性并行读取用户输入的全部提示词（如`4096`个`Token`），通过稠密的**矩阵乘矩阵（`GEMM`）**运算算出首个输出词，并将每一层注意力机制产生的键（`Key`）与值（`Value`）张量存入显存形成`KV Cache`。此时算术强度极高，加速卡`Tensor Core`利用率瞬间拉满，直接决定了用户的**首字延迟（`TTFT`）**。
 2. **解码阶段（`Decode Phase`）——重度访存带宽受限（`Memory-Bandwidth-Bound`）**：从第`2`个`Token`起，每轮步进仅输入刚生成的`1`个新`Token`，却必须把数十至上百`GB`的完整模型权重连同历史累积的`KV Cache`从`HBM`显存重新搬进计算单元执行**矩阵乘向量（`GEMV`）**。单请求解码时`90%`以上的时间花在等显存带宽搬数据上，计算核心大量闲置。
@@ -46,6 +44,8 @@ last_update:
 由此引出单实例推理引擎必须攻克的**三大核心痛点**：如何让长短不一的动态请求拼成足够大的解码批次以喂饱显存带宽？如何消除变长`KV Cache`带来的显存碎片以容纳更高并发？以及如何在不损精度的前提下直接削减每次搬运的权重与缓存字节数？
 
 ## 四大核心推理加速原理解析
+
+![现代推理引擎四大核心加速原理解析：连续批处理与分块预填充、PagedAttention分页显存与前缀缓存复用、FP8低比特量化及投机采样加速](<assets/大模型推理引擎核心原理与调优：连续批处理、PagedAttention与量化加速/image-1.webp>)
 
 现代工业级推理引擎围绕上述三大痛点，构建了四项相互咬合的核心加速机制。
 
@@ -120,6 +120,8 @@ flowchart LR
 
 ## 三大主流推理引擎架构对比
 
+![三大主流推理引擎架构深度对比与平台选型基线：vLLM、SGLang双主力无状态运行时与TensorRT-LLM静态编译对照及场景分流](<assets/大模型推理引擎核心原理与调优：连续批处理、PagedAttention与量化加速/image-2.webp>)
+
 在大仓推理模块（`apps/backend/internal/service/inference`）构建标准化运行时目录时，业界主要由**[`vLLM`](https://github.com/vllm-project/vllm)**、**[`SGLang`](https://github.com/sgl-project/sglang)**与**[`TensorRT-LLM`](https://github.com/NVIDIA/TensorRT-LLM)**三足鼎立，各自具备鲜明的架构特点与适用边界：
 
 | 评估维度 | **[`vLLM`](https://github.com/vllm-project/vllm)** | **[`SGLang`](https://github.com/sgl-project/sglang)** | **[`TensorRT-LLM`](https://github.com/NVIDIA/TensorRT-LLM)** |
@@ -130,6 +132,8 @@ flowchart LR
 | **平台选型与适用定位** | **平台主力默认无状态运行时（通用基座与多资源池统一底座）** | **平台并列主力无状态运行时（高频`Agent`、严苛`JSON`与大型`MoE`首选）** | 硬件与版本强耦合且离线编译重，平台默认不纳入标准无状态运行时目录（仅作静态编译对照） |
 
 ## 无状态推理部署实战
+
+![纯无状态本地NVMe CAS缓存加载架构与生产级调优避坑：Model-Fetcher十六路并发拉取、vLLM关键调优参数及CUDA Graph与SSE优雅排水护栏](<assets/大模型推理引擎核心原理与调优：连续批处理、PagedAttention与量化加速/image-3.webp>)
 
 在平台工程落地上，必须严格贯彻[资产平台底层存储编排与大制品加速研发](/ai/thousand-gpu-cluster/unified-asset-registry-csi-multipart-upload-and-image-commit)确立的铁律：**在线推理服务一律设计为纯无状态工作负载（`Stateless`），严禁挂载`XSKY MeshFS`等任何跨节点高速共享网盘**！
 

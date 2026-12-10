@@ -21,12 +21,12 @@ keywords:
 description: "多副本推理若采用传统轮询转发会让前缀KV缓存命中率归零，所有简单请求无脑打向百亿旗舰模型更会导致算力成本翻倍。拆解KV缓存感知软亲和打分路由与ExtProc混合模型语义路由，落地Ubuntu 26.04实战与参考代码。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-09"
+  date: "2026-12-10"
 ---
 
 ## 盲目轮询痛点与双层智能路由
 
-![大模型智能推理路由研发实战全景：串联上层Envoy ExtProc混合模型语义路由（先约束合规后按复杂度分级选模）与下层KVCache感知前缀亲和端点选择（前缀哈希/ZMQ事件目录加队列水位软亲和打分）](<assets/大模型智能推理路由建设实战：KVCache感知前缀亲和路由与混合模型语义路由/image.webp>)
+![盲目轮询两大算力黑洞与双层接力智能路由全景：前缀缓存撕裂与旗舰算力空烧痛点及Envoy ExtProc语义路由接力KVCache感知端点选择](<assets/大模型智能推理路由建设实战：KVCache感知前缀亲和路由与混合模型语义路由/image.webp>)
 
 在[企业级AI网关架构设计与建设实践](/ai/thousand-gpu-cluster/enterprise-ai-gateway-streaming-billing-quota-and-canary-practice)中，我们完成了南北向虚拟密钥鉴权、两阶段流式`Token`计费与跨池灰度分流。然而，当请求穿过鉴权层真正准备落向后端推理集群时，若依然沿用传统微服务的随机或轮询（`Round-Robin`）负载均衡，生产集群会立刻暴露出两处巨大的算力黑洞：
 
@@ -82,13 +82,13 @@ flowchart TB
 
 ## KVCache感知前缀亲和路由设计
 
+![KVCache感知前缀亲和路由演进光谱与防热点软亲和联合打分：Header一致性哈希至ZMQ精确目录演进及Fail-Open两步评分机制](<assets/大模型智能推理路由建设实战：KVCache感知前缀亲和路由与混合模型语义路由/image-1.webp>)
+
 设计第`2`层集群内端点选择器（`Endpoint Picker, EPP`）之前，首先必须厘清一个极易混淆的概念：**业务数据库保存的会话聊天记录不等于推理引擎显存里的`Prefix KV Cache`**。客户端每次发来拼好历史的完整`messages`数组时，唯有当系统提示词、工具声明与历史轮次保持**严格字节级前缀一致**（切忌把每秒变动的当前时间戳塞在系统提示词最开头！），且请求被路由到曾经算过这段前缀的同一个`Pod`（其显存块尚未被`LRU`淘汰），才能真正省去`Prefill`计算。
 
 ### 会话保持与缓存感知的演进技术光谱
 
-围绕如何将具备共同前缀的请求导向同一实例，工业界演化出由浅入深的六阶方案光谱：
-
-![推理服务会话保持与KVCache感知路由演进光谱：从低成本IP/Header粘滞与一致性哈希，逐步演进至近似前缀块索引、基于ZMQ事件的精确KV块目录以及分层共享缓存](<../../../../600-推理服务/assets/会话保持技术方案/image-4.webp>)
+围绕如何将具备共同前缀的请求导向同一实例，工业界演化出由浅入深的演进路线：
 
 | 路由技术路线 | 核心实现机制 | 特点与工程局限 | 适用场景边界 |
 | :--- | :--- | :--- | :--- |
@@ -99,8 +99,6 @@ flowchart TB
 ### 软亲和联合打分：防止热点缓存实例排队崩塌
 
 在生产环境中，**绝对不能执行“只要某台`Pod`有缓存就死磕到底”的硬亲和路由**！试想某份热门公司制度文档的`KV Cache`恰好驻留在`Pod-1`上，瞬间涌入`200`个员工同时针对该文档提问——若全部硬塞给`Pod-1`，第`200`个请求排队等上`15`秒的代价，早已远远超过发往空闲`Pod-2`花`0.4`秒重算一遍`Prefill`的开销！
-
-![缓存局部性与实例排队水位的动态权衡准则：遵循先硬过滤不健康过载节点、再将前缀缓存命中作为软亲和加分项与等待队列和显存水位联合评分](<../../../../600-推理服务/assets/会话保持技术方案/image-5.webp>)
 
 因此，高可靠`EPP`路由器遵循**“硬过滤兜底 + 多信号归一化软亲和打分（`Fail-Open Soft Affinity`）”**两步决策：
 1. **第一阶段（硬门禁剔除）**：剔除健康探针未就绪、未加载目标模型/`LoRA`适配器、或等待队列已触及雪崩水位线（如`waiting > 32`且`kv_usage > 96%`）的过载副本（若全池均过载则自动降级进入最小负载兜底）；
@@ -114,9 +112,9 @@ Score_i = w_cache × H_i + w_queue × (1 - Q_i) + w_mem × (1 - M_i)
 
 ## 混合模型语义路由架构设计
 
-在进入单池`EPP`选副本之前，第`1`层**混合模型语义路由（如[`vLLM Semantic Router`](https://github.com/vllm-project/semantic-router)）**通过[`Envoy External Processing`](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/ext_proc_filter)（`ExtProc`双向`gRPC`流协议）挂载在数据面旁路，遵循**“先硬约束合规、再多因子选模”**原则完成毫秒级模型分诊：
+![混合模型语义路由解耦架构与先合规后分级决策：Envoy ExtProc双向gRPC控数解耦、PII内网锁死与复杂度大小模型分级降本收益](<assets/大模型智能推理路由建设实战：KVCache感知前缀亲和路由与混合模型语义路由/image-2.webp>)
 
-![基于Envoy ExtProc解耦的语义路由控制面与数据面架构：Envoy保持高吞吐流式转发，通过双向gRPC将请求头与提示词摘要交由Semantic Router执行意图识别并注入目标模型路由头](<../../../../600-推理服务/assets/vLLM Semantic Router：面向混合模型的智能推理路由/image-5.webp>)
+在进入单池`EPP`选副本之前，第`1`层**混合模型语义路由（如[`vLLM Semantic Router`](https://github.com/vllm-project/semantic-router)）**通过[`Envoy External Processing`](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/ext_proc_filter)（`ExtProc`双向`gRPC`流协议）挂载在数据面旁路，遵循**“先硬约束合规、再多因子选模”**原则完成毫秒级模型分诊：
 
 1. **信号提取与安全约束前置（`Constrain First`）**：利用极轻量的[`ModernBERT`](https://github.com/AnswerDotAI/ModernBERT) / `CPU`嵌入分类器在`5 ~ 15ms`内并行提取输入文本的领域类别、推理复杂度得分以及是否包含企业私密代码/个人敏感信息（`PII`）。一旦命中`PII`信号，硬约束规则直接锁死**仅允许路由至机房内网私有化模型池**，严禁外溢至任何公有云兜底通道。
 2. **复杂度驱动的大小模型动态分流（`Optimize Second`）**：对常规文本润色、意图分类与简单翻译自动改写`x-selected-model`指向低成本高吞吐小模型池；仅当复杂度评分突破推理阈值（如多步数学证明、跨文件架构重构或复杂工具规划）时，才精准导向旗舰深度推理池，实测可在综合评测准确率损耗`< 1%`的前提下节省`35% ~ 55%`的总推理算力消耗。

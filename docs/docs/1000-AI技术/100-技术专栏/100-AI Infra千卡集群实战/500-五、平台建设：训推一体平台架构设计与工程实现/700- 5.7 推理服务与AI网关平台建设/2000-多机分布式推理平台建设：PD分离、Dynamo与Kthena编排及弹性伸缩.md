@@ -21,12 +21,12 @@ keywords:
 description: "超大模型单机八卡无法容纳，传统一体化混跑更会因长提示词插入导致解码吐词剧烈卡顿。详解PD分离与高速KV缓存直传机制，对比Dynamo与Kthena等多机编排架构，并提供融合潮汐与缓存水位的弹性伸缩参考实现。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-09"
+  date: "2026-12-10"
 ---
 
 ## 一体化推理痛点与PD分离原理
 
-![分离式与多机分布式推理系统研发全景：从一体化混跑时延抢占痛点切入，拆解PD分离与NIXL跨机RDMA缓存直传机理，横向对比LWS、AIBrix、Dynamo与Kthena架构，并设计融合潮汐护栏与缓存水位的弹性伸缩控制器](<assets/多机分布式推理平台建设：PD分离、Dynamo与Kthena编排及弹性伸缩/image.webp>)
+![一体化混跑瓶颈与PD分离高速KV直传机理：单机显存与算力访存冲突、Prefill与Decode分离池及NIXL与Mooncake跨机RDMA零拷贝直传](<assets/多机分布式推理平台建设：PD分离、Dynamo与Kthena编排及弹性伸缩/image.webp>)
 
 在[现代大模型推理引擎核心原理与生产调优](/ai/thousand-gpu-cluster/llm-inference-engines-continuous-batching-pagedattention-and-quantization)中，我们已经基于[`vLLM`](https://github.com/vllm-project/vllm)与[`SGLang`](https://github.com/sgl-project/sglang)构建了单节点无状态推理服务。然而，当企业开始上线参数量达数百亿至数千亿的旗舰大模型（如`671B`全量稀疏`MoE`模型）或承接`32K ~ 128K`超长上下文生产流量时，传统的“单副本一体化（`Colocated`）部署”立刻撞上两堵硬墙：
 
@@ -54,6 +54,8 @@ last_update:
 :::
 
 ## 多机分布式推理编排架构对比
+
+![多机分布式推理编排架构选型与平台五大核心模块：LWS、AIBrix、NVIDIA Dynamo与Kthena联动Volcano对比及三层ModelServing拓扑](<assets/多机分布式推理平台建设：PD分离、Dynamo与Kthena编排及弹性伸缩/image-2.webp>)
 
 原生的[`Kubernetes`](https://kubernetes.io/) `Deployment`以“单个`Pod`为独立弹性单元”，一旦某个推理副本本身由`2`台机器（`2`个`Pod`）组成，或者包含`2`组`Prefill`配`4`组`Decode`的多角色拓扑，滚动更新或单点重启就会拆散通信组引发线上断服。围绕如何声明式编排多机与分离式推理，社区演化出**四种代表性架构方案**。
 
@@ -125,6 +127,8 @@ last_update:
 在大仓控制面具体实现上，同样遵循高性价比的**控制面`SharedInformer`编排基线**——无需重复编写自定义推理`Operator`或额外叠加容器内运行时框架，**集群编排层统一采用`Kthena v1.1.0`联动`Volcano v1.15+`保障多机与多角色成组拓扑及滚动升级，副本状态由控制面`DynamicSharedInformer`与`SlimPodInformer`实时汇聚，容器运行时层直接运行原生集成`NIXL / Mooncake`高速`KV`连接器的`vLLM`或`SGLang`推理引擎**。
 
 ## 潮汐与多信号复合弹性伸缩设计
+
+![潮汐护栏与队列及KV多信号复合弹性伸缩设计：原生GPU HPA失灵剖析、30秒复合控制引擎、昼夜潮汐预热曲线与非对称快扩慢缩腾退](<assets/多机分布式推理平台建设：PD分离、Dynamo与Kthena编排及弹性伸缩/image-3.webp>)
 
 为什么在线推理绝不能直接套用`Kubernetes`原生的`CPU / GPU`利用率`HPA`？原因有二：其一，开启连续批处理与自旋轮询后，即便只有少量请求，`GPU`利用率也常虚高显示，而当显存`KV Cache`已被长文本塞满至`95%`开始频繁触发重计算抢占（`Preemption`）时，算力利用率反而下跌；其二，大模型冷启动加载数十`GB`权重与捕获`CUDA Graph`通常需要`60 ~ 180`秒，纯被动滞后扩容根本赶不上早高峰流量洪峰。
 

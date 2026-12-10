@@ -25,12 +25,12 @@ keywords:
 description: "手工维护设备表格易致叶脊线缆与集群拓扑漂移，带病返修机直入生产池及手工改标切卡更会炸毁千卡长训并令折旧成本失准。拆解智算CMDB五级台账与拓扑自动对账、节点七态RMA闭环、三池与切卡原子编排及参考实现。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-09"
+  date: "2026-12-10"
 ---
 
 ## 硬件台账失管痛点与三权分立边界
 
-![智算硬件资产台账（CMDB）与节点资源池管控平台建设全景：涵盖基础设施失管四大痛点、三权分立平台职责边界、五级智算CMDB与LLDP及IB叶脊拓扑自动对账、节点七态生命周期与RMA换件双门禁闭环，以及三池动态划拨与整卡、MIG、HAMi切卡四步原子编排](<assets/智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环/image.webp>)
+![硬件台账失管痛点与三权分立平台边界：剖析错轨连线带宽骤降40%、返修机带病入池、手工切卡驱动死锁与折旧底账缺失四大失控灾难，划清智算硬件CMDB唯一物理事实源、统一AI数字资产平台与只读横向FinOps运营大脑的正交职责边界](<assets/智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环/image.webp>)
 
 在[双通道多集群纳管底座与反向隧道实现](/ai/thousand-gpu-cluster/dual-channel-multi-cluster-management-and-reverse-tunnel-router)中，平台控制面已经能够跨越机房边界安全连通多座异构[`Kubernetes`](https://kubernetes.io/)算力集群。然而，在真实运营百机千卡规模的智算中心时，仅靠底层运维工程师在终端手敲`kubectl taint / label`并外挂一份手工维护的`Excel`设备清单，很快就会暴露出四类严重的**基础设施管控失序事故**：
 
@@ -45,6 +45,8 @@ last_update:
 3. **智算`FinOps`运营平台（`5.8`节`finops`模块）**：作为只读消费方，从本模块拉取各资源池在役硬件折旧与机柜电费基线，结合调度卡时与网关`Token`完成成本穿透核算，自身不介入装机、封锁或`RMA`物理运维动作。
 
 ## 开源方案选型与平台分层架构
+
+![智算底座开源方案对比与四层管控架构：横向对比NetBox、NFD与NVIDIA GFD、Cluster API加Metal3能力边界与取舍策略，展示覆盖外部底账同步、大仓五大管控子模块、Volcano HyperNode与FinOps输出以及节点探测数据面的四层分离架构](<assets/智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环/image-1.webp>)
 
 ### 主流基础设施资产与节点管控方案对比
 
@@ -123,6 +125,8 @@ flowchart TB
 
 ## 智算CMDB建模与叶脊拓扑自动对账
 
+![五级智算CMDB建模与叶脊拓扑自动对账：展示机房液冷、SU交换机、服务器财务折旧、GPU与NIC及端口级线缆矩阵五级一体化台账模型，以及5分钟LLDP与IB自动探测、三类拓扑漂移硬拦截与零手工YAML编译Volcano HyperNode闭环](<assets/智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环/image-2.webp>)
+
 ### 五级硬件与财务属性一体化台账模型
 
 传统互联网`CMDB`往往只记到“一台宿主机有多少核`CPU`和多少`GB`内存”；而在千卡智算中心，单台八卡旗舰服务器价值高达两百余万元，内部包含`8`张`GPU`、`4 ~ 6`颗`NVSwitch`、`8`张`400G RDMA`算力网卡、`2`张带内业务网卡及十余支高速光模块，任何一颗组件劣化或插错交换机端口都会造成整机性能塌陷。因此，智算`CMDB`必须下沉至**组件级与端口连接级**，同时内嵌财务批次属性：
@@ -144,6 +148,8 @@ flowchart TB
 3. **`Server-Side Apply`幂等编译`Volcano HyperNode`树**：针对所有处于`Ready`在役态且拓扑对账`100%`吻合的节点，控制面`master_only`后台协程按`SU`与`Leaf`归属关系自动聚合并通过`Server-Side Apply`幂等调谐目标集群的`HyperNode`对象；当某台节点进入`RMA`下架或新增扩容一个`32`节点`SU`时，集群拓扑调度树在数秒内全自动收敛，无需人工触碰一行`YAML`。
 
 ## 节点七态生命周期与RMA运维闭环
+
+![节点七态生命周期与RMA运维防呆闭环：完整呈现Inventory、Provisioning、Ready、Draining、Quarantined、RMA与Retired七态流转与严禁RMA直回Ready红线，概括出生即加锁、RMA强制重烤机验收与FinOps在役成本池边界三大铁律](<assets/智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环/image-3.webp>)
 
 为了把第`16 ~ 17`篇的裸金属装机烤机门禁与第六章的线上硬件故障自动隔离无缝衔接成闭环，平台为每台算力服务器定义了严格的**七态生命周期状态机**，任何状态跃迁均绑定平台自动化校验与集群污点动作：
 
@@ -170,6 +176,8 @@ stateDiagram-v2
 - **在役态联动`FinOps`成本池边界**：处于`Inventory`（未投产）与`Retired`（已报废）的设备不计入业务部门算力分摊底账；处于`Ready`、`Draining`、`Quarantined`与短期`RMA`的机房投产设备统一按归属集群/资源池核算硬件折旧基线，倒逼运维团队压缩`RMA`平均修复时长（`MTTR`）以提升整池有效可售卡时率。
 
 ## 三池动态划拨与切卡规格声明式编排
+
+![三池动态划拨与切卡规格四步原子编排：展示训练、推理、混部三池与整卡、MIG、HAMi软切卡正交矩阵及活跃进程重置MIG死锁风险，拆解封锁零负载校验、排他切卡标签下发、180秒硬件调谐回执与池污点换挡解锁四步SSA事务](<assets/智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环/image-4.webp>)
 
 在[训推一体资源池混部架构设计](/ai/thousand-gpu-cluster/unified-training-inference-pool-taint-and-affinity-design)与`4.3`节`GPU`虚拟化切分系列篇章中，我们确立了**训练专属池（`training`）、推理专属池（`inference`）、弹性潮汐混部池（`hybrid`）**三池污点隔离模型，以及**整卡独占（`full`）、硬件物理拆卡（`mig`）、用户态软切卡（`hami-vgpu`）**三种单机资源供给形态。
 

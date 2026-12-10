@@ -712,7 +712,9 @@ async function ensureHighestModelAndThinking(cdp, { preferredModel = 'auto', pre
 async function ensureCreateImageAndAspect(cdp, aspect = '16:9') {
   // 1. Check if Images tool chip is already active
   const hasImagesChip = async () => await cdp.eval(`(() => {
-    return !![...document.querySelectorAll('button')].find(b => {
+    const scope = document.querySelector('input-area-v2') || document;
+    return !![...scope.querySelectorAll('button')].find(b => {
+      if (b.closest('bard-sidenav, side-navigation, mat-sidenav')) return false;
       const r = b.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return false;
       const aria = b.getAttribute('aria-label') || '';
@@ -722,7 +724,16 @@ async function ensureCreateImageAndAspect(cdp, aspect = '16:9') {
 
   if (!(await hasImagesChip())) {
     const uploadOpened = await cdp.eval(`(() => {
-      const b = document.querySelector('button[aria-label*="Upload"], button[aria-label*="工具"]');
+      const scope = document.querySelector('input-area-v2') || document;
+      const candidates = [...scope.querySelectorAll('button[aria-label*="Upload"], button[aria-label*="工具"], button[aria-label*="上传"], button[aria-label*="添加文件"]')].filter(b => {
+        if (b.closest('bard-sidenav, side-navigation, mat-sidenav')) return false;
+        if (b.getAttribute('role') === 'menuitem') return false;
+        const aria = b.getAttribute('aria-label') || '';
+        if (/More options|更多选项/i.test(aria)) return false;
+        const r = b.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      });
+      const b = candidates.find(el => /Upload\s*&\s*tools|上传和工具|添加文件和工具/i.test(el.getAttribute('aria-label') || '')) || candidates[0];
       if (!b) return false;
       b.click();
       return true;
@@ -764,7 +775,9 @@ async function ensureCreateImageAndAspect(cdp, aspect = '16:9') {
   // 2. Select target aspect ratio (e.g., 16:9) when Gemini renders the toolbar aspect picker
   const checkAspectActive = async () => await cdp.eval(`(() => {
     const target = ${JSON.stringify(aspect)};
-    return !![...document.querySelectorAll('button')].find(b => {
+    const scope = document.querySelector('input-area-v2') || document;
+    return !![...scope.querySelectorAll('button')].find(b => {
+      if (b.closest('bard-sidenav, side-navigation, mat-sidenav')) return false;
       const r = b.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return false;
       const text = (b.innerText || '').trim();
@@ -854,8 +867,16 @@ async function insertPromptAndSend(cdp, promptText) {
   }
 
   const sendBtn = await cdp.eval(`(() => {
-    const b = document.querySelector('button[aria-label*="Send"], button[aria-label*="发送"], button.send-button');
-    if (!b || b.disabled) return null;
+    const scope = document.querySelector('input-area-v2') || document;
+    const candidates = [...scope.querySelectorAll('button.send-button, button[aria-label*="Send"], button[aria-label*="发送"]')].filter(b => {
+      if (b.disabled || b.closest('bard-sidenav, side-navigation, mat-sidenav')) return false;
+      const aria = b.getAttribute('aria-label') || '';
+      if (/More options|更多选项/i.test(aria)) return false;
+      const r = b.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    });
+    const b = candidates[0];
+    if (!b) return null;
     const r = b.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, aria: b.getAttribute('aria-label') || '' };
   })()`);

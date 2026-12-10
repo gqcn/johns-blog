@@ -22,12 +22,12 @@ keywords:
 description: "千卡智算集群折旧与电费高昂，若混淆硬件物理台账与财务运营或缺乏Token穿透归因，昂贵算力极易沦为大锅饭黑盒。厘清FinOps横向边界，设计时间桶多池卡时与存储账本、低效治理报表及单百万Token成本核算实现。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-09"
+  date: "2026-12-10"
 ---
 
 ## 算力大锅饭痛点与横向运营边界
 
-![智算集群FinOps成本账单与运营系统研发全景：从硬件折旧电费TCO底座出发，串联5分钟时间桶多池差异化卡时计量、闲置与低利用率作业治理闭环，以及耦合AI网关流水的单百万Token真实硬件成本穿透核算](<assets/智算FinOps成本与运营平台建设：卡时计量、低效治理与百万Token核算/image.webp>)
+![算力大锅饭痛点、横向FinOps运营大脑边界与五大核心模块：四路事实汇聚、开源选型对比及大仓finops五模块架构](<assets/智算FinOps成本与运营平台建设：卡时计量、低效治理与百万Token核算/image.webp>)
 
 一座千卡规模的智算中心，叠加硬件采购折旧（`CapEx`）、无损网络与并行存储分摊以及高密机房液冷电费（`OpEx`），每年综合持有成本（`TCO`）动辄高达数千万元。当数据处理、统一资产、开发训练、模型评测与[企业级AI网关](/ai/thousand-gpu-cluster/enterprise-ai-gateway-streaming-billing-quota-and-canary-practice)五大核心业务子平台全面投产后，必须配套建设横向贯穿全栈的**智算`FinOps`成本与效能运营平台（大仓`apps/backend/internal/service/finops`模块）**。
 
@@ -129,6 +129,8 @@ flowchart TB
 
 ## 多池卡时计量与低效治理设计
 
+![5分钟时间桶幂等游标计量、三类算力折算杠杆与低利用率作业分级治理闭环](<assets/智算FinOps成本与运营平台建设：卡时计量、低效治理与百万Token核算/image-2.webp>)
+
 要让卡时账单经得起财务与各研发团队的对账推敲，绝对不能简单用`finished_at - started_at`在任务结束时一次性相乘——因为一个连跑`15`天的训练任务需要按自然日/自然月跨期结转，在线推理副本数每小时都在随潮汐动态伸缩，且平台自身可能发生滚动重启。
 
 ### 5分钟时间桶幂等游标计量与差异化折扣
@@ -142,6 +144,8 @@ flowchart TB
 2. **闲置与低利用率作业分级治理报表**：在同一`5`分钟时间桶内，计量器通过[`VictoriaMetrics`](https://github.com/VictoriaMetrics/VictoriaMetrics)（结合[`vmalert`](https://docs.victoriametrics.com/victoriametrics/vmalert/)预聚合规则）拉取[`DCGM Exporter`](https://github.com/NVIDIA/dcgm-exporter) `v4.x`采集的任务关联`Pod`平均核心计算活跃度（`DCGM_FI_DEV_PROF_SM_ACTIVE`）与显存带宽利用率（`DCGM_FI_DEV_PROF_DRAM_ACTIVE`），一旦发现**有效占用`>= 8`卡且连续`2`小时平均利用率`< 15%`**（常见于`DataLoader CPU`单线程阻塞、跨`NUMA`错配或代码死锁空挂），自动将该时间桶标记为**“低效燃烧卡时（`Underutilized GPU-Hours`）”**，经[`Alertmanager`](https://github.com/prometheus/alertmanager) `v0.28+`实时触发连续空烧告警并每日向团队负责人推送`TOP`低效作业治理周报。
 
 ## 单百万Token真实成本穿透核算
+
+![共享推理池单百万等效Token真实硬件成本穿透核算：加权等效Token公式、三盏运营信号灯与多部门透明成本分摊](<assets/智算FinOps成本与运营平台建设：卡时计量、低效治理与百万Token核算/image-3.webp>)
 
 对于无状态在线推理服务，最核心的运营指标是**实际有效单百万`Token`硬件成本（`Effective Cost per 1M Equivalent Tokens`）**。
 

@@ -23,12 +23,12 @@ keywords:
 description: "单一批作业难以兼顾同步预训练模板化复用与强化学习多角色异构编排，跨机容器寻址与双平面通信亦易混淆。对比三大云原生训练组件，拆解多机Rank映射与两阶段握手直连机理，落地Kubeflow Trainer与KubeRay异构后训练实战。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-09"
+  date: "2026-12-10"
 ---
 
 ## 训练负载演进与组件对比
 
-![云原生分布式训练组件选型与实践全景：横向对比VolcanoJob、Kubeflow Trainer v2与KubeRay三大引擎边界，串联TrainJob加ClusterTrainingRuntime同步训练以及KubeRay多WorkerGroup异构RLHF成组调度实战](<assets/分布式训练组件选型与实践：Kubeflow Trainer与KubeRay后训练/image.webp>)
+![大模型分布式训练范式分化与三大云原生组件选型：SPMD与MPMD负载特征及VolcanoJob、Kubeflow Trainer v2与KubeRay双引擎收敛格局](<assets/分布式训练组件选型与实践：Kubeflow Trainer与KubeRay后训练/image.webp>)
 
 在完成了[训练平台资源队列治理与多租户交互式开发工作台建设](/ai/thousand-gpu-cluster/multi-tenant-interactive-dev-workbench-jupyterhub-webide-and-ssh-gateway)之后，算法团队已经能够基于隔离的调试队列完成代码验证、环境镜像固化与小样本试跑。当训练规模从单机调试跃升至数十乃至上千张加速卡的正式作业时，平台底座首先需要解决的核心基础设施问题是：**在[`Kubernetes`](https://kubernetes.io/) + [`Volcano`](https://github.com/volcano-sh/volcano)云原生底座之上，究竟应当选用哪套分布式训练控制器来承载大模型全生命周期的训练负载**？
 
@@ -76,6 +76,8 @@ last_update:
 生产级训推一体平台的最佳实践并非“三选一”，而是**在集群底座同时部署[`Kubeflow Trainer v2`](https://github.com/kubeflow/trainer)与[`KubeRay`](https://github.com/kuberay-project/kuberay)并统一对接[`Volcano`](https://github.com/volcano-sh/volcano)调度器**：前者承接`90%`常规同步预训练与微调，后者专攻强化学习后训练与异构计算。
 
 ## 多机同步训练进程寻址与两阶段通信原理
+
+![多机同步训练进程三级Rank映射与两阶段双平面通信原理：控制网eth0 Rendezvous签到寻址与数据网RDMA NCCL对等直传分工](<assets/分布式训练组件选型与实践：Kubeflow Trainer与KubeRay后训练/image-1.webp>)
 
 在正式部署与配置分布式训练控制器之前，必须先看透一个核心底层问题：**隔离在不同计算节点容器沙箱内的训练进程组，究竟如何互相发现、分配全局身份并建立高速通信通道**？下文以最典型的`4`节点 × `8`张`GPU`（共`32`卡）`PyTorch`同步训练任务为例，拆解跨容器进程寻址与两阶段建连机制。
 
@@ -144,6 +146,8 @@ sequenceDiagram
 :::
 
 ## Kubeflow同步训练实战
+
+![Kubeflow Trainer v2双层资源协同与生产实战：ClusterTrainingRuntime蓝图命名不变量、Volcano成组与HyperNode拓扑感知及TrainJob提交链路](<assets/分布式训练组件选型与实践：Kubeflow Trainer与KubeRay后训练/image-2.webp>)
 
 下面以已就绪`Volcano v1.15+`调度器、`XSKY MeshFS`高速共享网盘与多轨`RDMA`网络的**`Ubuntu 26.04 LTS`**智算集群为例，演示`Kubeflow Trainer v2`的生产部署与模板化多机训练落地。
 
@@ -290,6 +294,8 @@ kubectl logs -n ws-llm -l jobset.sigs.k8s.io/jobset-name=qwen-sft-2x8,batch.kube
 ```
 
 ## KubeRay异构后训练编排实战
+
+![KubeRay异构强化学习后训练编排实战：无卡Head控制节点、多WorkerGroup异构采样训练池、Volcano成组防死锁与任务完成后自动回收](<assets/分布式训练组件选型与实践：Kubeflow Trainer与KubeRay后训练/image-3.webp>)
 
 当算法进入`RLHF / PPO / GRPO`强化学习对齐阶段（如使用字节跳动开源的[`verl`](https://github.com/verl-project/verl)或[`OpenRLHF`](https://github.com/OpenRLHF/OpenRLHF)框架），如果让`Head`协调节点白占一整张加速卡，或者未开启成组调度导致`Actor`组已占卡而`Rollout`组卡在排队，就会造成严重的资源浪费与死锁。
 

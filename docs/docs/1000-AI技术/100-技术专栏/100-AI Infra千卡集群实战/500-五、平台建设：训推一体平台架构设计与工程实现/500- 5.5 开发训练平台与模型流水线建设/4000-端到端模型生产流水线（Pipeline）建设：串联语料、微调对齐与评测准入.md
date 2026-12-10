@@ -22,16 +22,14 @@ keywords:
 description: "手工串行执行语料准备、多阶段微调对齐与基准评测不仅造成夜间算力空等，更易让失血缘或未达标的模型权重流入线上。对比三大工作流引擎，设计版本化DAG流水线模块，串联异构训练编排、自动化质量门禁与制品准入参考实现。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-09"
+  date: "2026-12-10"
 ---
 
 ## 手工串行痛点与引擎对比
 
-![端到端模型自动化生产流水线研发全景：对比三大工作流引擎选型，基于版本化DAG串联就绪语料快照核验、TrainJob监督微调、RayJob强化学习后训练、多维基准并发评测质量门禁与模型制品库晋升闭环](<assets/端到端模型生产流水线（Pipeline）建设：串联语料、微调对齐与评测准入/image.webp>)
+![大模型长周期生产演进痛点与三大工作流编排引擎对比：手工串行三大顽疾及Kubeflow Pipelines、Apache Airflow与Argo Workflows选型边界](<assets/端到端模型生产流水线（Pipeline）建设：串联语料、微调对齐与评测准入/image.webp>)
 
-在完成了[分布式训练平台统一作业服务建设](/ai/thousand-gpu-cluster/unified-training-job-service-env-injection-and-experiment-tracking)后，单次分布式预训练、监督微调（`SFT`）与强化学习后训练（`RLHF / GRPO`）作业已经能够规范稳定地运行。然而在真实的企业大模型迭代中，**一颗生产可用模型的诞生从来不是单次训练任务的终点，而是一条横跨多阶段的长周期演进链路**：
-
-![大模型全生命周期生产演进闭环：从预训练通识打底、领域继续预训练、监督微调与强化学习对齐，直至基准核验与模型定稿交付](<../../../../600-训练微调/assets/AI模型训练技术详解/image.webp>)
+在完成了[分布式训练平台统一作业服务建设](/ai/thousand-gpu-cluster/unified-training-job-service-env-injection-and-experiment-tracking)后，单次分布式预训练、监督微调（`SFT`）与强化学习后训练（`RLHF / GRPO`）作业已经能够规范稳定地运行。然而在真实的企业大模型迭代中，**一颗生产可用模型的诞生从来不是单次训练任务的终点，而是一条横跨预训练打底、继续预训练、监督微调、强化学习对齐直至基准核验与定稿交付的长周期演进链路**。
 
 若缺乏平台级的自动化流水线（`Pipeline`）模块，完全依赖算法工程师人工值守串行串联各个环节，很快就会暴露三大工程顽疾：
 
@@ -71,6 +69,8 @@ last_update:
 | **核心适用边界** | **纯`Python DSL`单容器实验流** | **上游数仓离线`ETL`定时编排** | **智算集群内多阶段模型训练、对齐与评测流水线** |
 
 ## 流水线模块与跨算子编排设计
+
+![基于Argo Workflows的跨算子DAG流水线编排设计：原生resource模板委托TrainJob与RayJob、共享网盘原位零拷贝交接与步骤级幂等缓存](<assets/端到端模型生产流水线（Pipeline）建设：串联语料、微调对齐与评测准入/image-1.webp>)
 
 在大仓`apps/backend/internal/service/pipeline`模块中，我们将复杂的模型量产流程抽象为**版本化流水线定义（`PipelineTemplate`）**与**不可变执行实例（`PipelineRun`）**，由控制面通过`Server-Side Apply`下发`Argo Workflow`对象并依托`DynamicSharedInformer`实时增量同步各`DAG`节点跃迁状态（无需自研底层工作流`Operator`或轮询`Argo Server`），在工程实现上严守三项关键架构设计要点：
 
@@ -112,6 +112,8 @@ flowchart TB
 3. **步骤级幂等缓存（`Memoization`）与定点断点续跑（`Retry from Failed Node`）**：基于“输入数据集快照哈希 + 基座版本 + 步骤超参哈希 + 镜像摘要”计算步骤签名；当流水线在评测或后训练环节因配置失误中断时，修复参数后重跑可直接跳过耗时十余小时且输入未变的`SFT`阶段，秒级复用已落盘的中间检查点。
 
 ## 委托独立评测门禁与制品交接设计
+
+![委托独立评测平台的三维质量门禁与模型制品血缘晋升：通用基准防遗忘、私域加密盲测防注水、安全红线一票否决与XEOS定稿入库](<assets/端到端模型生产流水线（Pipeline）建设：串联语料、微调对齐与评测准入/image-2.webp>)
 
 流水线的最后一公里是**自动化评测与质量门禁核验**。在企业级平台治理中，为了杜绝训练团队“运动员兼裁判”主观放行或“模型针对公开题库刷分注水”，`pipeline`模块**不自行内置裁判题库逻辑，而是通过显式内部契约委托大仓独立的模型评测与安全准入平台（`eval`模块，详见下一节[模型评测与安全准入平台建设](/ai/thousand-gpu-cluster/ai-platform-engineering/model-evaluation-and-safety-platform)）**执行**“公开能力基准 + 企业私域盲测金标集 + 安全红线集”扇出并发评测**：
 

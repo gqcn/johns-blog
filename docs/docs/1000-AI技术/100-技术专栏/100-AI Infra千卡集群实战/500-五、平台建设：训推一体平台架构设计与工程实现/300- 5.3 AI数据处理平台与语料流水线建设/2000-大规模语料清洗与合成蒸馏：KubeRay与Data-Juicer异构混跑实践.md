@@ -21,12 +21,12 @@ keywords:
 description: "整机GPU混跑正则分词与模型打分易致算力空转，单机脚本处理TB级语料更会频发内存溢出。基于KubeRay与Data-Juicer设计CPU与潮汐GPU异构反压管线、分布式去重与在线合成蒸馏，并落地Ubuntu 26.04实践。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-09"
+  date: "2026-12-10"
 ---
 
 ## 海量语料处理的算力与内存瓶颈
 
-![基于KubeRay与Data-Juicer的大规模语料异构清洗与合成蒸馏全景：剖析同构容器算力错配、全量解压OOM与潮汐抢占三大瓶颈，串联通用CPU池粗筛去重、Apache Arrow零拷贝反压管道与潮汐GPU常驻批打分，并落地离线vLLM拒采样与分片断点续跑](<assets/大规模语料清洗与合成蒸馏：KubeRay与Data-Juicer异构混跑实践/image.webp>)
+![TB级语料处理的三大算力与内存系统瓶颈：剖析同构容器CPU与GPU算力错配、全量解压物化膨胀3到5倍触发cgroups v2 OOM雪崩以及夜间潮汐抢占失档三大难题，引出异构流式反压与分片断点续跑破局方案](<assets/大规模语料清洗与合成蒸馏：KubeRay与Data-Juicer异构混跑实践/image.webp>)
 
 在[AI数据处理平台架构设计与核心功能建设](/ai/thousand-gpu-cluster/ai-data-processing-platform-architecture-and-recipe-governance)中，我们确定了以`KubeRay + Data-Juicer + Distilabel`为核心的平台技术底座。一旦进入`TB`级预训练语料提纯与百万条级后训练合成蒸馏的真实生产环节，平台底层执行引擎立刻要直面三道棘手的系统工程瓶颈：
 
@@ -35,6 +35,8 @@ last_update:
 3. **夜间潮汐抢占下的长任务前功尽弃风险**：为降低数据处理成本，平台将`GPU`加速算子与离线合成蒸馏优先调度至**夜间潮汐可抢占队列**；当清晨在线推理早高峰触发`Volcano Reclaim`驱逐部分`GPU Worker`时，若管线缺乏分片级幂等提交（`Shard-Level Checkpointing`），跑了一整夜的数十万条合成样本便会付诸东流。
 
 ## CPU与GPU异构流式反压管线设计
+
+![CPU与GPU异构流式反压清洗管线设计：展示64到128MiB自适应切块、纯CPU算子融合先滤除50%到70%废料、Ray Object Store有界反压阀门与常驻GPU Actor微批次满载推理，并集成纯CPU分布式MinHash-LSH去重与1到2GB均匀分片打包](<assets/大规模语料清洗与合成蒸馏：KubeRay与Data-Juicer异构混跑实践/image-2.webp>)
 
 为彻底拆解算力耦合与内存爆炸，平台基于**`Ray Data`基于`Apache Arrow`的流式执行引擎（`Streaming Execution`）**结合`Data-Juicer`的`RayExecutor`，将单一作业物理拆分为配比独立的**高密`CPU WorkerGroup`**与**弹性`GPU WorkerGroup`**，通过有界内存块队列实现流水线并行与自动反压（`Backpressure`）：
 
@@ -89,7 +91,7 @@ flowchart TB
 
 ## 后训练在线合成蒸馏与拒采样设计
 
-![分布式MinHash-LSH近似去重原理与后训练确定性拒采样断点机制：左侧拆解十亿文档Shingling切片、128维MinHash签名、波段分桶Shuffle路由与分布式并查集裁剪四步流水线，右侧展示潮汐离线vLLM配合无网Python沙箱判题拒采样及5000条分片幂等断点续跑机制](<assets/大规模语料清洗与合成蒸馏：KubeRay与Data-Juicer异构混跑实践/image-1.webp>)
+![后训练在线合成蒸馏、沙箱拒采样与分片断点：展示Distilabel驱动夜间潮汐离线vLLM批量采样、无网Python沙箱可验证奖励判题、SFT与DPO双轨拒采样分流及5000条固定分片.done原子断点续跑机制](<assets/大规模语料清洗与合成蒸馏：KubeRay与Data-Juicer异构混跑实践/image-1.webp>)
 
 进入监督微调（`SFT`）与强化学习后训练（`GRPO / DPO`）阶段，数据处理平台的重心转向**用强模型算力换取高纯度推理轨迹**。平台集成`Distilabel`连接潮汐池内的无状态批量推理引擎（`vLLM / SGLang`），构建**“生成 → 校验（`Verifier`） → 拒采样（`Rejection Sampling`） → 分片落盘”**闭环流水线：
 
