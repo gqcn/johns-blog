@@ -6,6 +6,7 @@
  *
  * Usage:
  *   node .agents/skills/article-infographic/scripts/generate.mjs \
+ *     --style ppt \
  *     --outline-file /path/to/outline.txt \
  *     --output /path/to/assets/dir/image.webp
  *
@@ -14,7 +15,8 @@
  *     --output /path/to/assets/dir/image.webp
  *
  * Options:
- *   --outline-file <path>   Content outline to fill into IMAGE_PROMPT from SKILL.md
+ *   --style <ppt|cartoon>   Prompt template style from SKILL.md (default: cartoon)
+ *   --outline-file <path>   Content outline to fill into IMAGE_PROMPT_<STYLE> from SKILL.md
  *   --prompt-file <path>    Complete prompt text (bypasses SKILL.md template)
  *   --output <path>         Target .webp output path (required unless --dry-run)
  *   --aspect <ratio>        Aspect ratio (default: 16:9)
@@ -47,6 +49,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function parseArgs(argv) {
   const opts = {
+    style: 'cartoon',
     outlineFile: null,
     promptFile: null,
     output: null,
@@ -70,6 +73,7 @@ function parseArgs(argv) {
       return argv[++i];
     };
     switch (a) {
+      case '--style': opts.style = String(next()).trim().toLowerCase(); break;
       case '--outline-file': opts.outlineFile = next(); break;
       case '--prompt-file': opts.promptFile = next(); break;
       case '--output': opts.output = next(); break;
@@ -90,6 +94,9 @@ function parseArgs(argv) {
         throw new Error(`Unknown argument: ${a}`);
     }
   }
+  if (!['ppt', 'cartoon'].includes(opts.style)) {
+    throw new Error(`Invalid --style value: ${opts.style} (must be "ppt" or "cartoon")`);
+  }
   if (!Number.isInteger(opts.maxRetries) || opts.maxRetries < 0) {
     throw new Error(`Invalid --max-retries value: ${opts.maxRetries} (must be a non-negative integer)`);
   }
@@ -99,14 +106,23 @@ function parseArgs(argv) {
   return opts;
 }
 
-function loadPromptTemplateFromSkill() {
+function loadPromptTemplateFromSkill(style = 'cartoon') {
+  const normalized = String(style || 'cartoon').trim().toLowerCase();
+  if (!['ppt', 'cartoon'].includes(normalized)) {
+    throw new Error(`Unsupported style "${style}" (expected "ppt" or "cartoon")`);
+  }
   const md = fs.readFileSync(SKILL_MD_PATH, 'utf8');
-  const match = md.match(/##\s+IMAGE_PROMPT[\s\S]*?```text\n([\s\S]*?)\n```/);
+  const headingName = normalized === 'ppt' ? 'IMAGE_PROMPT_PPT' : 'IMAGE_PROMPT_CARTOON';
+  let match = md.match(new RegExp(`##\\s+${headingName}\\b[\\s\\S]*?\`\`\`text\\n([\\s\\S]*?)\\n\`\`\``));
+  if (!match && normalized === 'cartoon') {
+    // Backward compatibility with legacy single IMAGE_PROMPT heading
+    match = md.match(/##\s+IMAGE_PROMPT\b[\s\S]*?```text\n([\s\S]*?)\n```/);
+  }
   if (!match) {
-    throw new Error(`Could not extract IMAGE_PROMPT block from ${SKILL_MD_PATH}`);
+    throw new Error(`Could not extract ${headingName} block from ${SKILL_MD_PATH}`);
   }
   if (!match[1].includes('{{USER_INPUT}}')) {
-    throw new Error(`IMAGE_PROMPT in ${SKILL_MD_PATH} is missing {{USER_INPUT}} placeholder`);
+    throw new Error(`${headingName} in ${SKILL_MD_PATH} is missing {{USER_INPUT}} placeholder`);
   }
   return match[1];
 }
@@ -222,7 +238,7 @@ function resolvePromptText(opts) {
     if (!opts.allowGenericLabels) {
       assertNoGenericLayoutLabels(outline, { sourceLabel: opts.outlineFile });
     }
-    const tpl = loadPromptTemplateFromSkill();
+    const tpl = loadPromptTemplateFromSkill(opts.style);
     return tpl.replace('{{USER_INPUT}}', outline);
   }
   if (opts.dryRun) {
@@ -1768,7 +1784,7 @@ async function convertToWebp(srcFile, outWebp, quality = 90) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) {
-    console.log('Usage: node .agents/skills/article-infographic/scripts/generate.mjs --outline-file <file>|--prompt-file <file> --output <file.webp> [--aspect 16:9] [--model auto] [--thinking highest] [--max-retries 10] [--retry-interval 5] [--timeout 420] [--port 9333] [--keep-tab] [--allow-generic-labels] [--dry-run]');
+    console.log('Usage: node .agents/skills/article-infographic/scripts/generate.mjs [--style ppt|cartoon] --outline-file <file>|--prompt-file <file> --output <file.webp> [--aspect 16:9] [--model auto] [--thinking highest] [--max-retries 10] [--retry-interval 5] [--timeout 420] [--port 9333] [--keep-tab] [--allow-generic-labels] [--dry-run]');
     return;
   }
   if (!opts.dryRun && !opts.output) {
@@ -1827,7 +1843,7 @@ async function main() {
     }
 
     if (opts.dryRun) {
-      console.log(`DRY_RUN_OK mode="${toolbar.modeAria}" aspect="${opts.aspect}" images=${toolbar.hasImages} maxRetries=${opts.maxRetries} retryInterval=${opts.retryInterval}s promptChars=${promptText.length} (initial="${mode1.aria}")`);
+      console.log(`DRY_RUN_OK style="${opts.style}" mode="${toolbar.modeAria}" aspect="${opts.aspect}" images=${toolbar.hasImages} maxRetries=${opts.maxRetries} retryInterval=${opts.retryInterval}s promptChars=${promptText.length} (initial="${mode1.aria}")`);
       return;
     }
 
