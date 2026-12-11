@@ -1,7 +1,7 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import type {PointerEvent as ReactPointerEvent} from 'react';
 import {createPortal} from 'react-dom';
-import {Scan, X, ZoomIn, ZoomOut} from 'lucide-react';
+import {ChevronLeft, ChevronRight, Scan, X, ZoomIn, ZoomOut} from 'lucide-react';
 import {TransformComponent, TransformWrapper} from 'react-zoom-pan-pinch';
 import type {ReactZoomPanPinchRef} from 'react-zoom-pan-pinch';
 
@@ -18,11 +18,16 @@ type Size = {
   height: number;
 };
 
-type Props = {
+export type ZoomImage = {
   src: string;
   alt: string;
   width: number;
   height: number;
+};
+
+type Props = {
+  images: ZoomImage[];
+  index: number;
   onClose: () => void;
 };
 
@@ -85,6 +90,19 @@ function flagsFor(scale: number, fitScale: number): ModeFlags {
   };
 }
 
+function CloseButton({onClose}: {onClose: () => void}): JSX.Element {
+  return (
+    <button
+      type="button"
+      className={styles.iconButton}
+      aria-label="关闭"
+      title="关闭"
+      onClick={onClose}>
+      <X aria-hidden="true" />
+    </button>
+  );
+}
+
 function ImageStage({
   src,
   alt,
@@ -96,7 +114,6 @@ function ImageStage({
   natural: Size;
   onClose: () => void;
 }): JSX.Element {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const apiRef = useRef<ReactZoomPanPinchRef | null>(null);
   const fitScaleRef = useRef(estimateFit(natural.width, natural.height));
   const movedRef = useRef(false);
@@ -131,13 +148,8 @@ function ImageStage({
   );
 
   useEffect(() => {
-    const dialog = dialogRef.current!;
-    const previousOverflow = document.body.style.overflow;
-    dialog.showModal();
-    document.body.style.overflow = 'hidden';
-
-    // showModal runs before paint. Measure the real canvas then, and once
-    // more on the next frame in case the first layout pass was still 0.
+    // The library mounts before this effect. Measure the real canvas then,
+    // and once more on the next frame in case the first layout pass was still 0.
     const fitNow = () => {
       const api = apiRef.current;
       if (api) {
@@ -146,14 +158,7 @@ function ImageStage({
     };
     fitNow();
     const raf = requestAnimationFrame(fitNow);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      document.body.style.overflow = previousOverflow;
-      if (dialog.open) {
-        dialog.close();
-      }
-    };
+    return () => cancelAnimationFrame(raf);
   }, [applyFit]);
 
   useEffect(() => {
@@ -210,57 +215,50 @@ function ImageStage({
   };
 
   return (
-    <dialog
-      ref={dialogRef}
-      className={styles.viewer}
-      aria-label={alt ? `图片：${alt}` : '图片查看'}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
+    <TransformWrapper
+      initialScale={fitScaleRef.current}
+      minScale={MIN_SCALE}
+      maxScale={MAX_SCALE}
+      centerOnInit
+      limitToBounds={false}
+      centerZoomedOut={false}
+      wheel={{step: 0.08}}
+      doubleClick={{disabled: true}}
+      autoAlignment={{disabled: true}}
+      panning={{allowLeftClickPan: true, velocityDisabled: true}}
+      onInit={(ref) => {
+        apiRef.current = ref;
+        applyFit(ref, 0);
+      }}
+      onTransform={(ref) => {
+        syncModes(ref.state.scale);
       }}>
-      <TransformWrapper
-        initialScale={fitScaleRef.current}
-        minScale={MIN_SCALE}
-        maxScale={MAX_SCALE}
-        centerOnInit
-        limitToBounds={false}
-        centerZoomedOut={false}
-        wheel={{step: 0.08}}
-        doubleClick={{disabled: true}}
-        autoAlignment={{disabled: true}}
-        panning={{allowLeftClickPan: true, velocityDisabled: true}}
-        onInit={(ref) => {
-          apiRef.current = ref;
-        }}
-        onTransform={(ref) => {
-          syncModes(ref.state.scale);
-        }}>
-        {({zoomIn, zoomOut, centerView}) => (
-          <div className={styles.stage}>
-            <TransformComponent
-              wrapperClass={styles.viewport}
-              contentClass={styles.photoFrame}
-              wrapperProps={{
-                onPointerDown: onCanvasPointerDown,
-                onPointerMove: onCanvasPointerMove,
-                onPointerUp: onCanvasPointerUp,
-                onPointerCancel: onCanvasPointerUp,
-              }}>
-              {/*
-                Laid out at the file's pixel size so scale 1 is 正常大小.
-                与页面对齐 scales that box to fit inside the canvas.
-              */}
-              <img
-                className={styles.photo}
-                src={src}
-                alt={alt}
-                width={natural.width}
-                height={natural.height}
-                draggable={false}
-                style={{width: natural.width, height: natural.height}}
-              />
-            </TransformComponent>
-            <div className={styles.toolbar} role="toolbar" aria-label="图片查看菜单">
+      {({zoomIn, zoomOut, centerView}) => (
+        <>
+          <TransformComponent
+            wrapperClass={styles.viewport}
+            contentClass={styles.photoFrame}
+            wrapperProps={{
+              onPointerDown: onCanvasPointerDown,
+              onPointerMove: onCanvasPointerMove,
+              onPointerUp: onCanvasPointerUp,
+              onPointerCancel: onCanvasPointerUp,
+            }}>
+            {/*
+              Laid out at the file's pixel size so scale 1 is 正常大小.
+              与页面对齐 scales that box to fit inside the canvas.
+            */}
+            <img
+              className={styles.photo}
+              src={src}
+              alt={alt}
+              width={natural.width}
+              height={natural.height}
+              draggable={false}
+              style={{width: natural.width, height: natural.height}}
+            />
+          </TransformComponent>
+          <div className={styles.toolbar} role="toolbar" aria-label="图片查看菜单">
               <button
                 type="button"
                 className={styles.iconButton}
@@ -304,37 +302,77 @@ function ImageStage({
                   1:1
                 </span>
               </button>
-              <button
-                type="button"
-                className={styles.iconButton}
-                aria-label="关闭"
-                title="关闭"
-                onClick={onClose}>
-                <X aria-hidden="true" />
-              </button>
+              <CloseButton onClose={onClose} />
             </div>
-          </div>
-        )}
-      </TransformWrapper>
-    </dialog>
+        </>
+      )}
+    </TransformWrapper>
   );
 }
 
-export default function ImageViewer({
-  src,
-  alt,
-  width,
-  height,
-  onClose,
-}: Props): JSX.Element | null {
-  const [natural, setNatural] = useState<Size | null>(
-    width > 0 && height > 0 ? {width, height} : null,
+function ViewerDialog({images, index: startIndex, onClose}: Props): JSX.Element {
+  const [index, setIndex] = useState(() =>
+    Math.min(Math.max(startIndex, 0), images.length - 1),
   );
-  const [failed, setFailed] = useState(false);
+  const [extraSizes, setExtraSizes] = useState<Record<string, Size>>({});
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const extraSizesRef = useRef(extraSizes);
+  extraSizesRef.current = extraSizes;
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const image = images[index];
+  const declared =
+    image.width > 0 && image.height > 0
+      ? {width: image.width, height: image.height}
+      : null;
+  const natural = declared ?? extraSizes[image.src] ?? null;
+  const failed = !natural && failedSrc === image.src;
+  const canPrev = index > 0;
+  const canNext = index < images.length - 1;
+
+  const go = useCallback(
+    (delta: number) => {
+      setIndex((current) => {
+        const next = current + delta;
+        if (next < 0 || next >= images.length) {
+          return current;
+        }
+        return next;
+      });
+    },
+    [images.length],
+  );
 
   useEffect(() => {
-    if (natural) {
+    const dialog = dialogRef.current!;
+    const previousOverflow = document.body.style.overflow;
+    dialog.showModal();
+    document.body.style.overflow = 'hidden';
+    const onKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+        return;
+      }
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+        return;
+      }
+      event.preventDefault();
+      go(event.key === 'ArrowLeft' ? -1 : 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previousOverflow;
+      if (dialog.open) {
+        dialog.close();
+      }
+    };
+  }, [go]);
+
+  useEffect(() => {
+    const current = images[index];
+    if (!current || (current.width > 0 && current.height > 0)) {
+      return undefined;
+    }
+    if (extraSizesRef.current[current.src]) {
       return undefined;
     }
     let cancelled = false;
@@ -344,81 +382,118 @@ export default function ImageViewer({
         return;
       }
       if (probe.naturalWidth > 0 && probe.naturalHeight > 0) {
-        setNatural({width: probe.naturalWidth, height: probe.naturalHeight});
+        const size = {width: probe.naturalWidth, height: probe.naturalHeight};
+        setExtraSizes((prev) =>
+          prev[current.src] ? prev : {...prev, [current.src]: size},
+        );
       } else {
-        setFailed(true);
+        setFailedSrc(current.src);
       }
     };
     probe.onload = apply;
     probe.onerror = () => {
       if (!cancelled) {
-        setFailed(true);
+        setFailedSrc(current.src);
       }
     };
-    probe.src = src;
+    probe.src = current.src;
     if (probe.complete) {
       apply();
     }
     return () => {
       cancelled = true;
     };
-  }, [natural, src]);
+  }, [images, index]);
 
   useEffect(() => {
-    if (natural) {
-      return undefined;
-    }
-    const dialog = dialogRef.current;
-    if (!dialog) {
-      return undefined;
-    }
-    const previousOverflow = document.body.style.overflow;
-    dialog.showModal();
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      if (dialog.open) {
-        dialog.close();
+    let cancelled = false;
+    for (const neighbor of [images[index - 1], images[index + 1]]) {
+      if (!neighbor?.src || extraSizesRef.current[neighbor.src]) {
+        continue;
       }
+      if (neighbor.width > 0 && neighbor.height > 0) {
+        continue;
+      }
+      const preload = new Image();
+      preload.onload = () => {
+        if (cancelled || preload.naturalWidth < 1 || preload.naturalHeight < 1) {
+          return;
+        }
+        const size = {width: preload.naturalWidth, height: preload.naturalHeight};
+        setExtraSizes((prev) =>
+          prev[neighbor.src] ? prev : {...prev, [neighbor.src]: size},
+        );
+      };
+      preload.src = neighbor.src;
+    }
+    return () => {
+      cancelled = true;
     };
-  }, [natural]);
+  }, [images, index]);
 
-  if (typeof document === 'undefined') {
+  return (
+    <dialog
+      ref={dialogRef}
+      className={styles.viewer}
+      aria-label={image.alt ? `图片：${image.alt}` : '图片查看'}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}>
+      <div className={styles.stage}>
+        {natural ? (
+          <ImageStage
+            key={index}
+            src={image.src}
+            alt={image.alt}
+            natural={natural}
+            onClose={onClose}
+          />
+        ) : (
+          <>
+            <div className={styles.pending}>
+              {failed ? '这张图片无法打开' : '正在打开图片'}
+            </div>
+            <div className={styles.toolbar} role="toolbar" aria-label="图片查看菜单">
+              <CloseButton onClose={onClose} />
+            </div>
+          </>
+        )}
+        {canPrev && (
+          <button
+            type="button"
+            className={`${styles.navButton} ${styles.navPrev}`}
+            aria-label="上一张"
+            title="上一张"
+            onMouseDown={(event) => event.stopPropagation()}
+            onClick={() => go(-1)}>
+            <ChevronLeft aria-hidden="true" />
+          </button>
+        )}
+        {canNext && (
+          <button
+            type="button"
+            className={`${styles.navButton} ${styles.navNext}`}
+            aria-label="下一张"
+            title="下一张"
+            onMouseDown={(event) => event.stopPropagation()}
+            onClick={() => go(1)}>
+            <ChevronRight aria-hidden="true" />
+          </button>
+        )}
+        {images.length > 1 && (
+          <p className={styles.navStatus} aria-live="polite">
+            {`第 ${index + 1} 张，共 ${images.length} 张`}
+          </p>
+        )}
+      </div>
+    </dialog>
+  );
+}
+
+export default function ImageViewer(props: Props): JSX.Element | null {
+  if (typeof document === 'undefined' || props.images.length === 0) {
     return null;
   }
-
-  if (!natural) {
-    return createPortal(
-      <dialog
-        ref={dialogRef}
-        className={styles.viewer}
-        aria-label={alt ? `图片：${alt}` : '图片查看'}
-        onCancel={(event) => {
-          event.preventDefault();
-          onClose();
-        }}>
-        <div className={styles.stage}>
-          <div className={styles.pending}>
-            {failed ? '这张图片无法打开' : '正在打开图片'}
-          </div>
-          <div className={styles.toolbar} role="toolbar" aria-label="图片查看菜单">
-            <button
-              type="button"
-              className={styles.iconButton}
-              aria-label="关闭"
-              title="关闭"
-              onClick={onClose}>
-              <X aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      </dialog>,
-      document.body,
-    );
-  }
-
-  return createPortal(
-    <ImageStage src={src} alt={alt} natural={natural} onClose={onClose} />,
-    document.body,
-  );
+  return createPortal(<ViewerDialog {...props} />, document.body);
 }

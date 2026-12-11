@@ -21,12 +21,12 @@ keywords:
 description: "宿主机装满Toolkit沦为依赖泥潭、凌晨内核自动更新导致整机丢卡、多团队容器CUDA版本打架，是智算节点交付最高频的运维深坑。以Ubuntu 26.04 LTS八卡裸金属服务器为例，完整落地极简开源驱动基线、持久化与五信号巡检、声明式CDI容器注入及GPU Operator选型实践。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-11-30"
+  date: "2026-12-10"
 ---
 
 ## 节点交付：从依赖泥潭到极简基线
 
-![智算节点GPU环境搭建实战全景：Ubuntu 26.04裸机极简开源驱动交付与版本双锁定、Persistence Mode与五信号巡检、NVIDIA Container Toolkit与CDI声明式透明注入及GPU Operator规模化混合策略](<assets/智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入/image.webp>)
+![智算节点极简无状态交付基线：告别工作站混装依赖泥潭，在Ubuntu 26.04裸机仅装NVIDIA驱动与Container Toolkit，支撑上层多版本CUDA容器物理分卡隔离](<assets/智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入/image.webp>)
 
 在[GPU驱动与CUDA运行时原理解析：分层调用链、版本兼容与锁页异步机制](/ai/thousand-gpu-cluster/gpu-driver-and-cuda-runtime-principles)中，我们从五层软件栈出发，厘清了“底层驱动底座与上层`CUDA`工具链解耦”的核心设计哲学。现在，我们把这套理论直接落到机房一线交付现场，集中攻克平台与运维工程师上架八卡服务器时最常踩中的三类工程深坑：
 
@@ -42,7 +42,7 @@ last_update:
 
 ## 裸机驱动交付：自检、开源模块与版本双锁定
 
-![智算裸机极简基线交付与nvidia-smi五信号巡检图鉴：宿主机只装驱动与Container Toolkit、三大装机避坑要点、Persistence Mode常驻对比及Persistence-M/Perf/Memory/ECC/MIG五大巡检信号灯](<assets/智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入/image-1.webp>)
+![Ubuntu 26.04裸机开源驱动标准化交付：屏蔽nouveau、通过官方APT源安装R595分支nvidia-open开源内核模块及apt-mark hold与unattended-upgrades双保险锁版](<assets/智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入/image-1.webp>)
 
 ### 装机前自检与屏蔽nouveau驱动
 
@@ -132,6 +132,8 @@ sudo unattended-upgrades --dry-run --debug
 
 ## 持久化守护进程与nvidia-smi五信号健康巡检
 
+![启用nvidia-persistenced消除休眠唤醒卡顿，并围绕Persistence-M、Perf功耗档位、显存残留、Volatile Uncorr. ECC与MIG状态建立五信号入群巡检基线](<assets/智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入/image-3.webp>)
+
 驱动就绪后，**上线前必做的第一件事是开启持久化守护进程（`Persistence Mode`）**。刚装好驱动的裸机藏着一个隐蔽陷阱：当机器上暂时没有任何`CUDA`进程运行时，`Linux`内核驱动为了省电会自动去初始化（`De-initialize`）整机`8`张显卡的硬件状态；等到下一个任务或`nvidia-smi`巡检命令进来时，又要重新唤醒初始化`8`张大显存显卡，白白卡顿**`2 ~ 5`秒**甚至导致健康探针超时！
 
 因此所有生产节点必须启用`nvidia-persistenced`系统服务让驱动保持常驻就绪，并完成模块与显卡自检：
@@ -200,6 +202,8 @@ nvidia-smi --query-gpu=index,name,persistence_mode,pstate,temperature.gpu,power.
 
 ## 容器化GPU透明注入原理与官方镜像选型
 
+![NVIDIA Container Toolkit只读挂载驱动与设备节点机理、业务镜像禁装驱动铁律、官方base/runtime/devel基础镜像选型及OCI Hook向声明式CDI演进](<assets/智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入/image-4.webp>)
+
 保持了宿主机的干净纯粹后，回到开篇第三个问题：不同算法团队的`CUDA 12.6`与`CUDA 13.x`（甚至更早的`CUDA 11.8`）容器是怎样安全共享同一台`Ubuntu 26.04 LTS`八卡宿主机的？
 
 先从最朴素的常识想起：**为什么你直接跑一个普通的`docker run --rm ubuntu:26.04 nvidia-smi`会报错找不到命令或显卡**？因为容器通过`Linux Namespace`做了文件系统与设备隔离——容器里面既看不见宿主机的`/dev/nvidia0~7`硬件设备节点，也没有宿主机安装好的`libcuda.so`用户态驱动库。虽然理论上可以手工写一长串`--device`和`-v`把宿主机几十个设备与`.so`文件硬塞进容器，但路径脆弱极易漏挂。
@@ -240,6 +244,8 @@ flowchart LR
 这样一来，假设调度器只把`0`号卡分给容器A、把`1`号卡分给容器B，那么容器A的`/dev`目录下就**物理上只存在`/dev/nvidia0`**，完全看不见也摸不着旁边的其他`7`张卡，实现了内核设备级的严密多租户隔离。
 
 ## Ubuntu 26.04容器CDI配置与多版本验证
+
+![生成/etc/cdi/nvidia.yaml声明式清单、配置Docker与containerd启用CDI及LimitMEMLOCK无上限锁页配额，并在单机同跑CUDA 13.3与12.6完成四项隔离验收](<assets/智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入/image-5.webp>)
 
 下面在已完成驱动基线的`Ubuntu 26.04 LTS`宿主机上，完整走一遍从安装工具包、生成`CDI`清单、配置`Docker / containerd`到单机多版本验证的全部操作。
 
@@ -402,6 +408,8 @@ docker run --rm \
 4. `/dev/shm`容量显示为`16G`，不会触发`PyTorch DataLoader`的`Bus error`。
 
 ## 规模化延伸：宿主机预装对比GPU Operator
+
+![千卡Kubernetes集群驱动交付选型：宿主机系统镜像预装对比GPU Operator驱动容器托管四维权衡，以及裸机预装内核底座加Operator托管上层插件混合架构](<assets/智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入/image-6.webp>)
 
 当集群规模从单台服务器扩大到上百台千卡`Kubernetes`节点时，生产环境通常会引入云原生组件**`NVIDIA GPU Operator`**，将驱动、持久化服务、`Container Toolkit / CDI`、设备上报插件与`DCGM`监控统一纳入声明式运维体系。其中最常遇到的一个架构选型问题是：**到底应该像前文那样直接在宿主机预装驱动，还是改用`GPU Operator`内置的驱动容器镜像（`Driver Container`）自动下发驱动**？两者核心差异如下：
 

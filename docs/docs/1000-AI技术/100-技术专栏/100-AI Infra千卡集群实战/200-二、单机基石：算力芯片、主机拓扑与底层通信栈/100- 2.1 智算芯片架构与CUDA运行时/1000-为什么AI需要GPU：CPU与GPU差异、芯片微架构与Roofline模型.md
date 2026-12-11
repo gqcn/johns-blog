@@ -28,12 +28,12 @@ keywords:
 description: "通用服务器配齐百核CPU仍算不动大模型、监控显示GPU利用率100%却算力空转，根源在于对芯片微架构的认知盲区。从算子与矩阵运算特征对比CPU与GPU设计哲学，拆解SM、Tensor Core与存储层级，建立Roofline瓶颈定界方法。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-04"
+  date: "2026-12-10"
 ---
 
 ## 大模型计算为何让通用CPU力不从心
 
-![为什么AI计算需要GPU：从CPU与GPU晶体管分配哲学、SM与Tensor Core微架构、五级存储金字塔到Roofline屋顶线定界模型](<assets/为什么AI需要GPU：CPU与GPU差异、芯片微架构与Roofline模型/image.webp>)
+![大模型GEMM与逐元素算子二八分化特征、CPU低延迟大缓存对比GPU高吞吐多核HBM晶体管预算哲学及SIMD与SIMT 32线程Warp编队差异](<assets/为什么AI需要GPU：CPU与GPU差异、芯片微架构与Roofline模型/image.webp>)
 
 在[引言](/ai/thousand-gpu-cluster/introduction)栏目建立千卡智算集群的全局视野后，从本文起我们将沉入物理单机的最底层，先剖析单颗智算加速芯片的架构原理与性能边界。在深入具体硬件规格与系统调优之前，几乎每位刚踏入`AI Infra`领域的工程师都会遇到两个直击灵魂的疑问：
 
@@ -106,6 +106,8 @@ flowchart LR
 
 ## GPU微架构剖析：SM、Tensor Core与精度演进
 
+![NVIDIA H100 132个SM模块化车间与波次量化损耗、单SM内32比1 CUDA Core与Tensor Core共享寄存器零拷贝接力及FP64至FP4算力演进与Transformer Engine动态缩放](<assets/为什么AI需要GPU：CPU与GPU差异、芯片微架构与Roofline模型/image-3.webp>)
+
 搞清了宏观设计哲学，我们把镜头推近，揭开一张顶级数据中心`GPU`的散热顶盖，看看这块价值十余万元的硅片内部究竟装了哪些核心部件，以及为什么基础设施工程师必须读懂它们。
 
 ![数据中心旗舰GPU硬件模组拆盖实拍：完整展示NVIDIA H100 SXM5加速模组（PG520）——中央为814mm² GH100计算裸片与两侧紧贴的6颗HBM3显存堆栈（CoWoS硅中介层共封装），外围SXM5高速PCB密集排布支撑700W功耗的多相VRM供电电感、功率级器件与独立供电控制子卡](<assets/为什么AI需要GPU：CPU与GPU差异、芯片微架构与Roofline模型/image-2.webp>)
@@ -129,8 +131,6 @@ flowchart LR
 - **`Tensor Core`（专用矩阵引擎——“一次压合整块阵列的工业液压机”）**：自`2017`年`Volta`架构起，`NVIDIA`专门为深度学习在每个`SM`中配置了`4`个`Tensor Core`（`H100 SXM5`整卡共`528`个第四代`Tensor Core`）。它不再一对数一对数地死算，而是支持硬件级**矩阵乘加指令（`MMA / WGMMA`）**——单条指令直接吞入两个子矩阵块，一步算出整块乘积累加矩阵`D = A × B + C`！单个第四代`Tensor Core`每周期即可完成`512`次`BF16`乘加（`1,024 FLOPs`）或`1,024`次`FP8`乘加（`2,048 FLOPs`），驱动`H100 SXM5`在`BF16`稠密精度下爆发出**`989.5 TFLOPS`**算力，开启`FP8`后更飙升至**`1,979 TFLOPS`**——达到同卡`CUDA Core`标量算力的**`15 ~ 30`倍**！
 
 既然两者算力相差悬殊，为什么不能直接取消`CUDA Core`、把芯片全换成`Tensor Core`？更关键的是，**`CUDA Core`和`Tensor Core`在芯片硅片上究竟是什么关系**——是多个`CUDA Core`拼成了`Tensor Core`，还是各自独立运行不同线程？以`NVIDIA H100 SXM5`（`GH100`）单个`SM`的真实微架构为例，两者的物理归属、指令分流与片上协同关系如下图所示：
-
-![CUDA Core与Tensor Core在SM子分区内的协同机制：以NVIDIA H100单个SM子分区为例，32个CUDA Core与1个Tensor Core并列共存、共用Warp调度器按指令分流，经共享寄存器堆零拷贝接力完成Attention矩阵乘与Softmax协作](<assets/为什么AI需要GPU：CPU与GPU差异、芯片微架构与Roofline模型/image-3.webp>)
 
 顺着上图三个视角，就能彻底厘清`CUDA Core`与`Tensor Core`之间环环相扣的三层关联：
 
@@ -161,7 +161,7 @@ flowchart LR
 
 正因为片上存储与显存之间存在近十倍速度落差，斯坦福团队于`2022`年提出了如今大模型训推几乎标配的高效注意力算子——**`FlashAttention`**：它是面向`GPU`存储层级重新设计的精确注意力计算实现，计算结果与标准`Self-Attention`数学完全等价，却能大幅省显存并提速数倍。
 
-![GPU五级存储金字塔与FlashAttention提速原理：以NVIDIA H100为例，对比寄存器、Shared Memory、L2、HBM与主机DDR5的容量和带宽落差，以及标准注意力三趟折返HBM与FlashAttention分块在片上高速缓存一次算完的本质差异](<assets/为什么AI需要GPU：CPU与GPU差异、芯片微架构与Roofline模型/image-5.webp>)
+![GPU寄存器、Shared Memory、L2、HBM与主机DDR5五级存储容量带宽金字塔，以及标准注意力三趟折返HBM对比FlashAttention片上分块一次写回加速机制](<assets/为什么AI需要GPU：CPU与GPU差异、芯片微架构与Roofline模型/image-5.webp>)
 
 结合上图，我们可以先用一张极简速查表把五级存储的定位和量级记住（以`NVIDIA H100 / B200`旗舰卡为例）：
 
@@ -181,6 +181,8 @@ flowchart LR
    - **`FlashAttention`**：核心乘法一次未少，而是靠**分块（`Tiling`）+ 在线`Softmax`**把`Q、K、V`切小块搬上极速的②号`Shared Memory`（`~30 TB/s`），在片上一条龙算完、只写回一次最终结果`O`，将最慢的`HBM`读写从**`O(N²)`暴降至`O(N)`**——**面对存储墙，少走冤枉路比少算乘法提速猛得多**。
 
 ## Roofline模型：看穿算力受限与访存受限
+
+![H100 SXM5 Roofline屋顶线性能模型：破除GPU-Util 100%迷思、295.4与590.7 FLOPs/Byte拐点、访存受限斜坡与算力受限平顶及Prefill与Decode分离定界](<assets/为什么AI需要GPU：CPU与GPU差异、芯片微架构与Roofline模型/image-4.webp>)
 
 掌握了芯片内部构造后，我们终于可以回答开篇第二个实战痛点：**当线上训练或推理变慢、监控面板里`GPU-Util`又显示`100%`时，我们该怎么科学定界瓶颈到底出在“算力不够”还是“显存太慢”**？
 
@@ -218,13 +220,9 @@ flowchart LR
 
 为什么把它画成“横轴为计算强度`I`、纵轴为实际有效算力”的二维坐标图后，轮廓恰好是一座**“左斜坡连着右平顶”的屋顶**（`Roofline`）？
 
-
-
 - **左侧斜坡——访存受限区（`Memory-Bound`，`I < 295.4`）**：假设你的算子每搬`1`字节只做`10`次运算（`I = 10`）。就算`HBM`叉车把`3.35 TB/s`跑冒烟，送进来的原料也只够车间算出`3.35 × 10 = 33.5 TFLOPS`——价值十几万元的`Tensor Core`竟有超过**`96%`的时间在干等原料**！如果通过优化把`I`提高到`100`，产出立刻成正比飙升到`335 TFLOPS`。这段**产出随`I`直线爬升的斜坡**，斜率就是显存带宽，瓶颈全卡在“送货太慢”。
 - **屋脊拐点——黄金平衡点（`Ridge Point`，`I ≈ 295.4`）**：当每字节加工到`295.4`次运算时，`3.35 × 295.4 ≈ 989.5 TFLOPS`——叉车刚好运满、机器也刚好满载，谁也不等谁，斜坡在此折平形成屋脊。
 - **右侧平顶——算力受限区（`Compute-Bound`，`I ≥ 295.4`）**：一旦`I`继续增大到`500`甚至`1,000`，车间里的原料早已堆成小山绰绰有余，但`Tensor Core`的物理极限就是`989.5 TFLOPS`，再往右性能也不可能继续上涨，曲线被死死压成一条**水平屋顶**——此时才是真正把芯片算力榨干了。
-
-![Roofline屋顶线性能模型与瓶颈定界：以NVIDIA H100 SXM5（BF16）为例，呈现计算强度I、硬件拐点295.4 FLOPs/Byte、左侧访存受限斜坡区、右侧算力受限平顶区、FP8屋顶抬升与对应工程调优策略](<assets/为什么AI需要GPU：CPU与GPU差异、芯片微架构与Roofline模型/image-4.webp>)
 
 看懂了这座“屋顶”，线上排障与性能调优就有了清晰的三步定界口诀：
 

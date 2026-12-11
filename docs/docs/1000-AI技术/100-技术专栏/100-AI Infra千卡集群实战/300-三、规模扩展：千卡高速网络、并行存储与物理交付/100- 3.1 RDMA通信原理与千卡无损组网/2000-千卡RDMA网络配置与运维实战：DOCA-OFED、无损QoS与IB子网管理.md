@@ -25,12 +25,12 @@ keywords:
 description: "物理交换机与光纤上架连通后，驱动漂移、多网卡错轨串扰、端网QoS失配及子网管理缺位仍会导致千卡通信丢包降速。基于Ubuntu 26.04贯通DOCA-OFED部署、四平面编址、链路验收、RoCEv2无损对齐及IB子网运维。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-01"
+  date: "2026-12-10"
 ---
 
 ## 物理交付后的五阶段软件交付全景
 
-![千卡RDMA网络软件配置与运维实战全景：串联Ubuntu 26.04 DOCA-OFED锁版与VPI初始化、四平面八轨多网卡防串扰基线、双通道与perftest线速验收、RoCEv2无损QoS对齐及IB子网管理与SHARP加速](<assets/千卡RDMA网络配置与运维实战：DOCA-OFED、无损QoS与IB子网管理/image.webp>)
+![基于Ubuntu 26.04 LTS的千卡RDMA物理上架后五阶段软件交付流水线：串联DOCA-OFED锁版与VPI初始化、四平面八轨防串扰基线、双通道与perftest线速验收，再分流RoCEv2无损QoS与IB子网加速运维](<assets/千卡RDMA网络配置与运维实战：DOCA-OFED、无损QoS与IB子网管理/image.webp>)
 
 理解了[RDMA通信原理与千卡无损网络架构](/ai/thousand-gpu-cluster/rdma-principles-and-lossless-network-architecture)后，当机房完成服务器物理上架、交换机连线与光纤布放并交付裸金属节点，真正的软件工程主战场才刚刚拉开帷幕。
 
@@ -49,6 +49,8 @@ flowchart LR
 :::
 
 ## 驱动部署、VPI模式切换与固件对齐
+
+![NVIDIA DOCA-OFED官方驱动栈部署锁版与ConnectX双模网卡硬件初始化：涵盖六大生产诊断调优套件、mlxfwmanager八卡固件拉齐及mlxconfig VPI链路协议切换闭环](<assets/千卡RDMA网络配置与运维实战：DOCA-OFED、无损QoS与IB子网管理/image-2.webp>)
 
 新节点物理上架后，第一步并非急着配`IP`通网络，而是先把单机网卡的**驱动软件栈、链路协议模式与硬件固件版本**对齐到全集群统一基线，消除因底层软硬件版本错位埋下的隐性故障。
 
@@ -125,6 +127,8 @@ sudo mlxconfig -d /dev/mst/mt4129_pciconf0 -y set LINK_TYPE_P1=2
 ```
 
 ## 多网卡槽位固名、四平面编址与防ARP串扰
+
+![八卡节点systemd.link按PCIe总线永久固名、Ubuntu 26.04四平面Netplan分轨独立子网编址及sysctl防ARP串扰与memlock无限制锁页基线](<assets/千卡RDMA网络配置与运维实战：DOCA-OFED、无损QoS与IB子网管理/image-3.webp>)
 
 驱动就绪后，在执行跨机压测与`GID`核验之前，必须先把宿主机内部十余个网口的命名、网段与内核转发行为彻底固化。否则立刻会撞上两类经典生产事故：
 
@@ -260,6 +264,8 @@ ip route show
 
 ## 双通道自检、链路体检与perftest线速验收
 
+![RDMA上线前双通道底座GID索引与ibv_devinfo核判、mlxlink光功率零有效误码与防错轨顺线核查及numactl同侧绑核perftest三代线速验收门禁](<assets/千卡RDMA网络配置与运维实战：DOCA-OFED、无损QoS与IB子网管理/image-4.webp>)
+
 完成驱动与四平面编址后，即可按“**双通道底座核判 → 光衰与防错轨巡检 → `perftest`线速基准压测**”三步验货，把物理虚插、脏污光纤、降速通道和配置缺陷全部拦截在拉起千卡训练之前。
 
 ### 双通道底座、GID表与ibv_devinfo健康核判
@@ -356,6 +362,8 @@ numactl --cpunodebind=0 --membind=0 \
 | <span style={{whiteSpace: 'nowrap'}}><strong>`XDR / 800GbE`</strong></span> | <span style={{whiteSpace: 'nowrap'}}><strong>`800 Gb/s`</strong></span> | **`755 ~ 785 Gb/s`**（`94.5 ~ 98.0 GB/s`） | `IB ~0.8–1.1 μs` · `RoCEv2 ~1.3–1.8 μs` | 宿主机未满足`PCIe Gen6 x16`或链路降速 |
 
 ## RoCEv2路线：宿主机无损QoS对齐与拥塞排障
+
+![RoCEv2宿主机systemd开机固化mlnx_qos五步无损流控基线、NCCL绕过rdma_cm必配四项服务质量环境变量及ethtool硬件寄存器三态拥塞健康诊断](<assets/千卡RDMA网络配置与运维实战：DOCA-OFED、无损QoS与IB子网管理/image-5.webp>)
 
 单口`perftest`跑满后，`RoCEv2`集群进入千卡并发前必须完成最核心的一步——把宿主机全部`8`张算力网卡的`QoS`队列、`PFC`、默认`ToS`及硬件`ECN / CNP`标记，与数通网络团队在交换机侧落地的无损策略一字不差对齐（典型契约：`DSCP 26 → Priority 3`无损队列、`DSCP 48 → Priority 6`免暂停`CNP`绿道）。
 
@@ -457,6 +465,8 @@ ethtool -S rail0 | grep -E "prio3_pause|cnp|out_of_buffer|rx_discards_phy"
 | **`rx_out_of_buffer`或`rx_discards_phy`持续大于`0`** | **真实物理丢包** | 网卡`PCIe`侧收包拥堵（排查`BIOS IOMMU / ACS`或跨`NUMA`），或联调网络团队查交换机`Headroom`不足 |
 
 ## IB路线：子网管理、硬件分区与SHARP加速
+
+![原生InfiniBand专用管理节点OpenSM主备高可用与UFM选型、PKey多租户零损耗硬件分区隔离与ibdiagnet巡检及SHARP交换机网内硬件归约加速实战](<assets/千卡RDMA网络配置与运维实战：DOCA-OFED、无损QoS与IB子网管理/image-6.webp>)
 
 若集群采用原生`InfiniBand`架构，硬件底层的信用机制已天然消除了拥塞丢包，日常软件运维重心随之转向**高可用子网管理器（`SM`）**、**`PKey`硬件多租户分区**以及**`SHARP`网内硬件归约加速**三大环节。
 

@@ -22,12 +22,12 @@ keywords:
 description: "多平面容器网络与Pod间RDMA方案选定后，若部署顺序错乱、漏开锁页配额或漏配无损参数，仍会导致容器崩溃或静默回退TCP。基于Ubuntu 26.04贯通运行时解锁、Cilium锁口、Multus与NV-IPAM部署及四步线速验收。"
 toc_max_heading_level: 4
 last_update:
-  date: "2026-12-02"
+  date: "2026-12-10"
 ---
 
 ## 端到端工程交付总览与网段规划基线
 
-![云原生千卡Pod间RDMA零损耗通信全栈落地全景：涵盖击破容器四道隔离高墙、多场景RDMA接入配置、RoCEv2与InfiniBand协议寻址调优及自底向上四步防退化线速验收](<assets/云原生千卡多平面容器网络与Pod间RDMA落地实战：从底座配置到线速验收/image.webp>)
+![千卡多平面容器网络四阶段不可逆工程施工流水线与128台八卡节点带内主网、八轨算力专网及全闪存储专网三平面网段与路由规划基线](<assets/云原生千卡多平面容器网络与Pod间RDMA落地实战：从底座配置到线速验收/image.webp>)
 
 在[云原生千卡容器网络架构设计](/ai/thousand-gpu-cluster/cni-selection-and-multus-dual-plane-architecture)中，我们已经彻底理清了默认容器网络失灵的底层症结，并敲定了“控制与算力双平面物理分离”以及从轻量共享设备插件到`Multus + NV-IPAM`的完整选型蓝图。
 
@@ -48,6 +48,8 @@ flowchart LR
 | **全闪存储专网** | `stor0` | 宿主机`CSI`挂载<br/>（或按需`net9`） | `10.210.0.0/16` | `9000` | 独立存储交换网，与参数同步物理隔离 |
 
 ## 宿主机驱动核验与容器运行时锁页解禁
+
+![宿主机内核模块加PCIe ACS关闭核验与业务镜像用户态驱动对齐准则及containerd 2.x三层全局放开RLIMIT_MEMLOCK锁页内存配额实战](<assets/云原生千卡多平面容器网络与Pod间RDMA落地实战：从底座配置到线速验收/image-2.webp>)
 
 无论后续选择轻量设备插件方案还是`Multus`多平面方案，第一步都必须在全部`Ubuntu 26.04 LTS`计算节点上统一扫清**跨界驱动对齐**与**锁页内存限制（`RLIMIT_MEMLOCK`）**两道底层障碍。
 
@@ -124,6 +126,8 @@ sudo systemctl daemon-reload && sudo systemctl restart containerd
 ```
 
 ## 部署Cilium带内主CNI与锁死管理口实战
+
+![Cilium eBPF带内主CNI锁死bond0管理口、关闭目录独占兼容Multus编排、开启免隧道Native路由与BIG TCP的生产配置及状态核验](<assets/云原生千卡多平面容器网络与Pod间RDMA落地实战：从底座配置到线速验收/image-3.webp>)
 
 完成节点运行时解锁后，第二步是在**带内业务与管理物理平面**上安装主`CNI`（`Cilium`）。在物理机柜中，每台计算节点的`bond0`聚合口统一上联至机柜顶部的`1U`高密`25GbE/100GbE ToR`带内管理交换机（如下图所示），与`8`张`400G`算力网卡从物理链路上彻底隔离：
 
@@ -204,6 +208,8 @@ kubectl get nodes | head -n 10
 确认终端输出`Devices: bond0`与`Routing: Network: Native`，且全部`128`台节点状态由`NotReady`变为健康的`Ready`，带内`eth0`主网底座即部署完毕。
 
 ## 落地两套容器RDMA网络接入配置
+
+![免Multus轻量共享设备插件双Pod模板与主力NicClusterPolicy编排Multus、八轨/20无锁NV-IPAM地址池及四类数据面后端落地配置](<assets/云原生千卡多平面容器网络与Pod间RDMA落地实战：从底座配置到线速验收/image-4.webp>)
 
 主网就绪后，请根据团队在理论篇选定的技术路线，选择对应的配置分支执行（单租整机预训练专线池可直接走**轻量分支**；通用训推一体混部与多租户集群请执行**主力分支**）。
 
@@ -501,6 +507,8 @@ spec:
 ```
 
 ## 跨节点八轨Pod部署、四步验收与排障手册
+
+![跨节点双机16卡8轨验证Pod部署、Kyverno零手写自动注入、自底向上四步防退化线速验收判据与线上七大高频故障秒级排障矩阵](<assets/云原生千卡多平面容器网络与Pod间RDMA落地实战：从底座配置到线速验收/image-5.webp>)
 
 完成`RDMA`容器网络底座配置后，切忌直接把业务大模型扔上去盲跑。下面我们以**原生`InfiniBand`独立网络（`hostNetwork: false`）**为基准用例，在两台不同物理节点（`gpu-node-01`与`gpu-node-02`）上拉起一对极简八卡八轨验证`Pod`。
 ### 部署跨机双节点八卡八轨测试Pod

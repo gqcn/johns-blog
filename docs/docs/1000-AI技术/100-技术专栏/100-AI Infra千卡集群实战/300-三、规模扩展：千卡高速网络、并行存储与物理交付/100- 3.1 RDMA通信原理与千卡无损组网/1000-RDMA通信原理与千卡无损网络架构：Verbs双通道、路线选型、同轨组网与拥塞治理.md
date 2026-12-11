@@ -25,12 +25,12 @@ keywords:
 description: "跨机分布式训推中，传统内核网络栈难以喂饱高速网卡，千卡同步通信更易遭遇多打一突发拥塞与选路撞车掉速。立足软件建设与调优视角，循序拆解内核旁路与双通道模型、两大网络路线运维差异、同轨组网宿主机规则及端网无损协同契约。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-01"
+  date: "2026-12-10"
 ---
 
 ## 高速网卡为何喂不饱传统TCP/IP
 
-![RDMA通信原理与千卡无损网络架构全景：串联内核旁路与Verbs双通道、IB对比RoCEv2核心差异、四网隔离与Rail同轨组网、Incast与ECMP拥塞治理及端网分工边界](<assets/RDMA通信原理与千卡无损网络架构：Verbs双通道、路线选型、同轨组网与拥塞治理/image.webp>)
+![八卡3.2Tb/s流量下传统内核TCP/IP过路费瓶颈对比RDMA内核旁路、零拷贝与硬件通信卸载三次核心减法：将跨机延迟从20至50微秒压入1至2微秒](<assets/RDMA通信原理与千卡无损网络架构：Verbs双通道、路线选型、同轨组网与拥塞治理/image.webp>)
 
 在前两篇[GPUDirect零拷贝通信技术深度解析](/ai/thousand-gpu-cluster/gpudirect-zero-copy-p2p-rdma-gds)与[NCCL集合通信核心原理解析](/ai/thousand-gpu-cluster/nccl-collective-communication-principles-and-tuning)中，我们已经把单台八卡服务器内部的通信链路彻底理顺：借`GPUDirect`拆掉了显存到网卡之间的“主机内存中转税”，又靠`NCCL`编排好了多卡协同的计算通信队形。
 
@@ -94,7 +94,7 @@ flowchart TD
 
 ## 驾驭RDMA：核心交互概念与双通道模型
 
-![软件层驾驭RDMA全解：锁页登记MR与异步信箱QP、单双边通信对比及控制数据双通道秒级排障指南](<assets/RDMA通信原理与千卡无损网络架构：Verbs双通道、路线选型、同轨组网与拥塞治理/image-2.webp>)
+![RDMA Verbs核心原语与控制数据双通道协同架构：涵盖锁页内存注册MR与异步队列对QP、单双边通信差异及常规网口握手建GID表与uverbs字符设备直驱零拷贝排障定界](<assets/RDMA通信原理与千卡无损网络架构：Verbs双通道、路线选型、同轨组网与拥塞治理/image-2.webp>)
 
 告别了传统的`Socket`字节流接口之后，上层通信库（如`NCCL`、推理引擎的传输模块以及并行存储客户端）改用一套名为**`Verbs`**的标准软件接口来操控`RDMA`网卡（`Linux`下由开源`rdma-core`软件栈中的`libibverbs`库统一提供）。
 
@@ -166,7 +166,7 @@ flowchart TB
 
 ## InfiniBand与RoCEv2：软件视角下的路线差异
 
-![InfiniBand与RoCEv2双路线对决：硬件信用无损专列对比端网协同高性价比公路及AI Infra日常运维重心](<assets/RDMA通信原理与千卡无损网络架构：Verbs双通道、路线选型、同轨组网与拥塞治理/image-3.webp>)
+![原生InfiniBand与无损以太网RoCEv2软件运维路线对比：统一libibverbs接口下硬件信用制加OpenSM/UFM集中管控SHARP加速与开放三层BGP加端网QoS流控的工程权衡](<assets/RDMA通信原理与千卡无损网络架构：Verbs双通道、路线选型、同轨组网与拥塞治理/image-3.webp>)
 
 搞懂了单机软件怎么驱动`RDMA`，再把视野放到整座千卡集群的跨机参数网上。如今千卡集群的参数计算网已经全面收敛为两大技术路线——**原生`InfiniBand`（简称`IB`）**与**无损以太网`RoCEv2`**（早年基于`TCP`的`iWARP`因延迟偏高、不能跨路由的初代`RoCEv1`均已退出主力舞台）。
 
@@ -201,7 +201,7 @@ flowchart TB
 
 ## 四网隔离与同轨组网：宿主机的三条铁律
 
-![四网隔离与Rail同轨组网下宿主机网络三条软件铁律：bond0唯一默认网关、PCIe槽位固名与八轨独立子网防串扰及NCCL PXN机内换乘](<assets/RDMA通信原理与千卡无损网络架构：Verbs双通道、路线选型、同轨组网与拥塞治理/image-4.webp>)
+![千卡四网物理隔离与八轨Rail-Optimized同轨拓扑下的宿主机三条软件铁律：带内bond0唯一默认网关、PCIe槽位固名加八独立子网防ARP串扰及NCCL PXN借道NVSwitch机内换乘](<assets/RDMA通信原理与千卡无损网络架构：Verbs双通道、路线选型、同轨组网与拥塞治理/image-4.webp>)
 
 在[千卡智算中心硬件资源谱系全景](/ai/thousand-gpu-cluster/hardware-architecture-spectrum-compute-network-storage-cooling)中，我们已经从机房全局视角认识了千卡物理组网的两大基本设计：一是将**参数计算网、高速存储网、带内业务网、带外管理网**做四网物理隔离，防止存取大文件或拉镜像干扰微秒级梯度同步；二是参数计算网普遍采用**“两层`1:1`等宽胖树 + 八轨同轨接入（`Rail-Optimized`）”**——即把同一单元内所有服务器的`0`号算力网卡统一接进第`0`台接入交换机（`Rail 0`）、`1`号网卡统一接进第`1`台接入交换机（`Rail 1`）……使不同机器上的同号`GPU`跨机通信只需经过一台接入交换机就能一步直达。
 
@@ -250,7 +250,7 @@ flowchart LR
 
 ## 千卡通信为何堵车：拥塞成因与端网调优
 
-![千卡通信治堵指南全景：Incast多打一与ECMP大象流撞车病根、软减速与急刹车防线及四项端网对接契约](<assets/RDMA通信原理与千卡无损网络架构：Verbs双通道、路线选型、同轨组网与拥塞治理/image-5.webp>)
+![千卡同步通信Incast微突发与ECMP大象流哈希撞车机理、ECN/CNP/DCQCN软减速与PFC急刹双防线、多QP分流及AI Infra与网络团队的四项端网对接契约](<assets/RDMA通信原理与千卡无损网络架构：Verbs双通道、路线选型、同轨组网与拥塞治理/image-5.webp>)
 
 现在来到最后一个、也是千卡集群上线后最核心的性能难题：**既然交换机上下行总带宽已经按`1:1`不缩水配齐，两台机器点对点压测也能跑满`95%`以上线速，为什么一旦拉起千卡`AllReduce`或`MoE AllToAll`任务，网络还是经常发生严重拥堵掉速**？
 

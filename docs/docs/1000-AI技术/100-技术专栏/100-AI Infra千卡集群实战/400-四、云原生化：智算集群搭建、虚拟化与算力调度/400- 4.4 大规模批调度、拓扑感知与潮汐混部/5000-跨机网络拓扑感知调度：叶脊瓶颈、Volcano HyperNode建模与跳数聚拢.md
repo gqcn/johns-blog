@@ -26,12 +26,12 @@ keywords:
 description: "多机分布式训练若散落于不同可扩展单元，跨脊多跳绕行与哈希冲突将严重拉低集合通信带宽。剖析HyperNode性能域与LCA打分，详解IB与RoCE管理差异、商业及开源拓扑自动发现方案与自研原理，落地最小跳数聚拢实战。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-03"
+  date: "2026-12-10"
 ---
 
 ## 跨机随机散落对叶脊无损网的伤害
 
-![跨机交换机网络拓扑感知调度实战全景：串联两层叶脊胖树与可扩展单元物理跳数差异、Volcano HyperNode树状性能域与自动发现架构、LCA最低公共祖先打分推导及多节点最小跳数聚拢验收](<assets/跨机网络拓扑感知调度：叶脊瓶颈、Volcano HyperNode建模与跳数聚拢/image.webp>)
+![两层同轨叶脊胖树网络中同SU一跳无阻塞直通对比跨SU三跳绕行Spine诱发ECMP哈希极化冲突与PFC反压降速机理](<assets/跨机网络拓扑感知调度：叶脊瓶颈、Volcano HyperNode建模与跳数聚拢/image.webp>)
 
 经过前两篇单机`CPU`独占绑核与`GPU-DDR5-RDMA`四维`NUMA`同域治理，每一台八卡服务器机箱内部的硬件局部性已经拉满。然而，当一个申请`4`台、`16`台乃至`64`台八卡机器的大模型分布式训练作业进入集群时，如果中心调度器对机房光纤连线“两眼一抹黑”，把同一个作业的`Pod`随机洒向全场，再强悍的单机调优也会在跨机集合通信阶段功亏一篑。
 
@@ -53,6 +53,8 @@ flowchart LR
 ```
 
 ## 告别扁平Label：HyperNode树状性能域架构
+
+![Volcano HyperNode多级嵌套网络性能域树架构对比传统扁平节点Label方案及叶子与父级选择器三条结构校验红线](<assets/跨机网络拓扑感知调度：叶脊瓶颈、Volcano HyperNode建模与跳数聚拢/image-2.webp>)
 
 在云原生拓扑调度组件成熟之前，运维团队常尝试给节点手工打上`topology.kubernetes.io/rack=rack-01`标签，再往作业里塞`podAffinity`（`Pod`间亲和性）规则凑合聚拢。然而在多层胖树或超节点（如`GB200 NVL72`机柜级`NVLink`域叠加多层`IB / RoCE`交换树）面前，传统扁平标签方案很快就会碰壁。
 
@@ -90,6 +92,8 @@ flowchart TB
 
 ## Hard/Soft双模式约束与LCA打分原理
 
+![Volcano Hard硬边界与Soft软聚拢业务选型准则及基于首副本立锚与LCA最低公共祖先加任务密度的双因子打分推导过程](<assets/跨机网络拓扑感知调度：叶脊瓶颈、Volcano HyperNode建模与跳数聚拢/image-3.webp>)
+
 当`HyperNode`物理树就绪后，算法与平台团队如何控制分布式作业的聚拢严格度？`Volcano`在`Job`与`PodGroup`规约中提供了极简的`networkTopology`控制阀。
 
 ### 硬边界（Hard）对比软聚拢（Soft）选型准则
@@ -117,6 +121,8 @@ flowchart TB
 :::
 
 ## 网络拓扑自动发现方案：IB与RoCE及自研原理
+
+![InfiniBand带内SM全网探测对比RoCEv2带外LLDP自动发现技术栈选型及自研八轨二分图SU等价域坍缩与防抖熔断闭环](<assets/跨机网络拓扑感知调度：叶脊瓶颈、Volcano HyperNode建模与跳数聚拢/image-4.webp>)
 
 在百卡试验阶段，管理员尚可对照机房综合布线表手工编写`HyperNode YAML`；一旦集群步入千卡至万卡规模，频繁的节点扩容、光模块更换与机柜重跳线会让静态配置迅速腐化失真，构建**网络拓扑自动发现（`Auto Topology Discovery`）**闭环成为刚需。然而，智算中心两大主流高速参数网络——原生`InfiniBand (IB)`与无损以太网`RoCEv2`——在底层网管范式上截然不同，对应的商业及开源自动发现技术栈也随之分道扬镳。
 
@@ -184,6 +190,8 @@ flowchart TB
 5. **阶段五：对接`Volcano`调谐落盘**：生产优先采用**外部独立`Operator`**幂等更新`HyperNode CR`或节点分层标签（零侵入、易升级）；若有定制版`Volcano`，也可实现原生`Discoverer`接口内嵌至`vc-controller-manager`。
 
 ## Ubuntu 26.04跨交换机拓扑感知调度实战
+
+![Ubuntu 26.04集群激活network-topology-aware插件、构建128节点4×SU两层HyperNode树及四机32卡硬约束同SU一跳聚拢验收](<assets/跨机网络拓扑感知调度：叶脊瓶颈、Volcano HyperNode建模与跳数聚拢/image-5.webp>)
 
 下面我们在`Ubuntu 26.04 LTS`（`Kubernetes v1.35`、`Volcano v1.13.0`）千卡集群管控面上，完整落地自动发现配置、`HyperNode`叶脊拓扑建模以及四机`32`卡硬约束训练作业聚拢验收。
 

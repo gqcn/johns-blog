@@ -25,16 +25,14 @@ keywords:
 description: "传统Device Plugin仅支持哑整数计数且选节点与选卡两阶段割裂，难以表达属性筛选、多Pod按需共卡与跨设备拓扑约束。解析Kubernetes v1.35 DRA四大原语、切卡资源上报与多Pod共卡流程并落地实战。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-03"
+  date: "2026-12-10"
 ---
 
 ## 传统Device Plugin的三大天花板
 
-![Kubernetes v1.35稳定版DRA动态资源分配全景：剖析传统Device Plugin整数计数与两阶段选卡缺陷、类比PVC拆解四大DRA核心原语与CDI零钩子注入链路，并基于Ubuntu 26.04落地CEL属性过滤、同NUMA对齐与多容器共卡实战](<assets/Kubernetes DRA原理与实践：动态资源分配架构、CEL筛选与拓扑编排/image.webp>)
+![传统Device Plugin哑整数账本、两阶段盲盒选卡与静态切卡无法共卡的三大天花板及向Kubernetes v1.35稳定版DRA的架构演进](<assets/Kubernetes DRA原理与实践：动态资源分配架构、CEL筛选与拓扑编排/image.webp>)
 
 无论是官方`GPU Operator`还是第三方虚拟化扩展，过去近十年间`Kubernetes`纳管异构加速芯片始终构建在`2017`年诞生的传统**`Device Plugin`（设备插件）框架**之上。这套最初仅面向“给单个容器分配正整数张独立显卡”设计的极简接口，在迈入千卡异构超节点时代后，正暴露出三道靠外挂补丁难以根治的**结构性天花板**：
-
-![Kubernetes异构算力资源分配架构演进与定位对比：涵盖传统Device Plugin标量整数基线、CNCF HAMi用户态软切卡扩展与Kubernetes v1.35原生DRA结构化动态分配标准](<assets/Kubernetes DRA原理与实践：动态资源分配架构、CEL筛选与拓扑编排/image-1.webp>)
 
 1. **“哑整数”标量账本丧失硬件属性表达力**：
    传统`Device Plugin`只能向`APIServer`汇报诸如`nvidia.com/gpu: 8`的扁平整数计数器。用户根本无法用原生`Kubernetes`语法声明“我要申请`2`张单卡显存`>= 80 GiB`且计算能力`>= 9.0`的加速卡”，平台被迫在节点上堆砌几十个杂乱的自定义`Node Label`勉强拼凑过滤条件。
@@ -47,6 +45,8 @@ last_update:
 为了从根源上终结这套修修补补的整数插件模型，**`Kubernetes v1.35`已将新一代异构硬件编排标准——动态资源分配（`Dynamic Resource Allocation, DRA`，核心`API`组`resource.k8s.io/v1`）正式推入`GA`（通用正式可用）稳定版并默认开启**！
 
 ## Kubernetes v1.35稳定版DRA架构与核心原语
+
+![类比PVC的Kubernetes v1.35 DRA四大核心原语、切卡上报至多Pod共享CDI挂载闭环及与Device Plugin和HAMi的六维定位对比](<assets/Kubernetes DRA原理与实践：动态资源分配架构、CEL筛选与拓扑编排/image-1.webp>)
 
 现代`DRA`（基于`Structured Parameters`结构化参数模型）的核心变革在于：**把原本藏在单机黑盒里的每张硬件设备全维属性，全量上浮暴露给`Kubernetes`中心控制面**，让原生调度器在中心端直接完成“选节点 + 挑具体物理卡 + 跨设备拓扑对齐”的一次性原子落槌！
 
@@ -113,6 +113,8 @@ sequenceDiagram
 
 ## Ubuntu 26.04部署NVIDIA DRA驱动实践
 
+![Ubuntu 26.04与Kubernetes v1.35节点关闭旧版设备插件、Helm开启双共享门控部署NVIDIA DRA驱动及ResourceSlice八卡底牌上报核验](<assets/Kubernetes DRA原理与实践：动态资源分配架构、CEL筛选与拓扑编排/image-3.webp>)
+
 得益于我们在前序章节构建的**`Ubuntu 26.04 LTS` + `Kubernetes v1.35.0`（`resource.k8s.io/v1`稳定版已默认激活）+ `containerd 2.x`（已开启`enable_cdi = true`容器设备接口标准）**现代化基线，现在无需手工修改任何`kube-apiserver`特性门控参数，即可直接部署官方`NVIDIA DRA Driver`（`nvidia-dra-driver-gpu`）！
 
 同样遵循单节点设备管理插件互斥准则，挑选一台已预装`R595`开源驱动的八卡服务器`gpu-node-dra-01`，关闭其旧版`Device Plugin`后通过`Helm`部署`DRA`驱动：
@@ -149,6 +151,8 @@ kubectl get resourceslice -l kubernetes.io/hostname=gpu-node-dra-01
 执行`kubectl get resourceslice -o yaml`抽查该节点上报的`ResourceSlice`对象，可以看到`gpu-0`至`gpu-7`每一张物理显卡的精确显存容量（`memory`）、架构代际（`architecture`）、驱动版本以及标准化的`resource.kubernetes.io/numaNode`和`resource.kubernetes.io/pcieRoot`拓扑坐标，已经毫无保留地呈现在中心调度器面前！
 
 ## 编排实战：CEL筛选、同域对齐与多Pod共享
+
+![基于CEL显存过滤与matchAttribute同NUMA硬约束原子锁卡及在线RAG多任务Pod共享单一ResourceClaim按需启用MPS并发配额实战](<assets/Kubernetes DRA原理与实践：动态资源分配架构、CEL筛选与拓扑编排/image-4.webp>)
 
 下面通过两个传统`Device Plugin`无法原生实现的典型生产场景，实测`DRA v1`在硬件属性过滤、跨设备拓扑对齐以及多任务`Pod`按需共享单卡上的编排威力。
 

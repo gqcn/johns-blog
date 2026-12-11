@@ -24,12 +24,12 @@ keywords:
 description: "两个CUDA版本号不一致报错、跨代换卡启动崩溃、数据加载卡在PCIe拷贝，是智算平台最高频的软件栈困惑。剥离手写算子细节，深入厘清内核驱动与CUDA双层API五层调用链、算子与核函数边界、多版本与SASS/PTX兼容法则，以及锁页内存与异步Stream的底层加速机制。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-04"
+  date: "2026-12-10"
 ---
 
 ## PyTorch如何穿透五层栈驱动GPU
 
-![GPU驱动与CUDA运行时原理解析全景：五层软件栈解耦调用链、Driver与Runtime双层API版本兼容及SASS/PTX跨代机制、主机锁页内存DMA直通与三流异步并发重叠](<assets/GPU驱动与CUDA运行时原理解析：分层调用链、版本兼容与锁页异步机制/image.webp>)
+![从PyTorch矩阵乘法到GPU硬件的五层解耦调用链：划分容器内用户态工具链与宿主机libcuda.so及nvidia.ko内核驱动族边界，阐明算子融合与三大生产现象](<assets/GPU驱动与CUDA运行时原理解析：分层调用链、版本兼容与锁页异步机制/image.webp>)
 
 选定了合适的加速卡硬件形态后，接下来就要把物理服务器真正变成可跑通大模型训推的生产算力节点。对于基础设施与平台研发工程师而言，虽然日常并不需要亲手编写晦涩的`C++ CUDA`底层核函数代码，但在集群交付与日常排障中，几乎每天都会迎头撞上三个最令人挠头的软件栈底层问题：
 
@@ -113,7 +113,7 @@ flowchart TD
 
 ## Driver与Runtime API对比及版本兼容
 
-![破除CUDA版本迷雾与跨代二进制兼容指南：辨析nvidia-smi、nvcc与torch.version.cuda三重版本、驱动向后与次版本兼容红绿灯速查，以及SASS机器码与PTX中间码JIT即时编译原理](<assets/GPU驱动与CUDA运行时原理解析：分层调用链、版本兼容与锁页异步机制/image-1.webp>)
+![CUDA Runtime与Driver双层API解耦契约：辨析nvidia-smi、nvcc与torch三重版本号，总结驱动向后兼容、次版本兼容矩阵与跨代显卡PTX即时编译SASS机制](<assets/GPU驱动与CUDA运行时原理解析：分层调用链、版本兼容与锁页异步机制/image-1.webp>)
 
 有了五层软件栈作为底座，我们现在可以彻底拆解开篇前两个高频困惑：为什么同一台机器上能查出好几个`CUDA`版本号，它们之间到底遵循什么兼容契约？以及换代升级硬件时，镜像为何会报指令集不兼容？
 
@@ -178,13 +178,13 @@ flowchart TD
 
 ## 锁页内存与异步CUDA Stream
 
+![主机锁页内存DMA直通原理与容器双红线：对比可分页内存两次拷贝与Pinned Memory一步跨PCIe直传，标明容器memlock与/dev/shm配额红线及GDS互补边界](<assets/GPU驱动与CUDA运行时原理解析：分层调用链、版本兼容与锁页异步机制/image-2.webp>)
+
 前文我们理顺了五层调用链与双版本兼容规则，解决了让大模型**“跑得起来”**的问题。但真正投产后很快会撞上第二道坎：算力芯片买得再贵，如果主机内存给显存喂数据太慢、或者数据搬运与矩阵计算死板地排成一队互相干等，昂贵的`Tensor Core`照样会大把时间空转。
 
 要让显卡**“喂得饱、算得满”**，必须吃透运行时层最核心的一对性能搭档——**锁页内存**与**异步执行流**（同时也将彻底解开开篇第三个“容器崩溃”之谜）。
 
 ### 先懂虚拟内存，再看可分页内存对比锁页内存（Pinned Memory）
-
-![主机锁页内存（Pinned Memory）全解：厘清CPU主机内存与GPU显存物理边界、对比可分页内存两次拷贝与锁页内存DMA直通路径、容器memlock与/dev/shm双红线及GPUDirect Storage边界辨析](<assets/GPU驱动与CUDA运行时原理解析：分层调用链、版本兼容与锁页异步机制/image-2.webp>)
 
 #### 先划清边界：为何有GPU显存仍离不开主机内存
 
@@ -243,7 +243,7 @@ flowchart TD
 
 ### 异步执行流（CUDA Stream）：从“前台开单”到三流并发重叠
 
-![异步执行流（CUDA Stream）全解：CPU点餐前台与GPU后厨炒菜异步队列模型、单流串行空等气泡对比三流硬件并发重叠流水线，以及cudaMemcpyAsync必须搭档锁页内存的硬件铁律](<assets/GPU驱动与CUDA运行时原理解析：分层调用链、版本兼容与锁页异步机制/image-3.webp>)
+![异步CUDA Stream硬件并发重叠机制：CPU异步下发队列与同步测时准则、默认单流串行空等气泡对比Copy/Compute/Comm三流重叠流水线及锁页内存异步前提](<assets/GPU驱动与CUDA运行时原理解析：分层调用链、版本兼容与锁页异步机制/image-3.webp>)
 
 解决了“数据搬得快”，还要解决**“边搬边算、边算边传”**。很多初学者在理解异步流之前会卡在一个默认直觉上：以为`Python`代码执行到`torch.matmul(A, B)`时，`CPU`会停在原地傻等`GPU`算完才往下走。
 

@@ -29,12 +29,12 @@ keywords:
 description: "千卡裸金属集群若沿用静态分机易陷入算力孤岛，而直接套用默认Kubernetes参数又会因突发作业冲垮etcd并写爆系统盘。对比主流部署架构、常用K8s安装工具与控制面拓扑，基于Ubuntu 26.04落地独立etcd、盘位分离与大规模调优。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-07"
+  date: "2026-12-10"
 ---
 
 ## 从裸机独占到云原生池化
 
-![云原生千卡Kubernetes集群架构选型与大规模控制面调优全景：串联裸机向云原生池化演进、三大部署方案与独立etcd控制面选型、PLP企业级NVMe底座调优及Ubuntu 26.04盘位分离与大规模参数基线](<assets/千卡Kubernetes集群选型与控制面调优：部署对比、独立etcd与参数基线/image.webp>)
+![从裸机静态分机三大算力孤岛痛点向云原生Kubernetes统一算力池化演进及原厂默认参数直塞千卡集群的三大水土不服风险](<assets/千卡Kubernetes集群选型与控制面调优：部署对比、独立etcd与参数基线/image.webp>)
 
 在完成[裸金属无人值守装机](/ai/thousand-gpu-cluster/bare-metal-provisioning-architecture-and-os-baseline-practice)与[全栈烤机准入验收](/ai/thousand-gpu-cluster/bare-metal-burn-in-dcgm-and-nccl-acceptance-sop)后，`128`台八卡`Ubuntu 26.04 LTS`服务器已经整齐待命。此时很多刚起步的团队会冒出一个看似省事的念头：**“既然驱动、高速网和并行存储都调通了，直接建一张共享表格把这`128`台机器按`SSH`账号分给各个算法组用，岂不是零损耗又简单？”**
 
@@ -52,9 +52,9 @@ last_update:
 
 ## 集群部署与控制面架构选型
 
-动手敲安装命令前，基础设施团队需要先敲定两项顶层架构决策：**用哪套工程方案交付管理集群生命周期**，以及**控制面与`etcd`状态库采用哪种高可用物理拓扑**。
+![千卡智算Kubernetes集群三大生命周期交付路线、常用安装工具适配评估以及堆叠式etcd与6节点物理隔离独立etcd高可用控制面拓扑对比](<assets/千卡Kubernetes集群选型与控制面调优：部署对比、独立etcd与参数基线/image-1.webp>)
 
-![千卡智算Kubernetes集群三大部署方案与两代控制面拓扑对比：涵盖kubeadm加Ansible、Kubespray与Cluster API选型，以及堆叠式etcd与外部独立etcd物理隔离架构对比](<assets/千卡Kubernetes集群选型与控制面调优：部署对比、独立etcd与参数基线/image-1.webp>)
+动手敲安装命令前，基础设施团队需要先敲定两项顶层架构决策：**用哪套工程方案交付管理集群生命周期**，以及**控制面与`etcd`状态库采用哪种高可用物理拓扑**。
 
 ### 集群生命周期交付三大主流架构对比
 
@@ -133,6 +133,8 @@ flowchart TB
 ![承载千卡集群独立控制面与etcd状态库的1U双路企业级CPU机架服务器内部结构：配备高风压冗余风扇墙、对称导流风罩下的双路多核CPU与满配DDR5内存通道](<assets/千卡Kubernetes集群选型与控制面调优：部署对比、独立etcd与参数基线/image-2.webp>)
 
 ## 独立etcd硬件底座与性能调优
+
+![消费级SSD与带PLP断电保护电容企业级NVMe同步刷盘延迟对比、fio准入基准与三节点独立etcd大规模参数调优体系](<assets/千卡Kubernetes集群选型与控制面调优：部署对比、独立etcd与参数基线/image-4.webp>)
 
 `etcd`是整座`Kubernetes`集群唯一的状态心脏，而决定这颗心脏跳动稳不稳的头号物理指标只有一个——**预写式日志（`WAL`）同步刷盘延迟（`wal_fsync_duration_seconds`的`P99`必须稳定小于`10ms`，生产优秀基线`< 2ms`）**。
 
@@ -232,6 +234,8 @@ sudo ETCDCTL_API=3 etcdctl \
 
 ## 节点盘位分离与运行时基线
 
+![八卡计算节点系统母盘与大容量本地NVMe高速池物理分离架构、内核网络模块调优及containerd 2.x生产配置基线](<assets/千卡Kubernetes集群选型与控制面调优：部署对比、独立etcd与参数基线/image-5.webp>)
+
 在把`128`台八卡计算节点加入集群之前，必须先解决智算节点最经典的**“小母盘被大容器撑爆”**事故。
 
 回顾前序章节，每台八卡服务器内置的两块`M.2 RAID 1`系统引导盘通常只有`480 GB ~ 960 GB`，而前置仓挂载在`/mnt/nvme_scratch`的本地`NVMe RAID 0`数据池却拥有**`15 TB ~ 30 TB`**的充沛容量与数十`GB/s`吞吐。如果沿用默认路径把`containerd`镜像解压目录（`/var/lib/containerd`）和`Kubelet`临时卷目录（`/var/lib/kubelet`）留在根分区`/`上，算法团队只要在同一台机器上拉取五六个`30 GB`的大模型镜像、再往容器`emptyDir`里吐一点日志，就会瞬间触发`Kubelet DiskPressure`（磁盘压力驱逐），把正在跑的千卡训练`Pod`直接强杀！
@@ -308,6 +312,8 @@ state = "/run/containerd"
 写入后重启`containerd`并通过`sudo ctr info | grep -i root`确认存储根目录已切换至`/mnt/nvme_scratch/containerd`（同时确认`/etc/systemd/system/containerd.service.d/memlock.conf`中的`LimitMEMLOCK=infinity`已生效）。
 
 ## 高可用控制面与千卡入池实战
+
+![基于kube-vip与Kubernetes v1.35的高可用控制面六维限流解锁调优及128台八卡节点锁死bond0管理口与18Gi保命内存入池实战](<assets/千卡Kubernetes集群选型与控制面调优：部署对比、独立etcd与参数基线/image-6.webp>)
 
 前置底座全部就绪后，我们在`3`台无状态控制节点（`172.16.0.11 ~ 172.16.0.13`，虚拟高可用入口`VIP`规划为`172.16.0.10:6443`）与`128`台计算节点上统一安装锁定**`Kubernetes v1.35`**组件，并下发大规模性能调优基线。
 

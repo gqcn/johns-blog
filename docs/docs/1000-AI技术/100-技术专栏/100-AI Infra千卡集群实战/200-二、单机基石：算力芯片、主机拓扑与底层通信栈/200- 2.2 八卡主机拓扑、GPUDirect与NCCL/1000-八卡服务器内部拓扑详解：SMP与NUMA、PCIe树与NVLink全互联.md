@@ -30,12 +30,12 @@ keywords:
 description: "单机插满八张顶级显卡并不等于天然拥有八倍算力，跨处理器访存与总线争抢常让大模型训推吞吐惨遭腰斩。从双路处理器非一致内存访问切入，图文拆解高速外设互连树与全互联交换底板架构，并结合拓扑勘察命令排查通信降速隐患。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-11-29"
+  date: "2026-12-10"
 ---
 
 ## 走向单机八卡：机箱内的双平面世界
 
-![八卡智算服务器内部拓扑全景：双路NUMA主机控制面、PCIe交换树与网卡1:1挂载、三种卡间互联架构演进及拓扑勘察排障](<assets/八卡服务器内部拓扑详解：SMP与NUMA、PCIe树与NVLink全互联/image.webp>)
+![八卡智算服务器双平面立体架构：破除平权主板总线误区，分离南北向双路CPU/DDR5/PCIe控制外设平面与东西向SXM GPU/NVLink/NVSwitch算力全互联平面](<assets/八卡服务器内部拓扑详解：SMP与NUMA、PCIe树与NVLink全互联/image.webp>)
 
 在前序内容中，我们已经摸清了单颗`GPU`芯片内部的流式多处理器（`SM`）、`HBM`高带宽显存与`CUDA`软件运行栈。然而在大模型生产现场，算力交付的最小物理单元几乎从来不是一张孤立的显卡，而是一台重达百余公斤、`6U`至`8U`高度的**八卡智算服务器**（如`NVIDIA DGX / HGX H100`、`HGX H200`、`HGX B200`等）。
 
@@ -55,6 +55,8 @@ last_update:
 下面我们沿着“主机处理器内存架构 → `PCIe`外设树 → 卡间高速互联底板 → 命令行勘察与故障排查”的脉络，逐层拆解这台精密算力机器的内部构造。
 
 ## 主机控制面：从SMP总线到双路NUMA架构
+
+![主机控制面从SMP共享总线向双路NUMA分治架构演进：对比本地DDR5与跨UPI/xGMI远端访存延迟、四类主机内存形态及跨NUMA投喂GPU与超线程兄弟核争抢两大陷阱](<assets/八卡服务器内部拓扑详解：SMP与NUMA、PCIe树与NVLink全互联/image-4.webp>)
 
 不少初学者以为把模型加载进`GPU`显存后`CPU`就退居二线了，实际上`GPU`本质上是被动协处理器，既不运行操作系统，也无法直接对接磁盘和业务网络。在训练与推理的全生命周期中，无论是训练样本的磁盘读取与分词组批、推理请求的收发调度，还是持续向`GPU`下发`CUDA Kernel`指令与经由主机锁页内存（`Pinned Memory`）供数，全都离不开宿主机`CPU`与系统内存（`DDR5`）的密切配合。理解主机拓扑的第一步，就是搞懂多核服务器如何组织`CPU`与主机内存。
 
@@ -122,6 +124,8 @@ flowchart TD
 
 ## 南北向外设：PCIe拓扑树与1:1网卡对齐
 
+![南北向PCIe三级硬件交换树与1:1网卡对齐拓扑：解析Root Complex、PEX89104 PCIe Switch与Retimer结构，对照PCIe 3.0至6.0单双向带宽及PIX同树挂载400G网卡原理](<assets/八卡服务器内部拓扑详解：SMP与NUMA、PCIe树与NVLink全互联/image-5.webp>)
+
 看懂了双路`CPU`的分治格局，我们顺着处理器引脚往下走，进入连接`GPU`、高速`RDMA`网卡与`NVMe`固态硬盘的南北向动脉——**`PCIe`（`Peripheral Component Interconnect Express`）拓扑树**。
 
 ### PCIe树的三级硬件结构与带宽演进
@@ -154,6 +158,8 @@ flowchart TD
 如上图所示，整机共部署`4`至`8`颗`PCIe Gen5 Switch`芯片（左半区归属`CPU 1`，右半区归属`CPU 2`）。**每一颗`GPU`都与专属的一张`ConnectX-7 400G`网卡（及本地`NVMe`盘位）共同挂在同一颗`PCIe Switch`的下游端口上**。这样一来，跨机训练收发梯度时，数据在`GPU`显存与对应网卡之间只需在同一个`PCIe Switch`芯片内部拐个弯就能直达，既不占用`CPU`内存带宽，也彻底避开了跨`NUMA`总线的拥堵——这正是`GPUDirect RDMA`网卡显存直通得以跑满线速的物理前提。
 
 ## 东西向算力：三种机内多卡互联架构选型
+
+![东西向三种机内多卡互联架构选型对比：纯PCIe树、PCIe配NVLink Bridge局部孤岛，以及HGX SXM配NVSwitch完全二分图无阻塞全互联、NVLS硬件归约与Fabric Manager守护机制](<assets/八卡服务器内部拓扑详解：SMP与NUMA、PCIe树与NVLink全互联/image-6.webp>)
 
 理清了南北向的`CPU`与`PCIe`外设树，我们再聚焦于整台服务器最昂贵的核心——**`8`张`GPU`卡与卡之间的东西向互联架构**。
 
@@ -234,6 +240,8 @@ flowchart TD
 | **`HGX B200`底板** | `8×Blackwell SXM` + `2`颗第四代`NVSwitch` | **`1,800 GB/s`（`1.8 TB/s`）** | **是（全无阻塞）** | 超大规模`MoE`专家并行与万字长思维链推理 |
 
 ## 拓扑勘察实操与NVLink通信失效排障实战
+
+![八卡主机拓扑勘察矩阵与Kubernetes容器NVLink失效排障：解读nvidia-smi topo -m五级亲和标识，剖析Device Plugin容器级隔离断链根因及单容器合署、跨机RDMA与DRA/IMEX免特权解法](<assets/八卡服务器内部拓扑详解：SMP与NUMA、PCIe树与NVLink全互联/image-7.webp>)
 
 掌握了理论架构后，拿到一台真实的八卡物理机或云主机时，我们绝不能靠猜来判断它的内部连线，而应当熟练运用`Linux`与`NVIDIA`工具链在`30`秒内摸清整机拓扑底细。
 

@@ -22,12 +22,12 @@ keywords:
 description: "时间片轮转在小模型多进程并发推理下频繁触发GPU上下文切换抖动，难以榨干流式多处理器空间算力。剖析Volta+代际CUDA MPS硬件队列直通并发机理、算力显存配额与故障传染红线，基于Ubuntu 26.04落地MPS切卡实践。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-03"
+  date: "2026-12-10"
 ---
 
 ## 小模型并发为何需要CUDA MPS
 
-![CUDA MPS并发共享与切卡实战全景：对比时间片串行切换与SM空间真并发差异、拆解Volta+硬件工作队列直通架构与配额参数、划清同卡FAULT故障传染红线并落地Ubuntu 26.04切卡验证](<assets/CUDA MPS原理与切卡实践：Volta+空间并发、故障边界与并发推理落地/image.webp>)
+![RAG与多模态专精小模型低SM占用特征、Time-Slicing时分串行下八成算力空转与上下文切换尾延迟痛点及CUDA MPS空间级真并发破局机理](<assets/CUDA MPS原理与切卡实践：Volta+空间并发、故障边界与并发推理落地/image.webp>)
 
 在知识库检索增强（`RAG`）与多模态预处理流水线中，集群往往需要常驻大批`Embedding`向量编码、`BGE Reranker`重排、`Whisper`语音识别或`0.5B ~ 3B`意图分类小模型。这类专精小模型具有鲜明的**“算子网格小、单步计算轻”**特征：单个推理请求下发的`CUDA Kernel`往往只能填满一张`NVIDIA L40S`或`H20`上不到`20%`的`SM`（流式多处理器）计算单元。
 
@@ -39,6 +39,8 @@ last_update:
 要让多个独立进程的`CUDA Kernel`**在同一微秒真正并肩跑在同一张卡的不同`SM`核心上**，彻底消除时间片切换损耗，就需要启用`NVIDIA`官方提供的软件级空间并发引擎——**`CUDA MPS`（`Multi-Process Service`，多进程服务）**。
 
 ## CUDA MPS架构演进与空间并发机理
+
+![Pre-Volta对比现代Volta+架构独立虚拟地址直通硬件WorkQueues机理、三角色协同拓扑及GPU Operator自动注入四项算力与显存配额环境变量](<assets/CUDA MPS原理与切卡实践：Volta+空间并发、故障边界与并发推理落地/image-1.webp>)
 
 `CUDA MPS`位于`CUDA Driver API`运行时层，通过引入守护服务将多个客户端进程的硬件调度上下文合并，从而把底层的“时分轮转（`Temporal Multiplexing`）”转化为“空分并发（`Spatial Multiplexing`）”。
 
@@ -76,6 +78,8 @@ flowchart LR
 
 ## MPS三大生产红线与隔离局限
 
+![CUDA MPS单客户端致命异常触发全卡FAULT连坐爆炸链、线程软封顶无带宽预留与NVML进程监控归集盲区及同团队成熟小模型生产准入铁律](<assets/CUDA MPS原理与切卡实践：Volta+空间并发、故障边界与并发推理落地/image-2.webp>)
+
 尽管现代`Volta+ MPS`补齐了独立虚拟地址空间与显存上限，吞吐表现往往比`Time-Slicing`高出`30% ~ 80%`（据`NVIDIA`官方多实例并发基准实测，单卡合并吞吐可提升`1.3x ~ 1.8x`），但它在架构基因上仍留有**三条不可逾越的生产红线**：
 
 ```mermaid
@@ -96,6 +100,8 @@ flowchart LR
 :::
 
 ## 基于Ubuntu 26.04落地MPS并发切卡实践
+
+![Ubuntu 26.04裸机驱动对齐nvidia-compute-utils-595前置避坑、八卡L40S节点动态激活32份MPS共享槽位及25%线程与12288M显存配额验收](<assets/CUDA MPS原理与切卡实践：Volta+空间并发、故障边界与并发推理落地/image-3.webp>)
 
 下面我们在`Ubuntu 26.04 LTS`（`Kubernetes v1.35` + `GPU Operator v26.3.0` + 裸机预装`R595`开源驱动基线）集群中，挑选一台配备`NVIDIA L40S`（或`L4`）的`8`卡`PCIe`推理服务器`gpu-pcie-inf-01`，完整落地`4`倍`MPS`空间并发切卡与配额验收。
 

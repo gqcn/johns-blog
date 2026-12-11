@@ -2,15 +2,43 @@ import React, {useState} from 'react';
 import clsx from 'clsx';
 import type {Props} from '@theme/MDXComponents/Img';
 
-import ImageViewer from '../../ImageZoom/ImageViewer';
+import ImageViewer, {type ZoomImage} from '../../ImageZoom/ImageViewer';
 import styles from './styles.module.css';
 
-type OpenImage = {
-  src: string;
-  alt: string;
-  width: number;
-  height: number;
+type OpenGallery = {
+  images: ZoomImage[];
+  index: number;
 };
+
+function imageSource(img: HTMLImageElement): string {
+  return img.currentSrc || img.src;
+}
+
+// Snapshot the article's figures in reading order when one is opened.
+// The viewer image itself is portaled outside `.markdown`.
+function collectZoomImages(clicked: HTMLImageElement): OpenGallery {
+  const root = clicked.closest('.markdown');
+  const nodes = (root ? Array.from(root.querySelectorAll('img')) : [clicked]).filter(
+    (img) => {
+      if (img.parentElement?.tagName === 'EM' || img.closest('dialog')) {
+        return false;
+      }
+      return Boolean(imageSource(img));
+    },
+  );
+  if (!nodes.includes(clicked)) {
+    nodes.unshift(clicked);
+  }
+  return {
+    images: nodes.map((img) => ({
+      src: imageSource(img),
+      alt: img.alt ?? '',
+      width: img.naturalWidth,
+      height: img.naturalHeight,
+    })),
+    index: Math.max(0, nodes.indexOf(clicked)),
+  };
+}
 
 export default function MDXImg({
   onClick,
@@ -18,7 +46,7 @@ export default function MDXImg({
   alt,
   ...rest
 }: Props): JSX.Element {
-  const [view, setView] = useState<OpenImage | null>(null);
+  const [view, setView] = useState<OpenGallery | null>(null);
 
   return (
     <>
@@ -50,20 +78,13 @@ export default function MDXImg({
           }
           event.preventDefault();
           event.stopPropagation();
-          setView({
-            src,
-            alt: alt ?? '',
-            width: event.currentTarget.naturalWidth,
-            height: event.currentTarget.naturalHeight,
-          });
+          setView(collectZoomImages(event.currentTarget));
         }}
       />
       {view && (
         <ImageViewer
-          src={view.src}
-          alt={view.alt}
-          width={view.width}
-          height={view.height}
+          images={view.images}
+          index={view.index}
           onClose={() => setView(null)}
         />
       )}

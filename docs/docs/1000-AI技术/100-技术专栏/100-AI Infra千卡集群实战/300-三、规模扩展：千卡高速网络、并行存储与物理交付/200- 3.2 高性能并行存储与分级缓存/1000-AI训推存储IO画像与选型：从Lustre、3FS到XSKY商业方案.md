@@ -24,12 +24,12 @@ keywords:
 description: "千卡训推面临亿级小文件元数据风暴、TB级检查点突发写阻塞与百GB权重并发拉取难题，传统NAS与通用存储难以招架。量化拆解四类I/O画像，对比Lustre与3FS开源架构，并深入解析XSKY星飞等商业全栈存储架构与选型边界。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-01"
+  date: "2026-12-10"
 ---
 
 ## 千卡训推四类核心存储I/O画像
 
-![AI训推存储I/O画像与高性能分布式存储架构全景：串联四类训推读写流量账本、传统NAS与CephFS瓶颈、开源Lustre与DeepSeek 3FS架构对比及XSKY商业全栈存储选型](<assets/AI训推存储IO画像与选型：从Lustre、3FS到XSKY商业方案/image.webp>)
+![千卡大模型训推四类核心存储I/O画像与性能红线：量化对比多模态亿级小文件随机读、预训练打包语料流式读、数TB同步Checkpoint突发并发写停机账及推理百GB权重扇出与KV Cache微秒级卸载](<assets/AI训推存储IO画像与选型：从Lustre、3FS到XSKY商业方案/image.webp>)
 
 在[为什么AI演进强依赖底层硬件资源](/ai/thousand-gpu-cluster/why-ai-depends-on-hardware-walls-and-thousand-gpu-cluster)与[千卡智算中心硬件资源谱系全景](/ai/thousand-gpu-cluster/hardware-architecture-spectrum-compute-network-storage-cooling)中，我们已经认识了“存储墙”的威力，并勾勒出“计算节点本地`NVMe`缓存 + `RDMA`全闪并行文件系统 + `PB`级对象存储数据湖”的三级温热存储金字塔。
 
@@ -84,6 +84,8 @@ flowchart LR
 
 ## 传统NAS与通用存储的性能边界
 
+![传统单头双控NFS网关与通用开源CephFS在千卡热数据层的架构瓶颈，以及Ceph RGW与企业对象存储在三级存储金字塔PB级温冷数据湖底座中的黄金归位](<assets/AI训推存储IO画像与选型：从Lustre、3FS到XSKY商业方案/image-5.webp>)
+
 看清上述四类严苛画像后，很多刚从传统云计算转向智算建设的团队常会问：**“我们公司机房里现成有企业级`NFS NAS`文件存储和开源`Ceph`集群，直接挂载给千卡机器用不行吗？”**
 
 答案非常明确：**在开发测试或十余卡小规模微调时完全够用；一旦推向百机千卡主力训推，传统`NFS`网关与通用`CephFS`会立刻撞上三堵架构天花板**。
@@ -113,6 +115,8 @@ flowchart LR
 
 ## 开源并行文件系统双雄架构拆解
 
+![开源并行文件系统Lustre与DeepSeek 3FS底层架构深度对比：涵盖Lustre MDS/OSS内核态条带化并发与GDS直通，对比3FS基于FoundationDB无状态元数据、CRAQ链式写全读任意及USRBIO零拷贝机制](<assets/AI训推存储IO画像与选型：从Lustre、3FS到XSKY商业方案/image-1.webp>)
+
 既然单点网关走不通，千卡热数据主力层就必须请出真正的**并行文件系统（`Parallel File System, PFS`）**。
 
 并行文件系统破局的核心思想，一言以蔽之就是**“管账与搬货彻底分家 + 化整为零多路并发”**：把管理目录文件名的**元数据服务**和真正存放文件字节的**数据存储服务**拆开；当计算节点写一份大文件时，客户端先找元数据服务拿一张“分片地图”，随后直接通过`RDMA`高速存储网，把文件切成成百上千块**同时洒向几十台全闪存储服务器上的数百块`NVMe SSD`**——存储节点堆得越多，总带宽就像拼车道一样线性翻倍！
@@ -120,8 +124,6 @@ flowchart LR
 ![高密全闪存存储节点前面板实拍：服务器前部紧凑竖向排布16块EDSFF E3.S形态PCIe 5.0企业级NVMe全闪固态硬盘，为并行文件系统提供高并发IOPS与带宽底座](<../../100-一、引言：AI演进脉络与千卡基础设施全景/200- 1.2 千卡智算基础设施全局蓝图/assets/千卡智算中心硬件资源谱系全景：异构算力节点、四网隔离、分级存储与高密液冷机房/image-5.webp>)
 
 在开源阵营中，最具代表性的是统治超算二十余年的经典霸主**`Lustre`**，以及专为现代`AI`全闪`RDMA`时代重塑的开源新锐**`DeepSeek 3FS`**（此外还有部署轻便、常见于中小规模科研集群的`BeeGFS`）。
-
-![开源并行文件系统Lustre与DeepSeek 3FS核心架构对比：左侧展示Lustre MDS/OSS内核条带化并发读写模型，右侧展示3FS基于FoundationDB的无状态元数据与CRAQ链式写全读任意零拷贝机制](<assets/AI训推存储IO画像与选型：从Lustre、3FS到XSKY商业方案/image-1.webp>)
 
 ### 经典超算王者Lustre：内核态条带化并发标杆
 
@@ -167,6 +169,8 @@ flowchart TB
 
 ## 商业高性能存储与XSKY全栈方案
 
+![商业高性能AI存储TCO价值、国际四大流派与XSKY AIMesh全栈架构：解析XSEA全共享百毫秒慢盘切换、XScale亿级元数据、Tier-0近算缓存、MeshFusion推理内存网与XEOS冷热透明分层](<assets/AI训推存储IO画像与选型：从Lustre、3FS到XSKY商业方案/image-2.webp>)
+
 拆解完开源双雄，回到真实的企业级千卡集群建设现场，你会发现一个非常普遍的现象：**除了少数拥有庞大底层存储内核研发团队的头部大厂自建开源`3FS / Lustre`外，大量大模型企业、金融科技公司与智算中心（包括我们自身生产环境的全套分布式存储底座），最终都坚定选择了成熟的商业高性能存储方案**。
 
 ### 为什么千卡生产集群青睐商业分布式存储
@@ -196,8 +200,6 @@ flowchart TB
 在国内智算中心与企业级千卡集群落地中，以**`XSKY`（星辰天合）**为代表的国产软件定义存储厂商，沿着与国际前沿同频的**“全共享架构 + 训推湖全栈协同”**路线，构建了名为**`AIMesh`**的全套分布式存储解决方案。
 
 以我们生产集群全套采用`XSKY`分布式存储底座的真实架构为例，它并非只卖单一的文件系统，而是用**三大核心产品组件精准对齐千卡集群的“数据湖—训练热层—推理内存层”全生命周期**：
-
-![企业级商业存储全共享架构与XSKY全栈矩阵：对比Shared-Nothing与XSEA全共享差异，展示MeshFS训练并行存储、XEOS与MeshSpace对象数据湖及MeshFusion推理内存网的全链路协同](<assets/AI训推存储IO画像与选型：从Lustre、3FS到XSKY商业方案/image-2.webp>)
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 480, "nodeSpacing": 20, "rankSpacing": 48, "padding": 16, "subGraphTitleMargin": {"top": 12, "bottom": 18}}}}%%
@@ -239,6 +241,8 @@ flowchart TB
 :::
 
 ## 千卡存储方案横向对比与选型建议
+
+![千卡存储五大路线多维能力与1PB可用全闪成本横向对比，以及按企业生产主力、自研内核团队与中小利旧场景匹配的选型落地指南](<assets/AI训推存储IO画像与选型：从Lustre、3FS到XSKY商业方案/image-6.webp>)
 
 至此，我们已经将通用存储、两大开源并行文件系统与国内外主流商业全栈方案的核心底牌全部摊开。在项目立项选型时，可直接对照下表从架构基因、性能特性、运维门槛与参考成本等维度横向衡量：
 

@@ -22,12 +22,12 @@ keywords:
 description: "双路八卡节点若忽视非一致访存边界，跨插槽锁页拷贝与显存直通带宽将惨遭腰斩甚至降级。实测GPU与内存跨NUMA性能损耗，解析Kubelet四大管理器位掩码对齐机制、拓扑失明风暴治理及NRT插件，落地四维同域绑定实战。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-03"
+  date: "2026-12-10"
 ---
 
 ## 双路八卡主板的非一致访存边界
 
-![单机GPU与内存NUMA亲和调度实践全景：串联双路八卡服务器跨Socket带宽腰斩机理、Kubelet四大Manager位掩码交集仲裁、真实跨NUMA性能劣化评测、中心调度器拓扑失明治理与四维同域绑定实战](<assets/单机GPU与NUMA亲和调度：Kubelet协同、带宽实测与拓扑失明治理/image.webp>)
+![双路八卡服务器双NUMA自治域物理边界、NVSwitch机内豁免范围以及锁页内存DMA、PCIe P2P与GPUDirect RDMA三条跨插槽总线瓶颈](<assets/单机GPU与NUMA亲和调度：Kubelet协同、带宽实测与拓扑失明治理/image.webp>)
 
 上一篇我们解决了容器内`CPU`线程跨核漂移与超线程互扰问题；然而在双路八卡智算服务器内部，潜伏着一头破坏力比纯`CPU`漂移高出一个数量级的性能巨兽——**`GPU`、主机`DDR5`内存与`RDMA`高速网卡之间的跨`NUMA`（非统一内存访问架构）错位**。
 
@@ -45,6 +45,8 @@ last_update:
 
 ## GPU与内存跨NUMA真实性能实测对比
 
+![锁页内存DMA拷贝、大模型KV Cache内存卸载、多实例锁页池混部、跨路PCIe张量并行及GPUDirect RDMA五大链路跨NUMA失配损耗实测对比](<assets/单机GPU与NUMA亲和调度：Kubelet协同、带宽实测与拓扑失明治理/image-1.webp>)
+
 真实生产基准测试清晰印证了上述物理定律——相比纯`CPU`绑核`1% ~ 3%`的稳态均值变化，**`GPU NUMA`一旦失配，普遍引发`23% ~ 50%`的性能劣化，极端跨路`P2P`与`GPUDirect RDMA`场景甚至暴跌`80% ~ 94%`**：
 
 | 跨`NUMA`数据路径与测试环境 | `GPU NUMA`失配（跨`Socket` / `SYS`路径） | `GPU NUMA`同域对齐（本地`NUMA` / `PIX`） | 实测损耗与来源 |
@@ -56,6 +58,8 @@ last_update:
 | **跨机通信`GPU`与`RDMA`网卡显存直通**<br/>双路`Xeon + IB HCA`（`ib_write_bw --use_cuda`）及`Dell XE9680 8×H100`实测 | • 跨`Socket`（`SYS`）强开`GDR`跌至**`0.25 ~ 1.1 GB/s`**<br/>• `NCCL`默认`PHB`拒收跨路`GDR`回退主存中转：小包延迟**`~17 μs`** | 同`PCIe Switch`（`PIX`）`1:1`挂载开启`GDR`：<br/>• `FDR`双轨达**`7.0 ~ 11.6 GB/s`**（`100G`跑满**`98.76 Gb/s`**线速）<br/>• 小包延迟**`<1.9 μs`** | **小包通信延迟相差`8.9×`**，跨路带宽**暴跌`50% ~ 90%+`**，印证`GPU`与`RDMA`网卡同`Switch / NUMA`配对是跑满线速的硬前提（[NVIDIA官方GDR评测](https://developer.nvidia.com/blog/benchmarking-gpudirect-rdma-on-modern-server-platforms/)、[XE9680实测](https://pavlokhmel.com/enable-gpudirect-rdma-and-benchmark-with-perftest-nccl-test-nvidia-hpcg-and-pytorch-resnet50.html)） |
 
 ## Kubelet四大Manager位掩码对齐原理
+
+![Kubelet Topology Manager联合CPU、Memory与Device Manager执行TopologyHint位掩码按位与仲裁闭环及restricted策略选型铁律](<assets/单机GPU与NUMA亲和调度：Kubelet协同、带宽实测与拓扑失明治理/image-2.webp>)
 
 要让容器申请的`CPU`物理核、`DDR5`本地内存、`GPU`加速卡与`RDMA`网卡严丝合缝地收敛在同一个`NUMA`节点内，单靠某一个组件无法独立完成——因为`GPU`与`RDMA`归属设备插件管、`CPU`归属`CPU Manager`管、内存页归属`Memory Manager`管。为此，`Kubelet`设计了以**`Topology Manager`（拓扑管理器）**为仲裁中枢的四方协同准入（`Admit`）闭环：
 
@@ -81,6 +85,8 @@ flowchart TB
 
 ## GPU NUMA对齐的隐形深坑与拓扑失明治理
 
+![中心调度器拓扑失明引发TopologyAffinityError准入风暴机理、NRT与Volcano Numatopo双生态前置过滤及单机算力搁浅防护体系](<assets/单机GPU与NUMA亲和调度：Kubelet协同、带宽实测与拓扑失明治理/image-3.webp>)
+
 开启节点侧`Topology Manager (restricted)`与`Memory Manager (Static)`后，紧接着就会撞上分布式调度中最臭名昭著的控制面陷阱——**中心调度器“拓扑失明”引发的`TopologyAffinityError`准入风暴**，以及另外三类单机容量深坑：
 
 | `GPU NUMA`深坑维度 | 触发根因与线上故障还原 | 业务与集群控制面代价 | 生产闭环治理对策 |
@@ -102,6 +108,8 @@ flowchart TB
 | **业务工作负载接入** | 自动读取节点`Kubelet`策略在绑定前预演`NUMA`位掩码匹配 | 在`Volcano Job`的`spec.tasks.topologyPolicy`声明`restricted`或`single-numa-node` |
 
 ## Ubuntu 26.04四维NUMA同域对齐落地实战
+
+![Ubuntu 26.04双Socket对称预留Kubelet四大Manager基线配置与CPU、DDR5内存、双GPU及双RDMA网卡四维同NUMA锁定验收闭环](<assets/单机GPU与NUMA亲和调度：Kubelet协同、带宽实测与拓扑失明治理/image-4.webp>)
 
 下面我们在`Ubuntu 26.04 LTS`（`Kubernetes v1.35`）双路`128`核、`1 TB`内存、`8 × GPU + 8 × RDMA`计算节点上，落地完整的单机四大`Manager`协同配置与四维同域验收。
 

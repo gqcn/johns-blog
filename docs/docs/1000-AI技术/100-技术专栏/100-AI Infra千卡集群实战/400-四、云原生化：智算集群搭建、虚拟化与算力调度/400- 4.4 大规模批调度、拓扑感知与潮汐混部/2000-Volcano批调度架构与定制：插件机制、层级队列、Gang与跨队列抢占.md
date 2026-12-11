@@ -23,12 +23,12 @@ keywords:
 description: "原生Kubernetes缺乏成组调度、部门层级配额借用与按卡型号控额能力，难以直接承载企业多租户千卡训练。拆解Volcano会话动作与插件机制，基于Ubuntu 26.04落地层级队列、卡级配额、Gang防死锁与跨队列抢占。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-03"
+  date: "2026-12-10"
 ---
 
 ## Volcano架构与会话周期
 
-![Volcano批调度核心架构与生产定制全景：串联四大组件与Session快照周期、Actions乘Plugins正交扩展机制、三级层级队列借还与卡型号Quota管控及Gang与Preempt/Reclaim抢占实战](<assets/Volcano批调度架构与定制：插件机制、层级队列、Gang与跨队列抢占/image.webp>)
+![Volcano四大核心组件协同架构、PodGroup统一解耦桥梁及vc-scheduler单主1秒Session内存快照试排防残缺回滚机制](<assets/Volcano批调度架构与定制：插件机制、层级队列、Gang与跨队列抢占/image.webp>)
 
 作为`CNCF`首个专为高性能计算与大模型训推孵化的云原生批调度系统，**`Volcano`**并不是对默认`kube-scheduler`的小修小补，而是重新构建了一套**以“成组作业（`PodGroup`）”和“多租户资源队列（`Queue`）”为一等公民的全内存快照调度引擎**。
 
@@ -46,6 +46,8 @@ last_update:
 为什么`Volcano`能做到严丝合缝的成组调度与精确额度管控？秘诀就在于这套**“单主实例 + `Session`内存预演”**架构：默认`kube-scheduler`每次眼里只有`1`个`Pod`，而`vc-scheduler`在单个`Session`内一次性纵览所有待调度任务，假设性地把`16`个`Pod`试排到节点内存账本上——如果排到第`15`个发现没卡了，直接在内存里瞬间回滚前`14`个试排记录，绝不向`APIServer`发出半个残缺的绑定请求！
 
 ## Actions与Plugins机制
+
+![Volcano五大标准调度动作串行流水线与八大核心生产插件正交回调矩阵及capacity与proportion互斥防坑准则](<assets/Volcano批调度架构与定制：插件机制、层级队列、Gang与跨队列抢占/image-2.webp>)
 
 理解并定制`Volcano`配置文件（`volcano-scheduler.conf`）的关键，是分清**`Actions`（调度动作流）**与**`Plugins`（策略扩展点）**的正交分工：**`Actions`定义了每个调度周期“按什么顺序干哪几件事”（骨架流水线），而`Plugins`则定义了在每个步骤里“按什么规则排序、过滤和打分”（算法大脑）**。
 
@@ -74,6 +76,8 @@ flowchart LR
 | **`nodeorder` / `binpack`** | 对通过硬过滤的候选节点综合打分；`binpack`支持为`nvidia.com/gpu`配置高权重实现紧密装箱 | 训练碎卡池强烈建议拉高`binpack.resources.nvidia.com/gpu`权重避免碎片 |
 
 ## Volcano部署与基线配置
+
+![Ubuntu 26.04管理节点Helm双副本高可用部署Volcano v1.13.0、启用层级capacity与GPU高权重Binpack的生产基线配置及免重启热加载核验](<assets/Volcano批调度架构与定制：插件机制、层级队列、Gang与跨队列抢占/image-3.webp>)
 
 厘清原理后，我们在`Ubuntu 26.04 LTS`（`Kubernetes v1.35`）管理节点通过官方`Helm`部署高可用`Volcano`控制面，并下发替换了`proportion`、启用层级`capacity`、跨队列`reclaim`与`GPU`紧密装箱的生产级调度器配置。
 
@@ -131,6 +135,8 @@ kubectl logs -n volcano-system -l app=volcano-scheduler --tail=25 | grep -E "Act
 ```
 
 ## 层级队列、DRF与卡级配额
+
+![Volcano三级组织层级队列三水位借还模型、手工锁死root静态上限防全局调度停摆红线及异构多卡型号四条精准Quota治理路线对比](<assets/Volcano批调度架构与定制：插件机制、层级队列、Gang与跨队列抢占/image-4.webp>)
 
 企业千卡集群往往按照**“公司总池（`root`）→ 一级研发事业部（如大模型部、多模态部）→ 二级项目组队列”**的组织架构逐级切分算力账本。
 
@@ -249,9 +255,9 @@ kubectl get queue
 
 ## Gang防死锁与跨队列抢占实战
 
-配妥多租户层级队列体系后，集群在算力紧张期能否既杜绝“部分占卡死锁”、又保障核心业务随时拿到算力，依赖两把核心调度利剑：**`Gang`成组防死锁**，以及**队内抢占（`Preempt`）与跨队列回收（`Reclaim`）**。
+![2机16卡8轨RoCE训练作业Gang全或无防死锁与防半残重排机制、队内Preempt对比跨队列Reclaim边界及高低优借还秒级腾退实战](<assets/Volcano批调度架构与定制：插件机制、层级队列、Gang与跨队列抢占/image-1.webp>)
 
-![Volcano队内抢占Preempt与跨队列回收Reclaim及Gang原子驱逐协同机制全景对比](<assets/Volcano批调度架构与定制：插件机制、层级队列、Gang与跨队列抢占/image-1.webp>)
+配妥多租户层级队列体系后，集群在算力紧张期能否既杜绝“部分占卡死锁”、又保障核心业务随时拿到算力，依赖两把核心调度利剑：**`Gang`成组防死锁**，以及**队内抢占（`Preempt`）与跨队列回收（`Reclaim`）**。
 
 ### Gang成组防死锁原理与作业编排实战
 

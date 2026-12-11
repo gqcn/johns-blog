@@ -22,12 +22,12 @@ keywords:
 description: "海量L40S/L4通用PCIe加速卡与国产NPU缺乏硬件MIG拆卡能力，软共享又难以兼顾MB级显存硬隔离与系统内核安全。剖析CNCF HAMi四组件协同与LD_PRELOAD劫持CUDA驱动机理，基于Ubuntu 26.04落地软切卡。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-03"
+  date: "2026-12-10"
 ---
 
 ## PCIe与国产卡盲区：为何选择HAMi
 
-![CNCF HAMi用户态API拦截型vGPU全景：涵盖用户态对比内核态虚拟化取舍、HAMi四组件调度与挂载架构、libvgpu.so劫持198个CUDA驱动符号机理及Ubuntu 26.04按MB级软切卡实践](<assets/HAMi软切卡原理与实践：CUDA驱动劫持、四组件协同与MB级切卡落地/image.webp>)
+![通用L40S与L4 PCIe加速卡及国产异构NPU无硬件MIG切卡盲区、官方软共享局限与内核态私有模块对比CNCF HAMi用户态驱动拦截五维选型评估](<assets/HAMi软切卡原理与实践：CUDA驱动劫持、四组件协同与MB级切卡落地/image.webp>)
 
 落地官方`Time-Slicing`、`CUDA MPS`与硬件`MIG`之后，审视整座千卡智算中心的硬件资产台账，很快会发现一块巨大的**“多租户切卡盲区”**：
 
@@ -50,6 +50,8 @@ last_update:
 
 ## HAMi四组件协同架构与全链路流程
 
+![HAMi准入Webhook、单卡切片账本调度器、虚拟设备挂载插件与容器内libvgpu.so沙盒四组件协同流水线及Binpack对比Spread策略与监控闭环](<assets/HAMi软切卡原理与实践：CUDA驱动劫持、四组件协同与MB级切卡落地/image-1.webp>)
+
 `HAMi`作为衔接`Kubernetes`控制面与节点底层硬件驱动的虚拟化中间件，由四个职责正交的核心组件闭环协作：
 
 ![CNCF HAMi异构算力虚拟化中间件整体架构：串联Mutating Webhook准入改写、调度器扩展、多厂商Device Plugin设备插件与容器内HAMi-core运行时拦截层](<../../../../800-基础架构/800-GPU虚拟化/100-vGPU/assets/1000-vGPU方案调研/image-2.webp>)
@@ -60,6 +62,8 @@ last_update:
 4. **`HAMi-core`（`libvgpu.so`容器内沙盒引擎）**：驻留于业务进程用户态空间，对每一次显存分配与算子下发执行毫秒级记账守门，并伪装容器内`nvidia-smi`视图。
 
 ## HAMi-core：劫持Driver API而非Runtime
+
+![HAMi-core锁死libcuda.so.1唯一动态库咽喉防止静态cudart绕过、接管198个CUDA驱动符号构建动态函数表、显存守门、视图欺骗与令牌桶节流四大支柱](<assets/HAMi软切卡原理与实践：CUDA驱动劫持、四组件协同与MB级切卡落地/image-2.webp>)
 
 初次审视用户态劫持方案时，一个最关键的底层追问是：“`PyTorch`或推理引擎常常把`CUDA Runtime`（`libcudart`）静态编译进二进制产物里；如果业务镜像不走动态库`libcudart.so`，`LD_PRELOAD`岂不是彻底失效被绕过了？”
 
@@ -87,6 +91,8 @@ flowchart LR
 :::
 
 ## 基于Ubuntu 26.04部署HAMi与MB级切卡实践
+
+![双设备插件分池互斥标签隔离、Helm对齐Kubernetes v1.35部署HAMi及48GB L40S节点申请6000MiB显存视图伪装与PyTorch越界OOM硬拦截实测](<assets/HAMi软切卡原理与实践：CUDA驱动劫持、四组件协同与MB级切卡落地/image-3.webp>)
 
 在千卡生产集群引入`HAMi`时，必须严守一条**设备插件互斥铁律**：**同一台物理计算节点上，绝对禁止官方`nvidia-device-plugin`与`hami-device-plugin`同时抢管同一批显卡**！标准生产架构是用节点标签清晰切分资源池边界：主力八卡`SXM`训练池与硬件`MIG`池保留`GPU Operator`原生插件管理；需要细粒度软切分的通用`PCIe`节点池（如`gpu-pcie-vgpu-01`）则显式关闭官方`Device Plugin`，打上`gpu=on`标签交由`HAMi`独占接管。
 

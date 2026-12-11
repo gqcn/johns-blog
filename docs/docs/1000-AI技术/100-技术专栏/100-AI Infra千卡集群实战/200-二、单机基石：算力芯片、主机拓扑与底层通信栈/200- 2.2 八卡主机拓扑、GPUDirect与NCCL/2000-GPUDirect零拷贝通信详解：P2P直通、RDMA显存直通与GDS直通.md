@@ -30,12 +30,12 @@ keywords:
 description: "大模型分布式训推中，哪怕配齐顶级显卡与四百吉高速网卡，经由主机内存多次倒腾的传统路径仍会拖垮吞吐。围绕零拷贝核心思想，深入拆解机内卡间点对点直通、跨机网卡显存直通与全闪存储显存直通三大架构的原理与落地前提。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-11-29"
+  date: "2026-12-10"
 ---
 
 ## 为何顶级硬件会被“内存中转税”拖垮
 
-![GPUDirect零拷贝通信技术全景：告别主机内存中转税，贯通P2P机内卡间直通、RDMA跨机显存直通（nvidia-peermem与DMA-BUF）及GDS存储直通](<assets/GPUDirect零拷贝通信详解：P2P直通、RDMA显存直通与GDS直通/image.webp>)
+![GPUDirect零拷贝技术家族全景：对比主机内存Bounce Buffer二次跨PCIe中转开销与BAR1窗口DMA一步直通，统览P2P、RDMA、GDS与IBGDA四大分支及锁页内存互补边界](<assets/GPUDirect零拷贝通信详解：P2P直通、RDMA显存直通与GDS直通/image.webp>)
 
 在[八卡智算服务器内部拓扑详解](/ai/thousand-gpu-cluster/eight-gpu-server-internal-topology-numa-pcie-nvswitch)中，我们拆解了八卡智算服务器精妙的硬件骨架：底板上铺设了`900 ~ 1,800 GB/s`的`NVSwitch`全互联通道，主板上更是用`PCIe Gen5 Switch`将每一张`GPU`与`400Gb/s RDMA`网卡及`NVMe`固态盘做到了`1:1`就近配对。
 
@@ -85,6 +85,8 @@ flowchart TD
 下面我们按“先机内卡间、再跨机网络、最后落盘存储”的逻辑顺序，逐一拆解三大技术的运作机理、适用边界与隐蔽排障点。
 
 ## 机内直通：GPUDirect P2P架构与BIOS避坑
+
+![机内GPUDirect P2P架构与BIOS劫持避坑：UVA统一虚拟寻址与跨进程CUDA IPC句柄映射、NVLink对比纯PCIe跨Socket性能分化，以及关闭IOMMU与PCIe ACS防绕道CPU根桥](<assets/GPUDirect零拷贝通信详解：P2P直通、RDMA显存直通与GDS直通/image-4.webp>)
 
 当模型的不同分片装在同一台服务器的`GPU 0`与`GPU 1`上时，两张卡每算半层就要交换中间激活值，担纲这一重任的正是**`GPUDirect P2P`（`Peer-to-Peer`，点对点直通）**。
 
@@ -143,6 +145,8 @@ flowchart TD
 :::
 
 ## 跨机直通：GPUDirect RDMA原理与驱动演进
+
+![跨机GPUDirect RDMA与IBGDA架构演进：对比普通RDMA多跳中转与GDR单次直通、nvidia-peermem向Linux原生DMA-BUF升级，以及IBGDA将队列下沉HBM由GPU SM直敲网卡门铃](<assets/GPUDirect零拷贝通信详解：P2P直通、RDMA显存直通与GDS直通/image-5.webp>)
 
 当训练与推理规模跨出单台八卡机、迈向百机千卡集群时，跨节点通信便成为决定集群扩展效率的生死线。此时登场的核心武器正是**`GPUDirect RDMA`（简称`GDR`）**。
 
@@ -243,6 +247,8 @@ flowchart TD
 
 ## 存储直通：GPUDirect Storage与全闪吞吐
 
+![GPUDirect Storage存储零拷贝架构：通过cuFile API与nvidia-fs.ko绕开内核Page Cache一步直灌HBM显存，赋能本地16盘NVMe阵列与远端RDMA并行文件系统及防范兼容静默回退](<assets/GPUDirect零拷贝通信详解：P2P直通、RDMA显存直通与GDS直通/image-6.webp>)
+
 解决了机内卡间（`P2P`）与跨机网络（`GDR`）之后，整座千卡算力底座还剩最后一块高频数据搬运短板——**`GPU`显存与底层高速存储之间的读写通路**，这正是**`GPUDirect Storage`（简称`GDS`）**的主战场。
 
 ### 告别系统页缓存：cuFile与nvidia-fs双层协同机理
@@ -283,6 +289,8 @@ flowchart TD
 :::
 
 ## GPUDirect全链路核验与静默回退排查
+
+![GPUDirect上线四步压测核验与静默回退排查矩阵：串联内核模块、PIX拓扑、ib_write_bw --use_cuda线速与NCCL GDRDMA/gdscheck铁证，根治丢GDRDMA、ENOMEM、ACS降速与存储回退](<assets/GPUDirect零拷贝通信详解：P2P直通、RDMA显存直通与GDS直通/image-7.webp>)
 
 在分布式系统工程中，“报错退出”往往不可怕，最可怕的是**“静默回退（`Silent Fallback`）”**——当拓扑跨了`NUMA`、缺少内核模块或容器锁页内存（`MEMLOCK`）配额不足时，`NCCL`与`cuFile`为了保活作业，常常会自动退回慢速主机内存中转路径，表面毫无报错，实则让千万级硬件集群损失`30% ~ 70%`的通信与`I/O`效率。
 

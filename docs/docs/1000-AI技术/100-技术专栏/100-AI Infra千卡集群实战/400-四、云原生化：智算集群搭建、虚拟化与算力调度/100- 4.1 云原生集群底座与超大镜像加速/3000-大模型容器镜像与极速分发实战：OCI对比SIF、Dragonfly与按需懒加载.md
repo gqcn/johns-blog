@@ -24,12 +24,12 @@ keywords:
 description: "百台节点并发拉取数十GB大模型镜像极易打爆中心仓库带宽，导致千卡作业冷启动干等数十分钟。对比Apptainer SIF、OCI与Nydus格式，基于Ubuntu 26.04落地Harbor无感自动转换、Dragonfly P2P与懒加载。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-01"
+  date: "2026-12-10"
 ---
 
 ## 千卡大镜像冷启动风暴
 
-![云原生大模型容器镜像架构与极速分发实战全景：串联千卡30GB镜像并发冷启动风暴账本、Apptainer SIF对比标准OCI与Nydus RAFS三大格式及Harbor联动Dragonfly P2P懒加载实战](<assets/大模型容器镜像与极速分发实战：OCI对比SIF、Dragonfly与按需懒加载/image.webp>)
+![千卡集群128节点并发拉取30GB大模型镜像引发3.84TB带宽挤兑与单核解压阻塞的物理账本及模型权重严禁打入镜像铁律](<assets/大模型容器镜像与极速分发实战：OCI对比SIF、Dragonfly与按需懒加载/image.webp>)
 
 在完成[千卡Kubernetes集群调优](/ai/thousand-gpu-cluster/k8s-cluster-architecture-and-control-plane-tuning)与[双Operator异构硬件纳管](/ai/thousand-gpu-cluster/nfd-gpu-operator-and-network-operator-practice)之后，算力底座终于迎来了第一场真实的千卡大模型分布式训练大考。然而很多平台团队满怀信心地投递出第一个`128`节点、`1,024`卡训练任务时，却眼睁睁看着全场`128`个`Pod`死死卡在`ContainerCreating`状态长达**`20 ~ 35`分钟**，甚至直接报出`rpc error: context deadline exceeded`拉取超时失败！
 
@@ -45,9 +45,9 @@ last_update:
 
 ## 三大容器镜像格式对比
 
-面对数十`GB`软件环境分发难题，超算界与云原生界演化出了**三种截然不同的容器镜像底层封装格式**，各自的工作机理与适用场景边界非常清晰。
+![超算Apptainer SIF单文件、标准OCI分层归档与云原生Nydus RAFS块级按需懒加载三大容器镜像底层结构与启动时序对比](<assets/大模型容器镜像与极速分发实战：OCI对比SIF、Dragonfly与按需懒加载/image-1.webp>)
 
-![三大容器镜像底层格式（Apptainer SIF对比标准OCI与Nydus RAFS）结构解剖及Harbor联动Dragonfly P2P懒加载加速数据流对比](<assets/大模型容器镜像与极速分发实战：OCI对比SIF、Dragonfly与按需懒加载/image-1.webp>)
+面对数十`GB`软件环境分发难题，超算界与云原生界演化出了**三种截然不同的容器镜像底层封装格式**，各自的工作机理与适用场景边界非常清晰。
 
 ### 超算单文件镜像：Apptainer SIF
 
@@ -98,6 +98,8 @@ apptainer exec --nv ./cuda_2604.sif nvidia-smi -L
 :::
 
 ## 镜像分发与懒加载架构
+
+![Harbor中心源联动Dragonfly树状P2P与Nydus懒加载的三级分发架构及锁死bond0带内网口与本地NVMe缓存池双硬件隔离铁律](<assets/大模型容器镜像与极速分发实战：OCI对比SIF、Dragonfly与按需懒加载/image-3.webp>)
 
 选定了镜像格式，下一步还要同步解决软件侧的“百台节点从哪儿拿数据块才不会挤爆源站”与硬件侧的“突发镜像大象流走哪张网卡、落哪块盘”两大架构问题。
 
@@ -152,6 +154,8 @@ df -hT /mnt/nvme_scratch
 ```
 
 ## Dragonfly P2P分发落地实战
+
+![Helm部署Dragonfly种子池与Rust客户端、containerd 2.x免重启hosts.toml本地回环透明劫持及运行期双端口防串轨流量核验](<assets/大模型容器镜像与极速分发实战：OCI对比SIF、Dragonfly与按需懒加载/image-4.webp>)
 
 明确了架构边界与硬件铁律后，我们先落地第一阶段加速链路：依托企业内网已就绪的高可用镜像仓库`https://harbor.ai.internal`（证书已分发至各节点信任库），先在集群侧部署`Dragonfly P2P`分发集群与`NVMe`种子池，再在计算节点侧配置`containerd 2.x`透明劫持拉取流量。
 
@@ -252,6 +256,8 @@ sudo ss -tanp | grep -E ':(4000|4001)\b'
 运行期校验通过的标准非常明确：`ip route get`必须明确输出`dev bond0`；`ss -tanp`中`4001`端口（本地`HTTP`代理）仅监听和连接`127.0.0.1`，`4000`端口（节点间`P2P`分片互传`gRPC`服务）的对端连接全部落在`bond0`带内管理网段（如`172.16.x.x`），`rail0 ~ rail7`（`10.200.x.x`）无任何`dfdaemon`连接记录。
 
 ## Harbor与Nydus无感懒加载实战
+
+![Harbor事件驱动异步转换OCI Referrer与节点Nydus Snapshotter无感升级闭环及128节点32GB镜像冷启动从22分钟缩至8秒实测对比](<assets/大模型容器镜像与极速分发实战：OCI对比SIF、Dragonfly与按需懒加载/image-5.webp>)
 
 完成`Dragonfly P2P`链路后，百机并发拉取不再打爆中心`Harbor`，但计算节点仍需全量下载并解压数十`GB`镜像才能启动容器。下面我们进一步打通第二阶段“**仓库侧无感自动转换 + 节点侧运行时透明升级**”的`Nydus`懒加载闭环，并完成百机并发冷启动实测验收。
 

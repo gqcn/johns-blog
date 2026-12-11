@@ -22,18 +22,20 @@ keywords:
 description: "多租户生产推理若采用软件共享极易遭受显存带宽争抢与异常越界连坐，难以兑现严苛SLA承诺。拆解NVIDIA MIG硅片级全通路物理隔离与GI/CI模型，基于Ubuntu 26.04落地Mixed非对称混拆及NVML死锁阻塞排障。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-03"
+  date: "2026-12-10"
 ---
 
 ## 多租户强SLA为何首选硬件MIG
 
-![NVIDIA MIG硬件物理拆卡与排障全景：涵盖硅片级Sys Pipe至HBM全通路物理隔离、GI与CI两级模型及Mixed非对称混拆实战、Kubelet与NVML锁死连环阻塞源码排障及三大运维红线](<assets/MIG物理拆卡原理与实践：芯片级隔离、Mixed混拆与NVML阻塞排障/image.webp>)
+![跨部门多租户99.95%高优SLA诉求、软件共享在L2与HBM带宽争抢及故障连坐上的硬伤对比NVIDIA MIG旗舰芯片级零损耗物理分区优势](<assets/MIG物理拆卡原理与实践：芯片级隔离、Mixed混拆与NVML阻塞排障/image.webp>)
 
 当智算平台从内部实验走向**跨部门多租户生产推理池**或对外交付承诺`99.95%`可用性的高优`API`服务时，无论是`Time-Slicing`还是`CUDA MPS`都无法逾越两道硬伤：**一是底层共享同一套`L2 Cache`（二级缓存）与`HBM`（高带宽显存）内存控制器**，隔壁容器一旦发起密集访存就会挤占本服务的显存带宽导致尾延迟飙升；**二是缺乏硬件故障防火墙**，`MPS`下邻居算子越界甚至会直接拖垮全卡进程。
 
 要在单张旗舰加速卡（如`NVIDIA A100 / H100 / H200 / H20 / B200`及`RTX PRO 6000 Blackwell`）上让多个业务实例获得**堪比独立物理显卡的`100%`确定性带宽与零故障传染保障**，唯一无需虚拟化层损耗的答案便是芯片级硬件物理分区技术——**`NVIDIA MIG`（`Multi-Instance GPU`，多实例`GPU`）**。
 
 ## 芯片级全通路隔离与两级实例模型
+
+![MIG从Sys Pipe经SM、L2、Crossbar至HBM五层硅片硬隔离架构、GI与CI两级槽位对齐约束、四大旗舰卡生产规格及Single对比Mixed暴露策略](<assets/MIG物理拆卡原理与实践：芯片级隔离、Mixed混拆与NVML阻塞排障/image-1.webp>)
 
 不同于在驱动或运行库打补丁的软件切分，`MIG`直接在`GPU`硅片物理层动刀：如下图所示，从最前端的系统指令管道（`Sys Pipe`）、`SM`流式多处理器核心簇，到中间的二级缓存切片（`L2 Cache`）、片上交叉开关（`Crossbar`）数据通路，直至最底部的`HBM`显存控制器与物理显存颗粒，**全链路硬隔离地切割为最多`7`个物理绝缘的独立硬件子卡**！
 
@@ -65,6 +67,8 @@ last_update:
 - **`mixed`（生产推荐混合策略）**：允许同一台八卡节点上**部分显卡保持满血整卡不拆、其余显卡按非对称规格自由混拆**，并按精确规格名独立暴露可分配账本（如同时暴露`nvidia.com/gpu: 6`、`nvidia.com/mig-3g.48gb: 2`、`nvidia.com/mig-1g.24gb: 2`与`nvidia.com/mig-1g.12gb: 4`），完美贴合企业模型尺寸金字塔分布！
 
 ## 基于Ubuntu 26.04落地Mixed非对称拆卡实践
+
+![八卡H20节点保留6张满血整卡并将2张卡非对称一拆四的声明式Mixed混拆流水线、免重启状态收敛及四类Allocatable资源与独立MIG子卡验收](<assets/MIG物理拆卡原理与实践：芯片级隔离、Mixed混拆与NVML阻塞排障/image-2.webp>)
 
 下面我们以集群内一台八卡`NVIDIA H20 (96GB)`（`H100 / H200`操作完全一致，仅替换规格档位名即可）生产节点`gpu-node-mig-01`为例，演示如何无需手工逐卡敲`nvidia-smi mig -cgi`，直接通过声明式配置将`GPU 0`与`GPU 1`各非对称拆分为`4`张独立硬件子卡（`1 × 3g.48gb + 1 × 1g.24gb + 2 × 1g.12gb`），同时完整保留`GPU 2 ~ 7`共`6`张满血整卡。
 
@@ -160,6 +164,8 @@ kubectl run mig-smoke --rm -it --restart=Never \
 :::
 
 ## 生产排障与运维红线：根治Pod卡死假死故障
+
+![MIG节点Kubelet串行准入调用GetPreferredAllocation触发缺陷驱动nvmlInit连环死锁源码排障、R595免疫基线及无P2P等三条日常运营刚性约束](<assets/MIG物理拆卡原理与实践：芯片级隔离、Mixed混拆与NVML阻塞排障/image-3.webp>)
 
 `MIG`硬件隔离本身坚如磐石，但在`Kubernetes`节点控制链路上却隐藏着一处极其凶险的驱动联动暗坑，平台运维团队必须提前筑好免疫防线。
 

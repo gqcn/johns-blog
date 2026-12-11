@@ -22,12 +22,12 @@ keywords:
 description: "仅靠初始装箱无法阻止长短作业交替退出留下的碎卡残局，而盲目全局重调度又会误驱逐在线推理与千卡长训。剖析生命周期碎片与高低水位插件选型陷阱，设计Descheduler训推双Profile隔离、预检门禁与碎卡腾退实战。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-03"
+  date: "2026-12-10"
 ---
 
 ## Binpack为何防不住运行态碎卡漂移
 
-![智算集群碎片整理与受控重调度实战全景：串联任务生命周期交替引发的碎卡残局与混部滞留漂移、HighNodeUtilization对比LowNodeUtilization选型红线、Descheduler训推双Profile隔离架构及四道防震荡安全阀门](<assets/智算集群碎片整理与重调度实战：Descheduler分治、碎卡腾退与长训保护/image.webp>)
+![长短任务交替退出引发运行期八卡整机碎卡锁死与混部池在线副本滞留偏斜及Kubernetes Descheduler协同Volcano重排释放整机闭环](<assets/智算集群碎片整理与重调度实战：Descheduler分治、碎卡腾退与长训保护/image.webp>)
 
 前文我们先后落地了三池混部隔离、昼夜潮汐扩缩容治理，以及上一篇的`Volcano binpack`与`PodTopologySpread`训推差异化入场打分策略，确保了任务在**扩缩与创建入场瞬间**都能落入最优节点。然而在`7×24`小时连续运转的千卡集群中，无论是`kube-scheduler`还是`vc-scheduler`，都只在`Pod`处于`Pending`待绑定那一刻介入一次——一旦绑定完成，随着集群内成百上千个任务按各自不同的生命周期陆续结束或扩缩，存量运行态必然自然腐化出两类棘手的**运行期拓扑漂移残局**：
 
@@ -44,6 +44,8 @@ flowchart LR
 
 ## 插件深坑：High与LowNodeUtilization辨析
 
+![Descheduler中LowNodeUtilization拆散整机灾难对比HighNodeUtilization腾空低水位碎片机及OnlyThresholdingResources靶向驱逐占卡容器机理](<assets/智算集群碎片整理与重调度实战：Descheduler分治、碎卡腾退与长训保护/image-1.webp>)
+
 在智算集群配置`Descheduler`之前，必须先跨过一个名字极具迷惑性、在生产事故中踩坑率最高的插件选型陷阱——**合并碎卡究竟该开`LowNodeUtilization`还是`HighNodeUtilization`**？
 
 很多运维人员看到“我要清理低利用率的碎卡节点”，下意识就启用了名字叫`LowNodeUtilization`的插件，结果上线当晚就把整个训练池彻底打成了筛子！请务必牢记这两款官方`balance`插件截然相反的设计语义（注：两者均基于节点已分配的**`requests`账面水位**计算，而非实时`GPU`算力利用率）：
@@ -56,6 +58,8 @@ flowchart LR
 其中`OnlyThresholdingResources`参数至关重要：默认情况下，一旦某台八卡机器因只占了`1`张卡（`12.5% <= 25%`）被判定为低水位碎片机，`Descheduler`可能连同该节点上未申请`GPU`的普通监控辅助`Pod`一并驱逐；显式配置`evictionModes: ["OnlyThresholdingResources"]`后，**只会靶向驱逐实际声明了`nvidia.com/gpu`请求的占卡容器**，彻底杜绝无谓驱逐扰动！
 
 ## 双轨分治架构与四道防误杀安全护栏
+
+![Descheduler在线推理归位打散轨与离线碎卡腾退轨双Profile物理隔离架构及defrag-safe白名单、nodeFit预检、PDB遵从与驱逐限流四道护栏](<assets/智算集群碎片整理与重调度实战：Descheduler分治、碎卡腾退与长训保护/image-2.webp>)
 
 即便选对了`HighNodeUtilization`，在训推共池集群中**也绝对禁止用单一全局`Profile`无差别扫描全集群**！试想：如果让`HighNodeUtilization`扫到了`inference`推理池，夜间某台推理机上原本健康`Spread`平铺的`1`个`2`卡在线`vLLM`实例（整机`GPU`分配率恰为`25%`）就会被当成“碎片”强行杀掉塞去别的忙碌节点——不仅亲手摧毁线上高可用打散容灾，还会引发百`GB`大模型权重反复卸载冷启动！
 
@@ -98,6 +102,8 @@ flowchart TB
 4. **单节点限流与低峰期巡检频率控制**：设置`maxNoOfPodsToEvictPerNode: 2`与`maxNoOfPodsToEvictPerNamespace: 4`控制单轮爆炸半径，巡检周期设为`15 ~ 30`分钟一次，防止并发拉起过多大模型容器挤占镜像与存储带宽。
 
 ## 双Profile受控Descheduler部署实战
+
+![Helm部署descheduler/v1alpha2双Profile定时策略、上线前Dry-Run零驱逐审计与两台低水位碎卡节点合并释放完整八卡整机实战验收](<assets/智算集群碎片整理与重调度实战：Descheduler分治、碎卡腾退与长训保护/image-3.webp>)
 
 下面我们在`Ubuntu 26.04 LTS`（`Kubernetes v1.35`）管理节点通过官方`Helm Chart`落地这套训推双轨隔离的`Descheduler`配置，并通过干跑预演（`--dry-run`）与真实碎卡腾退验证闭环效果。
 

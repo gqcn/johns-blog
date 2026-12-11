@@ -22,12 +22,12 @@ keywords:
 description: "千卡集群横跨上千张GPU与RDMA网卡，靠人工打标与零散脚本维护极易配置漂移并引发多内核驱动冲突。详解NFD与GFD硬件发现机理，对比全容器化与混合托管架构，基于Ubuntu 26.04落地双Operator声明式自运维。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-01"
+  date: "2026-12-10"
 ---
 
 ## 异构硬件声明式自运维诉求
 
-![智算节点硬件特征发现与双Operator声明式自运维全景：串联NFD与GFD硬件画像雷达、全容器化对比裸机混合托管选型及GPU与Network Operator协同交付闭环](<assets/智算节点特征发现与自运维：NFD、GPU与Network Operator协同落地/image.webp>)
+![原生Kubernetes异构硬件失明痛点、人肉打标三大失控陷阱与NFD加GPU及Network Operator黄金铁三角声明式自运维闭环](<assets/智算节点特征发现与自运维：NFD、GPU与Network Operator协同落地/image.webp>)
 
 完成[千卡Kubernetes集群控制面与节点调优](/ai/thousand-gpu-cluster/k8s-cluster-architecture-and-control-plane-tuning)后，输入`kubectl get nodes`已经能看到`128`台计算节点全部处于`Ready`状态。但如果你此时执行`kubectl describe node`查看节点的可用资源账本（`Allocatable`），会发现上面只有干巴巴的`cpu`、`memory`和`pods`——**原生的`Kubernetes`对机箱里价值数亿元的`1,024`张`GPU`、`NVSwitch`以及`1,024`张`400G RDMA`网卡完全“视而不见”**。
 
@@ -40,6 +40,8 @@ last_update:
 为此，云原生智算底座普遍构建**“`NFD / GFD`自动硬件发现 + `NVIDIA GPU Operator` + `NVIDIA Network Operator`”**黄金铁三角，将上千张加速卡与高速网卡彻底纳入声明式自运维轨道。
 
 ## NFD与GFD硬件特征发现
+
+![NFD免驱动PCI总线扫描联动双Operator定向驻留与GFD调用NVML输出精细GPU画像的三级硬件特征发现机制](<assets/智算节点特征发现与自运维：NFD、GPU与Network Operator协同落地/image-3.webp>)
 
 要让两个`Operator`精准知道“哪台机器插了`GPU`、哪台机器插了`RDMA`网卡、哪台机器只是纯`CPU`节点”，首先需要给集群装上一台全天候自动扫描硬件底牌的雷达——**节点特性发现（`Node Feature Discovery, NFD`）**与**`GPU`特性发现（`GPU Feature Discovery, GFD`）**。
 
@@ -78,6 +80,8 @@ flowchart LR
 
 ## 双Operator托管架构选型
 
+![全容器化驱动托管与Ubuntu 26.04宿主机预装驱动加双Operator上层托管的四层协同架构及五维选型评估对比](<assets/智算节点特征发现与自运维：NFD、GPU与Network Operator协同落地/image-2.webp>)
+
 有了`NFD`精准指路，`NVIDIA GPU Operator`（核心自定义资源为`ClusterPolicy`）与`NVIDIA Network Operator`（核心自定义资源为`NicClusterPolicy`）便会按严格的状态机顺序接管节点软件栈：每部署完一层组件都先跑一次验证探针（`Validator`），只有体检全绿才放行下一层直至节点就绪：
 
 ![GPU Operator基于状态机与验证探针按序编排容器工具包、驱动程序、设备插件与DCGM监控直至节点就绪的完整生命周期流程](<../../../../800-基础架构/300-NVIDIA/assets/GPU Operator技术介绍/image-1.webp>)
@@ -97,8 +101,6 @@ flowchart LR
 
 延续我们在[裸机极简驱动基线](/ai/thousand-gpu-cluster/gpu-baremetal-baseline-and-container-cdi-practice)与[RDMA软件配置实战](/ai/thousand-gpu-cluster/rdma-software-configuration-qos-and-subnet-ops-practice)中打下的坚实底座：在`Ubuntu 26.04 LTS`宿主机层预先锁死`nvidia-open`、`Fabric Manager`、`DOCA-OFED`、`nvidia-peermem`与`NVIDIA Container Toolkit`并完成满载烤机；随后在双`Operator`中显式关闭驱动容器（`driver.enabled=false`、`ofedDriver.deploy=false`），专注声明式托管上层`Validator`门禁、`CDI`设备插件、`GFD`、`DCGM Exporter`与`RDMA`设备插件。
 
-![NFD与GFD联动GPU Operator及Network Operator在Ubuntu 26.04裸机混合托管模式下的四层协同架构看板](<assets/智算节点特征发现与自运维：NFD、GPU与Network Operator协同落地/image-2.webp>)
-
 - **架构特点**：**兼顾裸机内核栈的稳定可控与云原生上层插件的声明式自愈**——节点开机秒级就绪（哪怕`K8s`控制面维护也不影响底层驱动与烤机排障），五个内核模块在装机期已完成静态编译对齐，同时`Operator`的`Validator`守护容器仍会持续巡检宿主机预装驱动健康度；相应代价是前期需建设标准化系统镜像或`Ansible`分批变更流水线，驱动版本批量升级不如全容器化方案一键滚动省事。
 - **适用场景**：**配备`NVSwitch`与`400G/800G RDMA`参数网、对多内核模块耦合稳定性与离线烤机有强要求的企业自建裸金属训推集群**。
 
@@ -111,6 +113,8 @@ flowchart LR
 | **典型适用场景** | 公有云弹性`GPU`实例、无复杂`RDMA`耦合的轻量推理池 | 自建大规模裸金属分布式训练与分离式推理集群 |
 
 ## GPU Operator部署实战
+
+![GPU Operator混合托管模式四大核心配置要点与基于NodeFeatureRule软硬件四重条件拦截异常GPUDirect RDMA节点的门禁机制](<assets/智算节点特征发现与自运维：NFD、GPU与Network Operator协同落地/image-4.webp>)
 
 下面我们在已完成控制面搭建的`Ubuntu 26.04 LTS`集群上，实操部署这套生产级混合托管方案。首先在运维管理端安装`Helm v3`并添加`NVIDIA`官方仓库：
 
@@ -220,6 +224,8 @@ spec:
 
 ## Network Operator部署实战
 
+![NVIDIA Network Operator共享单一NFD实例、固定单例nic-cluster-policy命名红线及八轨RDMA算力网卡池化注册流程](<assets/智算节点特征发现与自运维：NFD、GPU与Network Operator协同落地/image-5.webp>)
+
 紧接着部署**`NVIDIA Network Operator`**，将计算节点后窗那`8`张已固名为`rail0 ~ rail7`的`400G RDMA`智能网卡作为可计量的扩展资源注册进`Kubernetes`节点账本。
 
 :::warning NicClusterPolicy命名强制红线
@@ -281,6 +287,8 @@ kubectl get nicclusterpolicy nic-cluster-policy
 ```
 
 ## 资源暴露校验与冒烟测试
+
+![计算节点异构标签与Allocatable资源双账本审计及八卡冒烟测试Job容器内GPU、NVSwitch、RDMA设备、锁页与共享内存五维验收闭环](<assets/智算节点特征发现与自运维：NFD、GPU与Network Operator协同落地/image-6.webp>)
 
 双`Operator`全部显示`ready`后，我们在管理端执行一组标准检查，验证节点的**硬件画像标签**与**可分配异构资源账本**是否严丝合缝，并投递一个八卡冒烟测试`Job`核验`CDI`挂载与机内`NVSwitch`全互联：
 
