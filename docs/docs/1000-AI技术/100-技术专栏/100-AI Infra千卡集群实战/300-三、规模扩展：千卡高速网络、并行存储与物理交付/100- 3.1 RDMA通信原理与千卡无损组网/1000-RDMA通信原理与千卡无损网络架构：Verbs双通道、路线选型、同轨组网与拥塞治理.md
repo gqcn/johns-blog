@@ -32,7 +32,7 @@ last_update:
 
 ![八卡3.2Tb/s流量下传统内核TCP/IP过路费瓶颈对比RDMA内核旁路、零拷贝与硬件通信卸载三次核心减法：将跨机延迟从20至50微秒压入1至2微秒](<assets/RDMA通信原理与千卡无损网络架构：Verbs双通道、路线选型、同轨组网与拥塞治理/image.webp>)
 
-在前两篇[GPUDirect零拷贝通信技术深度解析](/ai/thousand-gpu-cluster/gpudirect-zero-copy-p2p-rdma-gds)与[NCCL集合通信核心原理解析](/ai/thousand-gpu-cluster/nccl-collective-communication-principles-and-tuning)中，我们已经把单台八卡服务器内部的通信链路彻底理顺：借`GPUDirect`拆掉了显存到网卡之间的“主机内存中转税”，又靠`NCCL`编排好了多卡协同的计算通信队形。
+在前面的文章中，我们已经把单台八卡服务器内部的通信链路彻底理顺：借`GPUDirect`拆掉了显存到网卡之间的“主机内存中转税”，又靠`NCCL`编排好了多卡协同的计算通信队形。
 
 然而，当分布式训练与推理真正跨出单台机箱、把成百上千`GB`梯度与`KV Cache`推向跨机`400G / 800G`高速网络时，负责软件底座建设与平台调优的`AI Infra`工程师，往往会迎头撞上四个高频困惑：
 

@@ -376,22 +376,22 @@
             },
             {
               "id": "a5-2-2",
-              "title": "41 | 双通道多集群纳管底座与反向隧道实现：异构集群画像、对等网格与路由器设计",
+              "title": "41 | 高并发K8s状态同步：SharedInformer瘦身、防雪崩与Operator",
+              "summary": "攻克控制面对接千节点集群的高并发状态同步难点，对比三种架构并确立按规模与复杂度的三阶段渐进选型，以高性价比控制面裁剪版SharedInformer为主力剖析WatchList流式同步、TransformFunc内存瘦身、O(1)索引与300ms防抖双层限流同步器（附自研Operator下沉演进参考）。",
+              "href": "/ai/thousand-gpu-cluster/high-concurrency-k8s-informer-sync-and-custom-operator-design"
+            },
+            {
+              "id": "a5-2-3",
+              "title": "42 | 双通道多集群纳管底座与反向隧道实现：异构集群画像、对等网格与路由器设计",
               "summary": "面向跨机房异构多池与禁开入向端口外租算力场景，设计机房域与异构集群能力画像前置防呆门禁、基于Rancher remotedialer的反向WSS多路复用隧道与Peer Mesh多副本对等网格、后台短超时探活与单集群故障熔断兜底，并给出双模client-go路由器参考实现与四大生产避坑细节。",
               "href": "/ai/thousand-gpu-cluster/dual-channel-multi-cluster-management-and-reverse-tunnel-router"
             },
             {
-              "id": "a5-2-3",
-              "title": "42 | 智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环",
+              "id": "a5-2-4",
+              "title": "43 | 智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环",
               "summary": "厘清物理硬件CMDB、AI数字制品与横向FinOps三权分立边界，对比NetBox/NFD/Metal3选型，构建覆盖批次CapEx折旧与叶脊线缆矩阵的五级智算CMDB，通过LLDP/IB实测自动对账零手工同步Volcano HyperNode拓扑，并落地节点七态RMA防呆状态机及三池与MIG/HAMi切卡规格四步原子切换实现。",
               "href": "/ai/thousand-gpu-cluster/ai-hardware-cmdb-and-node-pool-lifecycle-platform",
               "featured": true
-            },
-            {
-              "id": "a5-2-4",
-              "title": "43 | 高并发K8s状态同步：SharedInformer瘦身、防雪崩与Operator",
-              "summary": "攻克控制面对接千节点集群的高并发状态同步难点，对比三种架构并确立按规模与复杂度的三阶段渐进选型，以高性价比控制面裁剪版SharedInformer为主力剖析WatchList流式同步、TransformFunc内存瘦身、O(1)索引与300ms防抖双层限流同步器（附自研Operator下沉演进参考）。",
-              "href": "/ai/thousand-gpu-cluster/high-concurrency-k8s-informer-sync-and-custom-operator-design"
             }
           ]
         },

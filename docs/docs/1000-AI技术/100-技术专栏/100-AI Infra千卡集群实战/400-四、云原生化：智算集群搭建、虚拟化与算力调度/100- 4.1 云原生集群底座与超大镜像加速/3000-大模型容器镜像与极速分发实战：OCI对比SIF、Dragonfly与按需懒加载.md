@@ -31,7 +31,7 @@ last_update:
 
 ![千卡集群128节点并发拉取30GB大模型镜像引发3.84TB带宽挤兑与单核解压阻塞的物理账本及模型权重严禁打入镜像铁律](<assets/大模型容器镜像与极速分发实战：OCI对比SIF、Dragonfly与按需懒加载/image.webp>)
 
-在完成[千卡Kubernetes集群调优](/ai/thousand-gpu-cluster/k8s-cluster-architecture-and-control-plane-tuning)与[双Operator异构硬件纳管](/ai/thousand-gpu-cluster/nfd-gpu-operator-and-network-operator-practice)之后，算力底座终于迎来了第一场真实的千卡大模型分布式训练大考。然而很多平台团队满怀信心地投递出第一个`128`节点、`1,024`卡训练任务时，却眼睁睁看着全场`128`个`Pod`死死卡在`ContainerCreating`状态长达**`20 ~ 35`分钟**，甚至直接报出`rpc error: context deadline exceeded`拉取超时失败！
+在前面的文章中完成千卡`Kubernetes`集群调优与异构硬件纳管之后，算力底座终于迎来了第一场真实的千卡大模型分布式训练大考。然而很多平台团队满怀信心地投递出第一个`128`节点、`1,024`卡训练任务时，却眼睁睁看着全场`128`个`Pod`死死卡在`ContainerCreating`状态长达**`20 ~ 35`分钟**，甚至直接报出`rpc error: context deadline exceeded`拉取超时失败！
 
 为什么在普通微服务集群里只需`3`秒钟的“拉取容器镜像”，到了千卡智算集群会演变成瘫痪级的冷启动风暴？我们来算一笔极其直观的物理带宽与解压账：
 

@@ -29,11 +29,11 @@ last_update:
 
 ![原生Kubernetes异构硬件失明痛点、人肉打标三大失控陷阱与NFD加GPU及Network Operator黄金铁三角声明式自运维闭环](<assets/智算节点特征发现与自运维：NFD、GPU与Network Operator协同落地/image.webp>)
 
-完成[千卡Kubernetes集群控制面与节点调优](/ai/thousand-gpu-cluster/k8s-cluster-architecture-and-control-plane-tuning)后，输入`kubectl get nodes`已经能看到`128`台计算节点全部处于`Ready`状态。但如果你此时执行`kubectl describe node`查看节点的可用资源账本（`Allocatable`），会发现上面只有干巴巴的`cpu`、`memory`和`pods`——**原生的`Kubernetes`对机箱里价值数亿元的`1,024`张`GPU`、`NVSwitch`以及`1,024`张`400G RDMA`网卡完全“视而不见”**。
+在前面的文章中完成千卡`Kubernetes`集群搭建与控制面调优后，输入`kubectl get nodes`已经能看到`128`台计算节点全部处于`Ready`状态。但如果你此时执行`kubectl describe node`查看节点的可用资源账本（`Allocatable`），会发现上面只有干巴巴的`cpu`、`memory`和`pods`——**原生的`Kubernetes`对机箱里价值数亿元的`1,024`张`GPU`、`NVSwitch`以及`1,024`张`400G RDMA`网卡完全“视而不见”**。
 
 在早期只有几台异构机器的集群里，运维人员往往采用“手工部署单个`nvidia-device-plugin` YAML + 手敲`kubectl label node`打型号标签”的土办法。一旦进入百机千卡生产环境，这种零散维护模式会迅速失控：
 
-- **异构资源画像极易漏标错标**：如[硬件资源谱系](/ai/thousand-gpu-cluster/hardware-architecture-spectrum-compute-network-storage-cooling)所述，集群内既有八卡`SXM`训练机、多卡`PCIe`推理机，又有纯`CPU`数据清洗节点。靠人工维护节点标签，新扩容或返修换卡后极易漏改，导致需要`80GB+`显存的大模型被错误调度到`48GB`推理卡上当场`OOM`；
+- **异构资源画像极易漏标错标**：正如前面文章所述，集群内既有八卡`SXM`训练机、多卡`PCIe`推理机，又有纯`CPU`数据清洗节点。靠人工维护节点标签，新扩容或返修换卡后极易漏改，导致需要`80GB+`显存的大模型被错误调度到`48GB`推理卡上当场`OOM`；
 - **组件依赖缺少闭环门禁校验**：单独起一个`Device Plugin`默认假设底层驱动、`CDI`清单与`nvidia-peermem`模块早已完好无损；倘若某台节点重启后内核模块未能加载，独立插件缺少前置体检状态机，极易将故障机器误报入池；
 - **算力与高速网各自为政**：千卡分布式任务不仅要申请`GPU`，还必须成对申请`RDMA`网卡设备配额与`DCGM`健康监控，亟需一套声明式的自定义资源控制器（`Operator`）统一收口全栈组件生命周期。
 

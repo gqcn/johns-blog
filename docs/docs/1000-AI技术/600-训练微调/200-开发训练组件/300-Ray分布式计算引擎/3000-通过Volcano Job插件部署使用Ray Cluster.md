@@ -27,7 +27,7 @@ keywords:
   ]
 description: "深入介绍Volcano Job的插件机制以及Ray插件的配置和使用方法。详细讲解Volcano如何通过插件扩展支持不同的分布式训练框架，重点介绍Ray插件的工作原理、配置参数、使用方法和完整示例。通过实战案例演示如何在Kubernetes集群中使用Volcano Job运行Ray分布式计算任务，包括集群创建、任务提交、服务发现等核心功能，帮助开发者快速掌握在云原生环境下使用Ray进行分布式训练的完整流程。"
 last_update:
-  date: "2026-09-18"
+  date: "2026-12-11"
 ---
 
 :::danger 重要说明
@@ -85,7 +85,7 @@ type PluginInterface interface {
 | `ray` | `Ray` | 通用分布式计算 | 自动创建`Ray Cluster`，配置`Head`和`Worker`节点 |
 | `hcclrank` | `HCCL` | 华为昇腾分布式训练 | 配置华为昇腾芯片的分布式训练环境 |
 | `ssh` | 通用 | 节点间通信 | 配置`Pod`间的`SSH`免密访问 |
-| `svc` | 通用 | 服务发现 | 为每个`Pod`创建独立的`Service` |
+| `svc` | 通用 | 服务发现与隔离 | 创建`Headless Service`、`ConfigMap`及默认`Ingress NetworkPolicy` |
 | `env` | 通用 | 环境变量注入 | 自动注入任务相关的环境变量 |
 
 ## Ray插件详解
@@ -449,6 +449,18 @@ EOF
 #### 方式二：使用任务提交Pod
 
 创建一个独立的`Pod`，专门用于向`Ray Cluster`提交任务。这种方式更适合生产环境。
+
+:::warning 注意Volcano默认NetworkPolicy会拦截跨任务及独立Pod访问
+启用`ray`插件时，`Volcano`会自动注入`svc`插件，并默认创建一个同名`Ingress NetworkPolicy`，仅允许该`Ray Cluster`对应`Volcano Job`内部的`Pod`互访。如果集群使用了支持`NetworkPolicy`的`CNI`（如[`Calico`](https://github.com/projectcalico/calico)、[`Cilium`](https://github.com/cilium/cilium)），独立的`ray-job-submitter`或其他`Volcano Job`访问`ray-cluster-head-svc`时会被拦截超时。
+
+遇到此问题时，可在上方创建`Ray Cluster`的`Volcano Job`中显式禁用默认策略：
+```yaml
+  plugins:
+    ray: []
+    svc: ["--disable-network-policy=true"]
+```
+或者在保留默认策略的前提下，额外创建一条放行`ray-job-submitter`访问`6379`、`8265`、`10001`端口的`NetworkPolicy`。详细原理与多租户放行配置可参考[Volcano Job Plugin详解](../../../../2000-云原生/400-Volcano/10000-Volcano%20Queue&Job/3650-Volcano%20Job%20Plugin详解.md)。
+:::
 
 **1. 创建任务ConfigMap**：
 

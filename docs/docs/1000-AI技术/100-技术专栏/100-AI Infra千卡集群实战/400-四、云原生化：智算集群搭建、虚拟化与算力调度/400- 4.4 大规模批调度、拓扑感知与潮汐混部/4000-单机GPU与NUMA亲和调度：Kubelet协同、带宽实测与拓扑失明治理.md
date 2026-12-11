@@ -31,7 +31,7 @@ last_update:
 
 上一篇我们解决了容器内`CPU`线程跨核漂移与超线程互扰问题；然而在双路八卡智算服务器内部，潜伏着一头破坏力比纯`CPU`漂移高出一个数量级的性能巨兽——**`GPU`、主机`DDR5`内存与`RDMA`高速网卡之间的跨`NUMA`（非统一内存访问架构）错位**。
 
-回顾我们在[八卡智算服务器内部拓扑详解](/ai/thousand-gpu-cluster/eight-gpu-server-internal-topology-numa-pcie-nvswitch)中拆解的硬件物理连线：在标准双路`HGX`或`PCIe`八卡服务器主板上（如下图对称排布的双路`CPU`、紧贴两侧的本地`DDR5`内存通道以及分列左右的高速`PCIe Switch`子树），整台机器被清晰切分为两个物理自治领地——`GPU 0~3`与`rail0~3`网卡物理直连在`Socket 0`（即`NUMA 0`）下，而`GPU 4~7`与`rail4~7`物理直连在`Socket 1`（即`NUMA 1`）下：
+回顾我们在前面文章中拆解的八卡服务器硬件物理连线：在标准双路`HGX`或`PCIe`八卡服务器主板上（如下图对称排布的双路`CPU`、紧贴两侧的本地`DDR5`内存通道以及分列左右的高速`PCIe Switch`子树），整台机器被清晰切分为两个物理自治领地——`GPU 0~3`与`rail0~3`网卡物理直连在`Socket 0`（即`NUMA 0`）下，而`GPU 4~7`与`rail4~7`物理直连在`Socket 1`（即`NUMA 1`）下：
 
 ![八卡HGX智算服务器双路NUMA主板物理布局：上下两颗处理器各自直连本地DDR5内存插槽与半数PCIe高速外设，要求单机调度严格杜绝跨Socket总线绕行](<../../200-二、单机基石：算力芯片、主机拓扑与底层通信栈/200- 2.2 八卡主机拓扑、GPUDirect与NCCL/assets/八卡服务器内部拓扑详解：SMP与NUMA、PCIe树与NVLink全互联/image-1.webp>)
 

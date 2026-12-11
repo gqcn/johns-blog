@@ -29,9 +29,9 @@ last_update:
 
 ![千卡多平面容器网络四阶段不可逆工程施工流水线与128台八卡节点带内主网、八轨算力专网及全闪存储专网三平面网段与路由规划基线](<assets/云原生千卡多平面容器网络与Pod间RDMA落地实战：从底座配置到线速验收/image.webp>)
 
-在[云原生千卡容器网络架构设计](/ai/thousand-gpu-cluster/cni-selection-and-multus-dual-plane-architecture)中，我们已经彻底理清了默认容器网络失灵的底层症结，并敲定了“控制与算力双平面物理分离”以及从轻量共享设备插件到`Multus + NV-IPAM`的完整选型蓝图。
+在前面的文章中，我们已经彻底理清了默认容器网络失灵的底层症结，并敲定了“控制与算力双平面物理分离”以及从轻量共享设备插件到`Multus + NV-IPAM`的完整选型蓝图。
 
-进入真机实操阶段，**施工先后顺序直接决定成败**——如果还没放开容器运行时的锁页内存上限就着急拉起训练`Pod`，或者还没关掉主`CNI`的目录独占开关就强装`Multus`，现场立刻就会陷入连环报错。承接前序[控制面搭建](/ai/thousand-gpu-cluster/k8s-cluster-architecture-and-control-plane-tuning)与[Operator自运维底座](/ai/thousand-gpu-cluster/nfd-gpu-operator-and-network-operator-practice)交付的`128`台八卡**`Ubuntu 26.04 LTS`**（搭载`containerd 2.x`）集群，严格遵循以下**四阶段标准交付流水线**即可一次跑通零损耗容器网络：
+进入真机实操阶段，**施工先后顺序直接决定成败**——如果还没放开容器运行时的锁页内存上限就着急拉起训练`Pod`，或者还没关掉主`CNI`的目录独占开关就强装`Multus`，现场立刻就会陷入连环报错。承接前面文章中已交付的`128`台八卡**`Ubuntu 26.04 LTS`**（搭载`containerd 2.x`）集群，严格遵循以下**四阶段标准交付流水线**即可一次跑通零损耗容器网络：
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 520, "nodeSpacing": 16, "rankSpacing": 24, "padding": 14}}}%%

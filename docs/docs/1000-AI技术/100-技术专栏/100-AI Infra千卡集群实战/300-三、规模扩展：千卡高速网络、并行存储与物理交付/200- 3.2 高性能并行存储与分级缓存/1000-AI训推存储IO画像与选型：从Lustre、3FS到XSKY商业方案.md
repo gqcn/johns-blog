@@ -31,7 +31,7 @@ last_update:
 
 ![千卡大模型训推四类核心存储I/O画像与性能红线：量化对比多模态亿级小文件随机读、预训练打包语料流式读、数TB同步Checkpoint突发并发写停机账及推理百GB权重扇出与KV Cache微秒级卸载](<assets/AI训推存储IO画像与选型：从Lustre、3FS到XSKY商业方案/image.webp>)
 
-在[为什么AI演进强依赖底层硬件资源](/ai/thousand-gpu-cluster/why-ai-depends-on-hardware-walls-and-thousand-gpu-cluster)与[千卡智算中心硬件资源谱系全景](/ai/thousand-gpu-cluster/hardware-architecture-spectrum-compute-network-storage-cooling)中，我们已经认识了“存储墙”的威力，并勾勒出“计算节点本地`NVMe`缓存 + `RDMA`全闪并行文件系统 + `PB`级对象存储数据湖”的三级温热存储金字塔。
+在前面的文章中，我们已经认识了“存储墙”的威力，并勾勒出“计算节点本地`NVMe`缓存 + `RDMA`全闪并行文件系统 + `PB`级对象存储数据湖”的三级温热存储金字塔。
 
 但在真正掏出预算采购或搭建存储集群之前，`AI Infra`架构师必须先算清一笔业务细账：**大模型从原始语料进场到线上推理服务，不同阶段对底层存储发出的读写（`I/O`）请求脾气截然相反**。如果用一套只擅长“顺序传大电影”的存储去跑“十亿张碎图片随机抽查”，再昂贵的硬盘也会当场卡死。
 

@@ -31,7 +31,7 @@ last_update:
 
 ![开发与分布式训练平台全景定位、主流开源生态选型与六大模块十八子模块功能矩阵](<assets/训练平台队列治理与开发工作台建设：多租隔离、WebIDE代理与SSH网关/image.webp>)
 
-在完成了[AI数据处理平台与语料流水线建设](/ai/thousand-gpu-cluster/ai-platform-engineering/data-processing-platform)与[统一AI资产平台与大制品加速建设](/ai/thousand-gpu-cluster/ai-platform-engineering/unified-asset-platform)之后，高纯度就绪数据集快照、不可变模型与镜像目录以及高速共享网盘挂载规范均已就绪。接下来正式进入承载百名算法研究员日常编码调试与千卡模型生产的**开发与分布式训练平台建设域（大仓`devbox`、`training`、`template`与`pipeline`模块）**。
+在前面的文章中完成`AI`数据处理平台与统一`AI`资产平台建设之后，高纯度就绪数据集快照、不可变模型与镜像目录以及高速共享网盘挂载规范均已就绪。接下来正式进入承载百名算法研究员日常编码调试与千卡模型生产的**开发与分布式训练平台建设域（大仓`devbox`、`training`、`template`与`pipeline`模块）**。
 
 在深入本篇聚焦的队列治理与交互工作台之前，我们先站在整个**开发与分布式训练平台**的高度，明确其**核心建设目标**、**主流开源方案选型**以及**全平台核心功能与子模块矩阵**：
 

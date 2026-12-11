@@ -28,7 +28,7 @@ last_update:
 
 ![TB级语料处理的三大算力与内存系统瓶颈：剖析同构容器CPU与GPU算力错配、全量解压物化膨胀3到5倍触发cgroups v2 OOM雪崩以及夜间潮汐抢占失档三大难题，引出异构流式反压与分片断点续跑破局方案](<assets/大规模语料清洗与合成蒸馏：KubeRay与Data-Juicer异构混跑实践/image.webp>)
 
-在[AI数据处理平台架构设计与核心功能建设](/ai/thousand-gpu-cluster/ai-data-processing-platform-architecture-and-recipe-governance)中，我们确定了以`KubeRay + Data-Juicer + Distilabel`为核心的平台技术底座。一旦进入`TB`级预训练语料提纯与百万条级后训练合成蒸馏的真实生产环节，平台底层执行引擎立刻要直面三道棘手的系统工程瓶颈：
+在前面的文章中，我们确定了以`KubeRay + Data-Juicer + Distilabel`为核心的平台技术底座。一旦进入`TB`级预训练语料提纯与百万条级后训练合成蒸馏的真实生产环节，平台底层执行引擎立刻要直面三道棘手的系统工程瓶颈：
 
 1. **串行同构容器内的`CPU / GPU`木桶效应**：一条典型的高质量语料提纯管线往往交替穿插`HTML/Markdown`清洗、长度与字符比过滤、`MinHash`签名去重（纯`CPU`密集）以及`MinerU`复杂版面解析、文本向量化、质量分类器打分（`GPU`密集）。若每个进程独占`1`张`GPU`从头串行跑到尾，在漫长的正则清洗与网络`I/O`阶段加速卡完全空转；反之若只用`CPU`硬跑视觉与打分模型，吞吐又会跌落两个数量级。
 2. **全量物化加载引发节点`OOM`雪崩**：原始网页压缩包（`WARC / JSONL.zst`）或多模态图文包解压后体积常膨胀`3 ~ 5`倍；若框架一次性将数十`GB`分片全部读入宿主机内存再进入下一算子，极易触发`cgroups v2 OOM Killer`（`ExitCode 137`）导致整组分布式作业崩溃重来。

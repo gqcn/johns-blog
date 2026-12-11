@@ -28,7 +28,7 @@ last_update:
 
 ![大模型自回归推理双阶段物理特征与三大核心瓶颈：Prefill算力受限与Decode访存带宽受限、批大小吞吐响应及单实例引擎攻关痛点](<assets/大模型推理引擎核心原理与调优：连续批处理、PagedAttention与量化加速/image.webp>)
 
-当候选模型通过[模型评测、安全准入与服务压测平台建设](/ai/thousand-gpu-cluster/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation)的三维硬门禁并在统一`AI`资产平台晋升为`Released`不可变制品后，下一步便是将其部署为承载高并发实时流量的无状态在线推理服务。若直接拿原生[`PyTorch`](https://github.com/pytorch/pytorch) [`HuggingFace Transformers`](https://github.com/huggingface/transformers) `generate()`循环去跑线上服务，单张旗舰加速卡往往连每秒十几个并发请求都撑不住——要设计高性能推理平台，首先必须看透自回归生成内部截然分立的**两阶段物理特征**。
+当候选模型通过前面文章构建的模型评测与安全准入三维硬门禁、并在统一`AI`资产平台晋升为`Released`不可变制品后，下一步便是将其部署为承载高并发实时流量的无状态在线推理服务。若直接拿原生[`PyTorch`](https://github.com/pytorch/pytorch) [`HuggingFace Transformers`](https://github.com/huggingface/transformers) `generate()`循环去跑线上服务，单张旗舰加速卡往往连每秒十几个并发请求都撑不住——要设计高性能推理平台，首先必须看透自回归生成内部截然分立的**两阶段物理特征**。
 
 ### Prefill算力受限与Decode显存带宽受限
 

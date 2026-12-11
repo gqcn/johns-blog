@@ -21,11 +21,13 @@ keywords:
     "容错机制",
     "工作流",
     "DAG",
-    "调度器"
+    "调度器",
+    "NetworkPolicy",
+    "网络隔离"
   ]
-description: "深入解析Volcano Job的核心特性与使用方法，包括批量调度机制、Job状态管理、重试策略配置、任务依赖关系等高级功能。详细介绍minAvailable参数实现的Gang Scheduling、灵活的重试机制以及基于DAG的任务依赖，帮助用户构建可靠的分布式计算和机器学习工作负载。"
+description: "原生Kubernetes Job缺乏成组调度与多角色编排，难以承载复杂分布式训练。详解Volcano Job基本结构、PodGroup状态流转、Gang批量调度、重试策略、插件默认NetworkPolicy隔离与任务依赖关系。"
 last_update:
-  date: "2026-09-18"
+  date: "2026-12-11"
 ---
 
 本文详细主要介绍`Volcano`中`Job`对象的关键设计以及使用，顺便介绍相关联的`Task`、`PodGroup`、`Pod`与`Task`之间的关系。关于`Job`的基础介绍，请参考`Volcano`基本介绍章节 [Volcano介绍](../1000-Volcano基本介绍.md)。
@@ -548,14 +550,31 @@ spec:
 | 插件名 | 功能 | 适用场景 |
 |-------|------|---------|
 | `ssh` | 自动生成`SSH`密钥，实现`Pod`间无密码登录 | `MPI`、需要`SSH`通信的应用 |
-| `svc` | 创建`Service`和`ConfigMap`，提供服务发现 | 所有分布式应用 |
+| `svc` | 创建`Headless Service`、`ConfigMap`和默认`NetworkPolicy`，提供服务发现与`Job`级入站隔离 | 所有分布式应用 |
 | `env` | 注入`VC_TASK_INDEX`环境变量 | 需要感知`Pod`索引的应用 |
 | `tensorflow` | 自动生成`TF_CONFIG`环境变量 | `TensorFlow`分布式训练 |
 | `pytorch` | 自动配置`MASTER_ADDR`、`RANK`等环境变量 | `PyTorch`分布式训练 |
 | `mpi` | 配置`MPI`主机列表和`SSH` | `MPI`并行计算 |
 | `ray` | 自动配置`Ray`集群 | `Ray`分布式计算 |
 
-关于`Plugin`的详细介绍和使用方法，请参考 [Volcano Job Plugin详解]( ./3650-Volcano%20Job%20Plugin详解.md )。
+关于`Plugin`的详细介绍和使用方法，请参考 [Volcano Job Plugin详解](./3650-Volcano%20Job%20Plugin详解.md)。
+
+### 默认NetworkPolicy与跨任务访问隔离
+
+使用`Volcano Job`部署分布式任务时，若在`spec.plugins`中显式启用了`svc`插件，或者启用了会自动注入`svc`插件的框架插件（`pytorch`、`tensorflow`、`mpi`、`ray`），[`Volcano`](https://github.com/volcano-sh/volcano)控制器会默认创建一个与`Job`同名的`Ingress`类型`NetworkPolicy`（其参数`--disable-network-policy`默认为`false`）。
+
+该默认策略通过`volcano.sh/job-name`和`volcano.sh/job-namespace`标签实现**`Job`级入站白名单隔离**：
+
+- **同`Job`内互通**：允许同一个`Volcano Job`内部的所有`Pod`相互访问；
+- **禁止跨任务入站**：不同`Volcano Job`之间的`Pod`互访、集群内其他普通`Pod`或`Deployment`的访问、以及`Prometheus`指标采集和网关代理请求，在支持`NetworkPolicy`的`CNI`（如[`Calico`](https://github.com/projectcalico/calico)、[`Cilium`](https://github.com/cilium/cilium)）环境下会被默认拦截（表现为连接超时）；
+- **出站不受限**：该策略仅配置了`Ingress`方向，不影响`Pod`主动向外发起`Egress`访问（如`CoreDNS`、`APIServer`或对象存储）。
+
+遇到跨任务访问不通时，可通过`kubectl get networkpolicy -n <namespace> <job-name> -o yaml`确认该策略是否存在。若业务需要放开跨任务或外部访问，有两种常用方式：
+
+1. **禁用默认`NetworkPolicy`**：在`spec.plugins`中显式配置`svc: ["--disable-network-policy=true"]`（使用`pytorch`、`ray`等框架插件时同样可通过显式补写`svc`字段覆盖默认行为）；
+2. **保留默认隔离并追加放行规则**（推荐生产多租户集群）：利用`Kubernetes NetworkPolicy`的并集叠加特性，额外创建一条自定义`NetworkPolicy`按标签和端口精确放行指定的跨任务`Job`、客户端`Pod`或监控命名空间。
+
+关于自动生成的`NetworkPolicy`完整定义、底层`CNI`生效差异与细粒度放行`YAML`示例，请参考[Volcano Job Plugin详解](./3650-Volcano%20Job%20Plugin详解.md)的`SVC`插件章节及[Kubernetes NetworkPolicy](../../200-Kubernetes/3000-Kubernetes%20NetworkPolicy.md)。
 
 
 ## 任务依赖关系
@@ -669,4 +688,10 @@ tasks:
           template:
             # ...
     ```
+
+## 参考资料
+
+- [Volcano Official Repository](https://github.com/volcano-sh/volcano)
+- [Volcano User Guide: How to Use SVC Plugin](https://github.com/volcano-sh/volcano/blob/master/docs/user-guide/how_to_use_svc_plugin.md)
+- [Kubernetes Official Documentation: Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)
 

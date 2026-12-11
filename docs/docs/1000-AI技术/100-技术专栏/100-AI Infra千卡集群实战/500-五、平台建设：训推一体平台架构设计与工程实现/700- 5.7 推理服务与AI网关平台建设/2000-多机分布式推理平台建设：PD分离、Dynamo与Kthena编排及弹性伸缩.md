@@ -28,7 +28,7 @@ last_update:
 
 ![一体化混跑瓶颈与PD分离高速KV直传机理：单机显存与算力访存冲突、Prefill与Decode分离池及NIXL与Mooncake跨机RDMA零拷贝直传](<assets/多机分布式推理平台建设：PD分离、Dynamo与Kthena编排及弹性伸缩/image.webp>)
 
-在[现代大模型推理引擎核心原理与生产调优](/ai/thousand-gpu-cluster/llm-inference-engines-continuous-batching-pagedattention-and-quantization)中，我们已经基于[`vLLM`](https://github.com/vllm-project/vllm)与[`SGLang`](https://github.com/sgl-project/sglang)构建了单节点无状态推理服务。然而，当企业开始上线参数量达数百亿至数千亿的旗舰大模型（如`671B`全量稀疏`MoE`模型）或承接`32K ~ 128K`超长上下文生产流量时，传统的“单副本一体化（`Colocated`）部署”立刻撞上两堵硬墙：
+在前面的文章中，我们已经基于[`vLLM`](https://github.com/vllm-project/vllm)与[`SGLang`](https://github.com/sgl-project/sglang)构建了单节点无状态推理服务。然而，当企业开始上线参数量达数百亿至数千亿的旗舰大模型（如`671B`全量稀疏`MoE`模型）或承接`32K ~ 128K`超长上下文生产流量时，传统的“单副本一体化（`Colocated`）部署”立刻撞上两堵硬墙：
 
 1. **单机显存与专家通信规模超限**：即便采用`FP8`量化，数百`GB`权重叠加高并发`KV Cache`依然远超单台八卡节点的物理显存总和，推理服务自身必须跨越`2 ~ 8`台节点成组执行张量并行（`TP`）、流水线并行（`PP`）或大专家并行（`Wide EP`）。
 2. **`Prefill`与`Decode`同卡争抢引发严重吐词卡顿（`TBT`毛刺）**：在一体化实例中，算力密集型的`Prefill`与带宽密集型的`Decode`共享同一组加速卡。如下图所示，每当调度器插入新的长提示词请求（`P5`、`P6`），正在流式吐词的活跃请求（`D2 ~ D4`）就会被迫停顿等待矩阵重计算，导致客户端感知的词间延迟（`ITL / TBT`）出现数百毫秒的剧烈抽搐，且无法针对两阶段截然不同的硬件瓶颈独立扩缩配比。

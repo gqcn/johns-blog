@@ -37,7 +37,7 @@ last_update:
 
 ![GPUDirect零拷贝技术家族全景：对比主机内存Bounce Buffer二次跨PCIe中转开销与BAR1窗口DMA一步直通，统览P2P、RDMA、GDS与IBGDA四大分支及锁页内存互补边界](<assets/GPUDirect零拷贝通信详解：P2P直通、RDMA显存直通与GDS直通/image.webp>)
 
-在[八卡智算服务器内部拓扑详解](/ai/thousand-gpu-cluster/eight-gpu-server-internal-topology-numa-pcie-nvswitch)中，我们拆解了八卡智算服务器精妙的硬件骨架：底板上铺设了`900 ~ 1,800 GB/s`的`NVSwitch`全互联通道，主板上更是用`PCIe Gen5 Switch`将每一张`GPU`与`400Gb/s RDMA`网卡及`NVMe`固态盘做到了`1:1`就近配对。
+在前面的文章中，我们拆解了八卡智算服务器精妙的硬件骨架：底板上铺设了`900 ~ 1,800 GB/s`的`NVSwitch`全互联通道，主板上更是用`PCIe Gen5 Switch`将每一张`GPU`与`400Gb/s RDMA`网卡及`NVMe`固态盘做到了`1:1`就近配对。
 
 然而，**物理连线就位并不意味着数据会自动抄近道**。在传统操作系统与外设交互模型下，`CPU`和主机系统内存（`Host DRAM`）扮演着绝对集权的“总调度站”——无论是另一张`GPU`、高速网卡还是`NVMe`硬盘，默认都看不见`GPU`内部私有的`HBM`显存地址空间。于是，任何进出`GPU`的数据都会被迫缴纳一笔极其昂贵的**“主机内存中转税（`Bounce Buffer`反弹缓冲开销）”**：
 

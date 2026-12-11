@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/ai-hardware-cmdb-and-node-pool-lifecycle-platform"
-title: "42 | 智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环"
+title: "43 | 智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环"
 hide_title: true
 keywords:
   - 千卡集群实战
@@ -25,14 +25,14 @@ keywords:
 description: "手工维护设备表格易致叶脊线缆与集群拓扑漂移，带病返修机直入生产池及手工改标切卡更会炸毁千卡长训并令折旧成本失准。拆解智算CMDB五级台账与拓扑自动对账、节点七态RMA闭环、三池与切卡原子编排及参考实现。"
 toc_max_heading_level: 3
 last_update:
-  date: "2026-12-10"
+  date: "2026-12-11"
 ---
 
 ## 硬件台账失管痛点与三权分立边界
 
 ![硬件台账失管痛点与三权分立平台边界：剖析错轨连线带宽骤降40%、返修机带病入池、手工切卡驱动死锁与折旧底账缺失四大失控灾难，划清智算硬件CMDB唯一物理事实源、统一AI数字资产平台与只读横向FinOps运营大脑的正交职责边界](<assets/智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环/image.webp>)
 
-在[双通道多集群纳管底座与反向隧道实现](/ai/thousand-gpu-cluster/dual-channel-multi-cluster-management-and-reverse-tunnel-router)中，平台控制面已经能够跨越机房边界安全连通多座异构[`Kubernetes`](https://kubernetes.io/)算力集群。然而，在真实运营百机千卡规模的智算中心时，仅靠底层运维工程师在终端手敲`kubectl taint / label`并外挂一份手工维护的`Excel`设备清单，很快就会暴露出四类严重的**基础设施管控失序事故**：
+在前面的文章中，平台控制面已经具备了高并发瘦身`SharedInformer`状态同步底座，并能够跨越机房边界安全连通多座异构[`Kubernetes`](https://kubernetes.io/)算力集群。然而，在真实运营百机千卡规模的智算中心时，仅靠底层运维工程师在终端手敲`kubectl taint / label`并外挂一份手工维护的`Excel`设备清单，很快就会暴露出四类严重的**基础设施管控失序事故**：
 
 - **手工线缆台账与真实网络拓扑静默漂移**：机房更换故障光模块、重插光纤或返修更换主板后，常出现计算网卡误插至跨轨叶交换机（`Cross-Rail`）或单机`8`卡掉为`7`卡；由于手工配置的[`Volcano`](https://github.com/volcano-sh/volcano) `HyperNode`拓扑树未同步更新，多机训练看似正常出队，实测集合通信带宽却暗降`40%`且极难定位；
 - **新上架或返修机器跳过烤机门禁“带病入池”**：经历换卡或换散热冷板返修（`RMA`）的节点一旦在`Kubelet`恢复心跳瞬间直接解除封锁重回生产队列，残存的光纤端面污染或`PCIe`降速极易在半小时内拖崩整组`256`卡同步预训练任务；
@@ -40,9 +40,9 @@ last_update:
 - **财务折旧底账缺失令`FinOps`沦为无源之水**：不同采购批次的服务器单价、质保折旧年限与机柜液冷功耗差异显著；若缺乏准确的物理设备`CapEx / OpEx`归属台账，上层`FinOps`根本算不准各抽象算力池的真实基准卡时单价。
 
 在企业级训推一体平台的整体分层架构中，必须严格确立**“硬件物理资产、软件数字资产、财务成本运营”三权分立**的架构边界：
-1. **智算硬件资产与资源池管控平台（大仓`apps/backend/internal/service/cmdb`与`node`模块，即本篇核心）**：充当**物理设备台账、叶脊物理拓扑与逻辑节点池生命周期的唯一事实源（`Source of Truth`）**，承接第三、四章底层硬件与调度机制的产品化管控；
-2. **统一`AI`资产平台（`5.4`节`asset / registry`模块）**：专职数据集、模型权重、容器镜像与配置模板四大**静态数字制品**的不可变版本与双轨存储编排，严禁混入物理服务器与交换机设备表；
-3. **智算`FinOps`运营平台（`5.8`节`finops`模块）**：作为只读消费方，从本模块拉取各资源池在役硬件折旧与机柜电费基线，结合调度卡时与网关`Token`完成成本穿透核算，自身不介入装机、封锁或`RMA`物理运维动作。
+1. **智算硬件资产与资源池管控平台（大仓`apps/backend/internal/service/cmdb`与`node`模块，即本篇核心）**：充当**物理设备台账、叶脊物理拓扑与逻辑节点池生命周期的唯一事实源（`Source of Truth`）**，承接底层物理硬件交付与云原生算力调度机制的产品化管控；
+2. **统一`AI`资产平台（`asset / registry`模块）**：专职数据集、模型权重、容器镜像与配置模板四大**静态数字制品**的不可变版本与双轨存储编排，严禁混入物理服务器与交换机设备表；
+3. **智算`FinOps`运营平台（`finops`模块）**：作为只读消费方，从本模块拉取各资源池在役硬件折旧与机柜电费基线，结合调度卡时与网关`Token`完成成本穿透核算，自身不介入装机、封锁或`RMA`物理运维动作。
 
 ## 开源方案选型与平台分层架构
 
@@ -54,11 +54,11 @@ last_update:
 
 | 技术领域 | 主流开源方案与核心特性 | 核心局限与平台集成取舍 |
 | :---: | :--- | :--- |
-| **数据中心资产台账**<br/>（`DCIM / IPAM`） | **[`NetBox`](https://github.com/netbox-community/netbox)**：全球应用最广的开源数据中心资产与网络编址事实源，擅长机房、机柜`U`位、配线架端口矩阵及`IP / VLAN`结构化建模 | 偏静态通用机房资产，原生缺乏`GPU UUID`、`NVLink`拓扑、[`NVIDIA DCGM`](https://github.com/NVIDIA/DCGM)烤机门禁以及`Kubernetes`节点污点与切卡池化编排能力 |
+| <span style={{whiteSpace: 'nowrap'}}><strong>数据中心资产台账</strong></span><br/>（`DCIM / IPAM`） | **[`NetBox`](https://github.com/netbox-community/netbox)**：全球应用最广的开源数据中心资产与网络编址事实源，擅长机房、机柜`U`位、配线架端口矩阵及`IP / VLAN`结构化建模 | 偏静态通用机房资产，原生缺乏`GPU UUID`、`NVLink`拓扑、[`NVIDIA DCGM`](https://github.com/NVIDIA/DCGM)烤机门禁以及`Kubernetes`节点污点与切卡池化编排能力 |
 | **集群节点特征发现** | **[`Node Feature Discovery` (`NFD`)](https://github.com/kubernetes-sigs/node-feature-discovery)** + **`NVIDIA GFD`**：自动探测宿主机`CPU NUMA`、`PCIe`设备、驱动版本、`GPU`型号与`MIG`档位并打上标准`Node Labels` | 仅反映当前在线节点的瞬态标签，无法管理待上架库存、下电`RMA`返修历史、预期线缆拓扑对账及批次采购折旧成本 |
 | **云原生裸金属编排** | **[`Cluster API`](https://github.com/kubernetes-sigs/cluster-api)** + **[`Metal3` (`Ironic`)](https://github.com/metal3-io/baremetal-operator)**：通过`BareMetalHost CRD`调用[`DMTF Redfish`](https://www.dmtf.org/standards/redfish)带外接口声明式驱动裸机上下电与镜像灌装 | 独立控制组件链条较重；对于已完成Day-1批量装机（详见[千卡裸金属批量交付实战](/ai/thousand-gpu-cluster/bare-metal-provisioning-architecture-and-os-baseline-practice)）的智算中心，日常重心在于拓扑对账、准入池化与切卡切换 |
 
-结合千卡集群工程实践，本平台采取**“外接或轻建五级智算`CMDB`底账 + 复用节点侧`NFD / DCGM / LLDP`实测自动上报 + 大仓自研`cmdb / node`生命周期与池化编排引擎”**的高性价比选型路线：若企业已有集团级`NetBox`，则只读同步机柜、服务器`SN`与设计线缆表；核心的**智算组件细粒度拓扑对账、烤机准入守卫、三池与切卡动态切换及`RMA`状态机**统一内聚于大仓控制面（`Go 1.24+` + [`GoFrame v2`](https://github.com/gogf/gf) + `MySQL 8.4 LTS`）实现。
+结合千卡集群工程实践，本平台采取**“外接或轻建五级智算`CMDB`（`Configuration Management Database`，配置管理数据库，用于统一登记与管理硬件资产及拓扑关系）底账 + 复用节点侧`NFD / DCGM / LLDP`实测自动上报 + 大仓自研`cmdb / node`生命周期与池化编排引擎”**的高性价比选型路线：若企业已有集团级`NetBox`，则只读同步机柜、服务器`SN`与设计线缆表；核心的**智算组件细粒度拓扑对账、烤机准入守卫、三池与切卡动态切换及`RMA`状态机**统一内聚于大仓控制面（`Go 1.24+` + [`GoFrame v2`](https://github.com/gogf/gf) + `MySQL 8.4 LTS`）实现。
 
 ### 智算底座管控平台四层架构与功能矩阵
 
@@ -75,7 +75,7 @@ flowchart TB
     subgraph L2 ["<span style='white-space:nowrap'><b>② 大仓智算底座管控核心域（apps/backend/internal/service/cmdb &amp; node）</b></span>"]
         direction LR
         CMDB["<b>五级智算 CMDB 与拓扑对账引擎</b><br/>机房→机柜→SU/交换机→主机→卡/光模块<br/>预期线缆对比实测 LLDP/IB 发现漂移告警"]
-        Life["<b>节点七态生命周期与准入守卫</b><br/>对接第 17 篇烤机报告签发准入凭证<br/>优雅排水 Draining · 故障封锁 · RMA 复检闭环"]
+        Life["<b>节点七态生命周期与准入守卫</b><br/>对接 DCGM / NCCL 烤机报告签发准入凭证<br/>优雅排水 Draining · 故障封锁 · RMA 复检闭环"]
         Pool["<b>三池划拨与切卡规格原子编排器</b><br/>训练 / 推理 / 潮汐三池污点标签护栏<br/>整卡 ↔ MIG ↔ HAMi vGPU 零负载安全切换"]
         CMDB ~~~ Life ~~~ Pool
     end
@@ -83,7 +83,7 @@ flowchart TB
     subgraph L3 ["<span style='white-space:nowrap'><b>③ 下游集群声明式同步与跨平台事实输出层</b></span>"]
         direction LR
         Hyper["<b>Volcano HyperNode 拓扑渲染器</b><br/>按对账通过的叶脊层级自动生成<br/>Server-Side Apply 幂等同步集群拓扑树"]
-        FinOut["<b>面向 5.8 节 FinOps 成本基线输出</b><br/>输出各逻辑池在役等效卡数、批次折旧<br/>及机柜液冷 PUE 电费小时单价"]
+        FinOut["<b>面向 FinOps 平台的成本基线输出</b><br/>输出各逻辑池在役等效卡数、批次折旧<br/>及机柜液冷 PUE 电费小时单价"]
         Hyper ~~~ FinOut
     end
 
@@ -119,8 +119,8 @@ flowchart TB
 | :---: | :--- | :--- |
 | **五级硬件资产台账**<br/>（`cmdb/inventory`） | 建模机房、机柜/液冷`CDU`、可扩展单元（`SU`）/交换机、服务器（含`SN`、`BMC IP`、采购批次`CapEx`与折旧期）及组件级明细（`GPU UUID`、`HCA GUID`、光模块`SN`） | 作为物理硬件唯一事实源，向`finops`模块输出精确到资源池的每小时硬件折旧与电费成本基线 |
 | **叶脊拓扑对账与同步**<br/>（`cmdb/topology`） | 比对设计线缆矩阵与节点`LLDP / ibnetdiscover`实测端口邻居，识别跨轨误插与掉卡降速；对账一致后自动编译并同步集群`Volcano HyperNode`资源树 | 根除手工维护`HyperNode YAML`导致的拓扑失真，保障多机训练最小跳数同轨聚拢调度 |
-| **烤机准入与生命周期**<br/>（`node/lifecycle`） | 管控节点从库存、装机烤机、在役、排水、故障封锁到`RMA`返修的七态流转；强制校验第`17`篇`DCGM`四级与`NCCL`压测签发凭证方可摘除阻断污点入池 | 严防新上架与`RMA`返修机器“带病跳过复检”混入生产队列炸毁大规模同步训练 |
-| **三池与切卡编排器**<br/>（`node/pool`） | 在零活跃占卡负载前提下，原子编排“训练专属池 / 推理专属池 / 潮汐混部池”污点标签，以及整卡、`MIG`物理拆卡与`HAMi vGPU`软切卡模式平滑切换 | 将第四章底层切卡与三池混部机制产品化为一键安全操作，消除人工敲命令漏标事故 |
+| **烤机准入与生命周期**<br/>（`node/lifecycle`） | 管控节点从库存、装机烤机、在役、排水、故障封锁到`RMA`返修的七态流转；强制校验`DCGM`四级诊断与`NCCL`压测烤机签发凭证方可摘除阻断污点入池 | 严防新上架与`RMA`返修机器“带病跳过复检”混入生产队列炸毁大规模同步训练 |
+| **三池与切卡编排器**<br/>（`node/pool`） | 在零活跃占卡负载前提下，原子编排“训练专属池 / 推理专属池 / 潮汐混部池”污点标签，以及整卡、`MIG`物理拆卡与`HAMi vGPU`软切卡模式平滑切换 | 将底层云原生切卡与三池混部调度机制产品化为一键安全操作，消除人工敲命令漏标事故 |
 | **带外巡检与换件审计**<br/>（`node/oob-rma`） | 通过受控代理采集`Redfish`电源健康与硬件`SEL`日志；每次`RMA`更换显卡或光模块时自动记录新旧`UUID / SN`变更轨迹并触发重过准入门禁 | 建立完整的硬件故障率（按批次/型号/厂商统计）质量画像，支撑供应商维保索赔 |
 
 ## 智算CMDB建模与叶脊拓扑自动对账
@@ -131,13 +131,13 @@ flowchart TB
 
 传统互联网`CMDB`往往只记到“一台宿主机有多少核`CPU`和多少`GB`内存”；而在千卡智算中心，单台八卡旗舰服务器价值高达两百余万元，内部包含`8`张`GPU`、`4 ~ 6`颗`NVSwitch`、`8`张`400G RDMA`算力网卡、`2`张带内业务网卡及十余支高速光模块，任何一颗组件劣化或插错交换机端口都会造成整机性能塌陷。因此，智算`CMDB`必须下沉至**组件级与端口连接级**，同时内嵌财务批次属性：
 
-| 台账层级 | 核心实体表（`MySQL 8.4`） | 关键标识与拓扑/财务核心字段 | 核心工程用途 |
+| 台账层级 | 核心实体表 | 关键标识与拓扑/财务核心字段 | 核心工程用途 |
 | :---: | :--- | :--- | :--- |
-| **第 1 层 · 机房与液冷域** | `cmdb_datacenter` / `cmdb_rack` | `dc_code`、`rack_code`、冷板液冷`CDU`回路编号、额定供电功率（如`45kW`）、实测月均`PUE`与综合电价 | 供电与液冷故障爆炸半径定界（防推理多副本同回路集中部署），核算机房电力`OpEx` |
-| **第 2 层 · 单元与交换机** | `cmdb_su` / `cmdb_switch` | `su_name`（如`SU-01`）、交换机角色（`Spine / Rail-Leaf-0..7`）、管理`IP`、`IB GUID / MAC`、端口总数 | 构建两层胖树同轨（`Rail-Optimized`）网络骨架，映射`Volcano HyperNode`树非叶子层级 |
-| **第 3 层 · 算力服务器** | `cmdb_server` | 资产编号、`chassis_sn`、`bmc_ip`、`k8s_node_name`、**采购合同批次、含税单价、折旧年限（如`48`个月）**、维保到期日、七态生命周期状态 | 串联带外`BMC`、集群`Node`与财务折旧账本，按在役状态动态汇总资源池每小时固定成本 |
-| **第 4 层 · 加速卡与网卡** | `cmdb_accelerator` / `cmdb_nic` | 槽位号（`GPU0..7 / NIC0..7`）、硬件`UUID / PCIe BDF`、实测`PCIe`协商速率（如`Gen5 x16`）、归属`NUMA Node`、切卡模式 | 自动发现掉卡、`PCIe`降级（如跌落`Gen4 x8`）或换卡`UUID`变更，驱动精准报修审计 |
-| **第 5 层 · 端口线缆矩阵** | `cmdb_cable_link` | 本端`server_id + nic_slot`、光模块`SN`、**预期对端`switch_id + port`（Expected）**、**实测对端（Actual）**、`drift_status` | 自动揪出光纤跨轨插错、端口松动与高频闪断坏光模块 |
+| <span style={{whiteSpace: 'nowrap'}}><strong>第 1 层<br/>机房与液冷域</strong></span> | `cmdb_rack` | `dc_code`、`rack_code`、冷板液冷`CDU`回路编号、额定供电功率（如`45kW`）、实测月均`PUE`与综合电价 | 供电与液冷故障爆炸半径定界（防推理多副本同回路集中部署），核算机房电力`OpEx` |
+| <span style={{whiteSpace: 'nowrap'}}><strong>第 2 层<br/>单元与交换机</strong></span> | `cmdb_switch` | `su_name`（如`SU-01`）、交换机角色（`Spine / Rail-Leaf-0..7`）、管理`IP`、`IB GUID / MAC`、端口总数 | 构建两层胖树同轨（`Rail-Optimized`）网络骨架，映射`Volcano HyperNode`树非叶子层级 |
+| <span style={{whiteSpace: 'nowrap'}}><strong>第 3 层<br/>算力服务器</strong></span> | `cmdb_server` | 资产编号、`chassis_sn`、`bmc_ip`、`k8s_node_name`、**采购合同批次、含税单价、折旧年限（如`48`个月）**、维保到期日、七态生命周期状态 | 串联带外`BMC`、集群`Node`与财务折旧账本，按在役状态动态汇总资源池每小时固定成本 |
+| <span style={{whiteSpace: 'nowrap'}}><strong>第 4 层<br/>加速卡与网卡</strong></span> | `cmdb_component` | 组件类型（`GPU / NIC`）、槽位号（`GPU0..7 / NIC0..7`）、硬件`UUID / PCIe BDF`、实测`PCIe`协商速率（如`Gen5 x16`）、归属`NUMA Node`、切卡模式 | 自动发现掉卡、`PCIe`降级（如跌落`Gen4 x8`）或换卡`UUID`变更，驱动精准报修审计 |
+| <span style={{whiteSpace: 'nowrap'}}><strong>第 5 层<br/>端口线缆矩阵</strong></span> | `cmdb_cable_link` | 本端`server_id + nic_slot`、光模块`SN`、**预期对端`switch_id + port`（Expected）**、**实测对端（Actual）**、`drift_status` | 自动揪出光纤跨轨插错、端口松动与高频闪断坏光模块 |
 
 ### 预期线缆与实测拓扑自动对账及HyperNode同步
 
@@ -151,22 +151,64 @@ flowchart TB
 
 ![节点七态生命周期与RMA运维防呆闭环：完整呈现Inventory、Provisioning、Ready、Draining、Quarantined、RMA与Retired七态流转与严禁RMA直回Ready红线，概括出生即加锁、RMA强制重烤机验收与FinOps在役成本池边界三大铁律](<assets/智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环/image-3.webp>)
 
-为了把第`16 ~ 17`篇的裸金属装机烤机门禁与第六章的线上硬件故障自动隔离无缝衔接成闭环，平台为每台算力服务器定义了严格的**七态生命周期状态机**，任何状态跃迁均绑定平台自动化校验与集群污点动作：
+为了把[千卡裸金属批量交付与装机实战](/ai/thousand-gpu-cluster/bare-metal-provisioning-architecture-and-os-baseline-practice)和[千卡裸金属准入烤机与验收SOP](/ai/thousand-gpu-cluster/bare-metal-burn-in-dcgm-and-nccl-acceptance-sop)确立的装机烤机门禁，与后续线上硬件故障自动隔离机制无缝衔接成闭环，平台为每台算力服务器定义了严格的**七态生命周期状态机**，任何状态跃迁均绑定平台自动化校验与集群污点动作：
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#475569", "edgeLabelBackground": "#FFFFFF", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}}}%%
-stateDiagram-v2
-    direction LR
-    [*] --> Inventory: 采购入库登记 SN / CapEx
-    Inventory --> Provisioning: 上架加电 · 自动装机并打初始化阻断污点
-    Provisioning --> Ready: 拓扑对账吻合 + 72h/复检烤机 PASS<br/>签发准入并注入目标资源池标签
-    Ready --> Draining: 计划维护 / 切池变更<br/>Cordon 封锁并等待存量任务排空
-    Draining --> Ready: 维护或切卡规格变更完成
-    Ready --> Quarantined: 监控检出致命 Xid / 双比特 ECC / 掉卡<br/>自动打故障隔离污点拦截新调度
-    Quarantined --> RMA: 定位硬件损坏 · 排空存量负载后带外下电报修
-    RMA --> Provisioning: 换件修复上电（更新组件 UUID 审计）<br/>强制重走拓扑对账与烤机复检门禁！
-    Draining --> Retired: 过保下架报废（移出在役成本分摊池）
-    RMA --> Retired: 无法修复报废核销
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#64748B", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#94A3B8", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif", "fontSize": "16px"}, "flowchart": {"curve": "basis", "wrappingWidth": 420, "nodeSpacing": 28, "rankSpacing": 42, "padding": 14, "subGraphTitleMargin": {"top": 12, "bottom": 18}}}}%%
+flowchart LR
+    Inv("<b>01 · Inventory</b><br/>库房建档<br/>登记 SN / CapEx<br/><i>未投产 · 不计分摊</i>")
+    Prov("<b>02 · Provisioning</b><br/>装机与复检准入<br/>默认初始化阻断污点<br/><i>Taint-on-Birth</i>")
+
+    subgraph ActivePool ["<span style='white-space:nowrap'><b>FinOps 在役成本分摊池（统一计入集群 / 资源池硬件折旧基线 · 倒逼压缩 RMA MTTR）</b></span>"]
+        direction LR
+        Ready("<b>03 · Ready</b><br/>正式服役<br/>拓扑 100% 吻合<br/>注入三池与切卡标签")
+        Drain("<b>04 · Draining</b><br/>优雅排水<br/>Cordon 封锁新调度<br/>等待排空 / 切池切卡")
+        Quar("<b>05 · Quarantined</b><br/>故障隔离<br/>自动打隔离污点拦截<br/>保留现场日志定界")
+        RMA("<b>06 · RMA</b><br/>硬件返修<br/>排空后带外下电报修<br/>换件 UUID / SN 审计")
+
+        Ready -->|"计划维护<br/>切池切卡"| Drain
+        Drain -->|"维护 / 切卡<br/>变更完成"| Ready
+        Ready -->|"致命 Xid / 掉卡<br/>双比特 ECC"| Quar
+        Quar -->|"确认坏件<br/>带外报修"| RMA
+        RMA -.-x|"<b>✕ 严禁直回 Ready</b>"| Ready
+    end
+
+    Ret("<b>07 · Retired</b><br/>报废核销<br/>移出在役分摊池<br/><i>资产终态销账</i>")
+
+    Inv ==>|"上架加电<br/>自动装机"| Prov
+    Prov ==>|"对账 + 72h/复检<br/>烤机 PASS 准入"| Ready
+    RMA ==>|"<b>换件上电 · 更新 UUID 审计</b><br/><b>强制重走拓扑与烤机复检</b>"| Prov
+    Drain -->|"过保下架<br/>报废核销"| Ret
+    RMA -->|"无法修复<br/>报废核销"| Ret
+
+    classDef invCls fill:#F8FAFC,stroke:#64748B,stroke-width:1.6px,color:#0F172A;
+    classDef provCls fill:#EFF6FF,stroke:#2563EB,stroke-width:1.8px,color:#0F172A;
+    classDef readyCls fill:#ECFDF5,stroke:#059669,stroke-width:2.4px,color:#0F172A;
+    classDef drainCls fill:#FFFBEB,stroke:#D97706,stroke-width:1.6px,color:#0F172A;
+    classDef quarCls fill:#FFF7ED,stroke:#EA580C,stroke-width:1.6px,color:#0F172A;
+    classDef rmaCls fill:#FEF2F2,stroke:#DC2626,stroke-width:1.8px,color:#0F172A;
+    classDef retCls fill:#F1F5F9,stroke:#64748B,stroke-width:1.6px,stroke-dasharray:5 3,color:#334155;
+
+    class Inv invCls;
+    class Prov provCls;
+    class Ready readyCls;
+    class Drain drainCls;
+    class Quar quarCls;
+    class RMA rmaCls;
+    class Ret retCls;
+
+    style ActivePool fill:#F8FAFC,stroke:#94A3B8,stroke-width:1.5px,stroke-dasharray:6 4,color:#334155;
+
+    linkStyle 0 stroke:#D97706,stroke-width:1.6px,color:#B45309
+    linkStyle 1 stroke:#059669,stroke-width:1.6px,color:#047857
+    linkStyle 2 stroke:#EA580C,stroke-width:1.8px,color:#C2410C
+    linkStyle 3 stroke:#DC2626,stroke-width:1.8px,color:#B91C1C
+    linkStyle 4 stroke:#DC2626,stroke-width:1.8px,stroke-dasharray:6 4,color:#DC2626
+    linkStyle 5 stroke:#2563EB,stroke-width:2.2px,color:#1D4ED8
+    linkStyle 6 stroke:#059669,stroke-width:2.4px,color:#047857
+    linkStyle 7 stroke:#2563EB,stroke-width:2.4px,color:#1D4ED8
+    linkStyle 8 stroke:#64748B,stroke-width:1.5px,color:#475569
+    linkStyle 9 stroke:#64748B,stroke-width:1.5px,color:#475569
 ```
 
 在工程落地上，该状态机严守**三条生产防呆铁律**：
@@ -179,16 +221,16 @@ stateDiagram-v2
 
 ![三池动态划拨与切卡规格四步原子编排：展示训练、推理、混部三池与整卡、MIG、HAMi软切卡正交矩阵及活跃进程重置MIG死锁风险，拆解封锁零负载校验、排他切卡标签下发、180秒硬件调谐回执与池污点换挡解锁四步SSA事务](<assets/智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环/image-4.webp>)
 
-在[训推一体资源池混部架构设计](/ai/thousand-gpu-cluster/unified-training-inference-pool-taint-and-affinity-design)与`4.3`节`GPU`虚拟化切分系列篇章中，我们确立了**训练专属池（`training`）、推理专属池（`inference`）、弹性潮汐混部池（`hybrid`）**三池污点隔离模型，以及**整卡独占（`full`）、硬件物理拆卡（`mig`）、用户态软切卡（`hami-vgpu`）**三种单机资源供给形态。
+在[训推一体资源池混部架构设计](/ai/thousand-gpu-cluster/unified-training-inference-pool-taint-and-affinity-design)与[GPU虚拟化切分与动态资源分配](/ai/thousand-gpu-cluster/cloud-native-infrastructure/gpu-virtualization-and-dra)系列篇章中，我们确立了**训练专属池（`training`）、推理专属池（`inference`）、弹性潮汐混部池（`hybrid`）**三池污点隔离模型，以及**整卡独占（`full`）、硬件物理拆卡（`mig`）、用户态软切卡（`hami-vgpu`）**三种单机资源供给形态。
 
 在平台日常运营中，随着大模型研发进入冲刺期或线上大促推理扩容，管理员经常需要在控制台成批调整节点池归属与切卡规格。由于开启或变更`NVIDIA MIG`档位需要重置`GPU`引擎（若卡上仍有运行中的`CUDA`进程或残留`NVML`句柄会导致切换失败甚至节点假死），大仓`node/pool`模块将池化与切卡变更封装为**四步原子安全编排事务**：
 
 | 编排步骤 | 控制面自动化核验与声明式调谐动作 | 异常拦截与回滚保障 |
 | :---: | :--- | :--- |
-| **第一步：封锁与零活跃占卡核验** | 先对目标节点执行`Cordon`并注入临时变更锁污点`ai.platform/reconfiguring=true:NoSchedule`；通过控制面裁剪版`Informer`实时核验节点上所有非`DaemonSet`业务`Pod`的占卡数为`0` | 若仍存在运行中的训练或推理`Pod`，自动转入`Draining`等待排空（长训节点默认拒绝强制驱逐并提示管理员更换空闲机器） |
-| **第二步：切卡引擎排他标签切换** | 按目标池切卡模式清理旧标签并原子打上排他驱动标签：<br/>• 切`MIG`池：设置`nvidia.com/mig.config=<profile>`并标记禁用`HAMi`调度；<br/>• 切`HAMi`软切卡池：若原为`MIG`则先置`all-disabled`还原整卡，再打上`gpu=on`开启`HAMi`接管；<br/>• 切整卡训练池：确保`MIG`关闭且移除软切卡标签 | 绝不允许同一台宿主机同时开启`HAMi`软劫持与底层硬件重配，彻底杜绝双层虚拟化冲突 |
-| **第三步：阻塞校验硬件重配回执** | 若涉及`MIG`档位变更，后台调谐协程通过`Informer`监听节点标签回执，阻塞等待`GPU Operator MIG Manager`上报`nvidia.com/mig.config.state=success`且可分配资源容量刷新就绪 | 若超时（如`180s`）或返回`failed`（常见于宿主机监控进程残留占用句柄），立即中止入池、保留封锁污点并推送排障告警 |
-| **第四步：切换三池污点并解锁入池** | 原子替换目标三池业务角色标签与专属污点（如`ai.platform/pool=inference:NoSchedule`），更新`CMDB`节点池账本（同步通知`5.8`节`FinOps`自下一`5`分钟时间桶起按新池记账），最后摘除临时`reconfiguring`锁并`Uncordon`放行 | 全程采用`Kubernetes Server-Side Apply`指定独立`fieldManager`管理平台专属标签与污点，绝不误覆盖`NFD`或网络组件维护的原生标签 |
+| <span style={{whiteSpace: 'nowrap'}}><strong>第一步：<br/>封锁与零活跃占卡核验</strong></span> | 先对目标节点执行`Cordon`并注入临时变更锁污点`ai.platform/reconfiguring=true:NoSchedule`；通过控制面裁剪版`Informer`实时核验节点上所有非`DaemonSet`业务`Pod`的占卡数为`0` | 若仍存在运行中的训练或推理`Pod`，自动转入`Draining`等待排空（长训节点默认拒绝强制驱逐并提示管理员更换空闲机器） |
+| <span style={{whiteSpace: 'nowrap'}}><strong>第二步：<br/>切卡引擎排他标签切换</strong></span> | 按目标池切卡模式清理旧标签并原子打上排他驱动标签：<br/>• 切`MIG`池：设置`nvidia.com/mig.config=<profile>`并标记禁用`HAMi`调度；<br/>• 切`HAMi`软切卡池：若原为`MIG`则先置`all-disabled`还原整卡，再打上`gpu=on`开启`HAMi`接管；<br/>• 切整卡训练池：确保`MIG`关闭且移除软切卡标签 | 绝不允许同一台宿主机同时开启`HAMi`软劫持与底层硬件重配，彻底杜绝双层虚拟化冲突 |
+| <span style={{whiteSpace: 'nowrap'}}><strong>第三步：<br/>阻塞校验硬件重配回执</strong></span> | 若涉及`MIG`档位变更，后台调谐协程通过`Informer`监听节点标签回执，阻塞等待`GPU Operator MIG Manager`上报`nvidia.com/mig.config.state=success`且可分配资源容量刷新就绪 | 若超时（如`180s`）或返回`failed`（常见于宿主机监控进程残留占用句柄），立即中止入池、保留封锁污点并推送排障告警 |
+| <span style={{whiteSpace: 'nowrap'}}><strong>第四步：<br/>切换三池污点并解锁入池</strong></span> | 原子替换目标三池业务角色标签与专属污点（如`ai.platform/pool=inference:NoSchedule`），更新`CMDB`节点池账本（同步通知`FinOps`平台自下一`5`分钟时间桶起按新池记账），最后摘除临时`reconfiguring`锁并`Uncordon`放行 | 全程采用`Kubernetes Server-Side Apply`指定独立`fieldManager`管理平台专属标签与污点，绝不误覆盖`NFD`或网络组件维护的原生标签 |
 
 ## 关键模块核心代码参考实现
 
@@ -367,10 +409,10 @@ func waitMIGReconcileSuccess(ctx context.Context, cli kubernetes.Interface, node
 
 ## 总结
 
-建设智算硬件资产台账（`CMDB`）与节点资源池管控平台，是将前序第三、四章底层硬件交付和云原生调度能力转化为**可审计、防误操、可核算的企业级算力底座管控面**的核心枢纽：
+建设智算硬件资产台账（`CMDB`）与节点资源池管控平台，是将底层物理硬件交付和云原生算力调度能力转化为**可审计、防误操、可核算的企业级算力底座管控面**的核心枢纽：
 
-1. **严守三权分立边界，筑牢五级硬件与拓扑唯一事实源**：将机房液冷、叶脊交换机、服务器批次`CapEx`折旧以及卡/光模块明细统一收口至大仓`cmdb`模块，同`5.4`节软件数字制品资产平台严格解耦，并通过`LLDP / IB`实测自动对账驱动`Volcano HyperNode`拓扑树零手工收敛。
-2. **以七态生命周期与双门禁守卫终结“带病入池”**：新装机默认携带阻断污点出生，`RMA`换件返修强制退回`Provisioning`重走拓扑对账与`DCGM / NCCL`复检双门禁，并同步联动`5.8`节`FinOps`在役折旧成本池边界。
+1. **严守三权分立边界，筑牢五级硬件与拓扑唯一事实源**：将机房液冷、叶脊交换机、服务器批次`CapEx`折旧以及卡/光模块明细统一收口至大仓`cmdb`模块，同软件数字制品资产平台严格解耦，并通过`LLDP / IB`实测自动对账驱动`Volcano HyperNode`拓扑树零手工收敛。
+2. **以七态生命周期与双门禁守卫终结“带病入池”**：新装机默认携带阻断污点出生，`RMA`换件返修强制退回`Provisioning`重走拓扑对账与`DCGM / NCCL`复检双门禁，并同步联动`FinOps`在役折旧成本池边界。
 3. **将三池划拨与异构切卡固化为四步原子编排事务**：基于零活跃占卡前置核验、临时锁污点、`MIG / HAMi`互斥标签切换回执确认与`Server-Side Apply`独立字段归属管理，彻底消除人工敲命令改池切卡引发的驱动死锁与生产误伤。
 
 ## 参考资料

@@ -30,7 +30,7 @@ last_update:
 
 ![大模型分布式训练范式分化与三大云原生组件选型：SPMD与MPMD负载特征及VolcanoJob、Kubeflow Trainer v2与KubeRay双引擎收敛格局](<assets/分布式训练组件选型与实践：Kubeflow Trainer与KubeRay后训练/image.webp>)
 
-在完成了[训练平台资源队列治理与多租户交互式开发工作台建设](/ai/thousand-gpu-cluster/multi-tenant-interactive-dev-workbench-jupyterhub-webide-and-ssh-gateway)之后，算法团队已经能够基于隔离的调试队列完成代码验证、环境镜像固化与小样本试跑。当训练规模从单机调试跃升至数十乃至上千张加速卡的正式作业时，平台底座首先需要解决的核心基础设施问题是：**在[`Kubernetes`](https://kubernetes.io/) + [`Volcano`](https://github.com/volcano-sh/volcano)云原生底座之上，究竟应当选用哪套分布式训练控制器来承载大模型全生命周期的训练负载**？
+在前面的文章中完成训练队列治理与交互式开发工作台建设之后，算法团队已经能够基于隔离的调试队列完成代码验证、环境镜像固化与小样本试跑。当训练规模从单机调试跃升至数十乃至上千张加速卡的正式作业时，平台底座首先需要解决的核心基础设施问题是：**在[`Kubernetes`](https://kubernetes.io/) + [`Volcano`](https://github.com/volcano-sh/volcano)云原生底座之上，究竟应当选用哪套分布式训练控制器来承载大模型全生命周期的训练负载**？
 
 在大模型技术演进中，集群承载的训练作业已明显分化为两类截然不同的计算范式：
 

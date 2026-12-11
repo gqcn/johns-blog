@@ -18,11 +18,14 @@ keywords:
     "Kubernetes",
     "云原生",
     "机器学习",
-    "高性能计算"
+    "高性能计算",
+    "NetworkPolicy",
+    "网络隔离",
+    "disable-network-policy"
   ]
-description: "深入解析Volcano Job Plugin的各种插件功能，包括SSH、SVC、Env等基础插件，以及TensorFlow、PyTorch、MPI、Ray等分布式框架插件。详细介绍每个插件的工作原理、配置参数、使用场景和实践示例，帮助用户构建高效的分布式计算和机器学习工作负载。"
+description: "多机分布式训练在Kubernetes上配置繁琐，易遇通信与隔离问题。拆解Volcano Job的SSH、SVC、Env及PyTorch、TensorFlow、MPI、Ray插件原理与参数，详解默认NetworkPolicy跨任务隔离控制。"
 last_update:
-  date: "2026-09-18"
+  date: "2026-12-11"
 ---
 
 本文详细介绍`Volcano Job`中的`Plugin`机制及各个插件的配置和使用方法。关于`Job`的基础介绍，请参考 [Volcano Job详解](./3600-Volcano%20Job详解.md)。
@@ -225,16 +228,198 @@ ssh mpi-job-mpiworker-0
    - 为每个`Task`注入`VC_{TaskName}_HOSTS`环境变量（包含该`Task`所有`Pod`的域名）
    - 为每个`Task`注入`VC_{TaskName}_NUM`环境变量（包含该`Task`的副本数量）
 
-5. **NetworkPolicy创建**（可选）：
-   - 默认创建`NetworkPolicy`，允许`Job`内部的`Pod`相互通信
-   - 可通过参数禁用
+5. **NetworkPolicy创建**（默认开启）：
+   - 默认创建与`Job`同名的`Ingress`类型`NetworkPolicy`，**仅允许同一`Job`内部的`Pod`相互通信，同时禁止跨任务及其他外部`Pod`的入站访问**
+   - 可通过`--disable-network-policy=true`参数禁用自动创建
 
 #### 配置参数
 
 | 参数名 | 类型 | 默认值 | 必需 | 说明 | 示例 |
 |--------|------|--------|------|------|------|
 | `publish-not-ready-addresses` | `bool` | `false` | 否 | 是否发布未就绪的`Pod`地址 | `--publish-not-ready-addresses=true` |
-| `disable-network-policy` | `bool` | `false` | 否 | 是否禁用`NetworkPolicy` | `--disable-network-policy=true` |
+| `disable-network-policy` | `bool` | `false` | 否 | 是否禁用默认`Ingress NetworkPolicy`创建 | `--disable-network-policy=true` |
+| `inject-hosts-env` | `bool` | `true` | 否 | 是否向容器注入`VC_{TaskName}_HOSTS`和`VC_{TaskName}_NUM`环境变量（关闭后仍可通过`/etc/volcano/`挂载文件读取，避免`Task`过多导致环境变量超限） | `--inject-hosts-env=false` |
+
+#### 默认NetworkPolicy隔离机制与跨任务访问控制
+
+在生产环境使用`Volcano Job`时，一个高频遇到的网络问题是：**不同`Volcano Job`之间的`Pod`无法互相访问，或者集群内其他普通`Pod`、监控系统无法访问`Volcano Job`的`Pod`与`Service`**。这一现象正是源于`SVC Plugin`默认创建的`NetworkPolicy`。
+
+##### 触发条件与隐式生效路径
+
+需要明确的是，不配置任何`plugins`的裸`Volcano Job`本身并不会生成`NetworkPolicy`。但只要满足以下任一条件，[`Volcano`](https://github.com/volcano-sh/volcano)就会在`Job`初始化阶段（[`pkg/controllers/job/plugins/svc/svc.go`](https://github.com/volcano-sh/volcano/blob/master/pkg/controllers/job/plugins/svc/svc.go)的`OnJobAdd`）自动创建一条与`Job`同名的`NetworkPolicy`：
+
+1. **显式启用`SVC Plugin`**：在`spec.plugins`中配置了`svc: []`，且未传入`--disable-network-policy=true`（该参数默认值为`false`）。
+2. **隐式自动注入`SVC Plugin`**：在`spec.plugins`中启用了`pytorch`、`tensorflow`、`mpi`或`ray`等分布式框架插件。即使`YAML`中未显式声明`svc`，`vc-webhook-manager`也会在准入变更阶段（[`pkg/webhooks/admission/jobs/mutate/mutate_job.go`](https://github.com/volcano-sh/volcano/blob/master/pkg/webhooks/admission/jobs/mutate/mutate_job.go)的`patchDefaultPlugins`）自动补齐`svc: []`，从而在用户无感知的情况下触发`NetworkPolicy`创建。
+
+##### 自动生成的NetworkPolicy规则解析
+
+当`SVC Plugin`执行`createNetworkPolicyIfNotExist`时，会为`Job`生成如下结构的`NetworkPolicy`（通过`ownerReferences`归属到该`Job`，随`Job`删除而自动清理）：
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: <job-name>
+  namespace: <job-namespace>
+  ownerReferences:
+    - apiVersion: batch.volcano.sh/v1alpha1
+      kind: Job
+      name: <job-name>
+      controller: true
+      blockOwnerDeletion: true
+spec:
+  podSelector:
+    matchLabels:
+      volcano.sh/job-name: <job-name>
+      volcano.sh/job-namespace: <job-namespace>
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              volcano.sh/job-name: <job-name>
+              volcano.sh/job-namespace: <job-namespace>
+```
+
+按照[`Kubernetes NetworkPolicy`](https://kubernetes.io/docs/concepts/services-networking/network-policies/)的白名单机制（详情可参考[Kubernetes NetworkPolicy](../../200-Kubernetes/3000-Kubernetes%20NetworkPolicy.md)），一旦某组`Pod`被包含`Ingress`类型的`NetworkPolicy`选中，所有**未命中放行规则**的入站流量都会被底层`CNI`直接丢弃。而上述规则的`ingress.from`仅放行携带相同`volcano.sh/job-name`和`volcano.sh/job-namespace`标签的来源`Pod`，因此实现了严格的**`Job`级入站网络隔离**：
+
+```mermaid
+flowchart LR
+    subgraph JobA["Volcano Job A（已自动创建同名 Ingress NetworkPolicy）"]
+        A1["Job A · Pod 0<br/>label: job-name=job-a"]
+        A2["Job A · Pod 1<br/>label: job-name=job-a"]
+        A1 <-->|"✅ 同 Job 内入站放行"| A2
+    end
+
+    subgraph External["Job A 外部工作负载与组件"]
+        B1["Volcano Job B · Pod<br/>label: job-name=job-b"]
+        C1["普通 Pod / 客户端 Pod<br/>如 Ray Submitter"]
+        M1["Prometheus / Ingress<br/>监控采集与代理入口"]
+        DNS["CoreDNS / 对象存储<br/>外部或无入站限制服务"]
+    end
+
+    B1 -.->|"❌ 跨任务入站被拦截"| A1
+    C1 -.->|"❌ 外部入站被拦截"| A1
+    M1 -.->|"❌ 抓取与代理被拦截"| A2
+    A2 -->|"✅ Egress 出站不受限"| DNS
+```
+
+##### 流量访问边界与常见踩坑点
+
+这条默认`NetworkPolicy`的实际作用范围如下表所示：
+
+| 通信方向与场景 | 访问结果 | 原因说明 |
+| :--- | :---: | :--- |
+| 同一`Volcano Job`内部`Pod`之间互访（如`master`与`worker`、`ps`与`worker`） | ✅ 允许 | 来源`Pod`同时匹配相同的`volcano.sh/job-name`和`volcano.sh/job-namespace`标签 |
+| 本`Job`内`Pod`主动向外发起出站请求（访问`CoreDNS`、`APIServer`、对象存储等） | ✅ 允许 | 默认策略`policyTypes`仅包含`Ingress`，不含`Egress`，不限制出站方向 |
+| **不同`Volcano Job`之间的`Pod`互访**（跨任务通信，含通过`Service`访问） | ❌ 禁止 | 来源`Pod`的`volcano.sh/job-name`与目标`Job`不一致，流量到达目标`Pod`时被其`Ingress`策略拦截（表现为连接超时） |
+| 同命名空间或跨命名空间的普通`Pod`/`Deployment`访问该`Job`（如独立提交`Pod`访问`Ray Head Service`） | ❌ 禁止 | 即使经过`ClusterIP Service`转发，流量到达后端`Pod`后仍需经过`Ingress NetworkPolicy`校验 |
+| `Prometheus`指标采集、`Ingress Controller`或开发平台代理访问`Job`暴露的`WebUI`（如`Ray Dashboard`、`TensorBoard`） | ❌ 禁止 | 采集器与网关`Pod`不具备目标`Job`的标签，入站请求会被直接丢弃 |
+
+:::warning 排查常见陷阱：“测试环境正常，生产环境超时”
+1. **底层`CNI`支持差异**：`NetworkPolicy`策略的实际拦截依赖底层主`CNI`插件实现。如果开发或测试集群使用的是[`Flannel`](https://github.com/flannel-io/flannel)或`Kind`默认的`kindnet`等不支持`NetworkPolicy`的网络插件，尽管`NetworkPolicy`对象已经创建，但流量不会被拦截；一旦迁移到启用[`Calico`](https://github.com/projectcalico/calico)或[`Cilium`](https://github.com/cilium/cilium)的生产集群，跨任务与外部入站访问就会立刻超时。
+2. **网络平面例外**：若`Pod`启用了`hostNetwork: true`，通常不受标准`Pod`级`NetworkPolicy`约束；在多平面网络（`Multus` + `RDMA`）场景中，`NetworkPolicy`主要作用于主`CNI`（`eth0`）平面，但分布式框架的初始化握手、服务发现与管理面接口通常均走`eth0`，仍会受此策略影响。
+:::
+
+##### 排查命令与解决方案
+
+遇到跨任务`Pod`连接超时时，可先检查集群中是否已为目标`Job`自动生成了同名`NetworkPolicy`：
+
+```bash
+# 查看为指定 Volcano Job 自动创建的 NetworkPolicy
+kubectl get networkpolicy -n <namespace> <job-name> -o yaml
+```
+
+根据业务安全诉求，通常有三种处理方案：
+
+**方案一：显式关闭默认`NetworkPolicy`（适合可信环境或需全面放开入站访问的场景）**
+
+在`Job`的`spec.plugins.svc`中传入`--disable-network-policy=true`。需要注意的是，**当使用`pytorch`、`tensorflow`、`mpi`、`ray`等框架插件时，也必须显式补写`svc`配置项**（只有当`spec.plugins`中不存在`svc`键时，`vc-webhook-manager`才会注入默认空数组`[]`，显式写明即可覆盖默认行为）：
+
+```yaml
+apiVersion: batch.volcano.sh/v1alpha1
+kind: Job
+metadata:
+  name: ray-cluster-job
+spec:
+  minAvailable: 3
+  schedulerName: volcano
+  plugins:
+    ray: []
+    # 显式覆盖默认 svc 参数，禁用自动创建 NetworkPolicy
+    svc: ["--disable-network-policy=true"]
+```
+
+> 注意：`SVC Plugin`的`OnJobUpdate`方法仅更新`ConfigMap`，不会根据更新后的插件参数删除已生成的`NetworkPolicy`。如果`Job`已经在运行中，需重建`Job`或临时手动执行`kubectl delete networkpolicy -n <namespace> <job-name>`清理旧策略。
+
+**方案二：保留默认策略，追加自定义放行`NetworkPolicy`（推荐多租户生产环境）**
+
+在`Kubernetes`中，多条选中同一组`Pod`的`NetworkPolicy`规则遵循**白名单并集（叠加）**原则。因此无需彻底关闭`Volcano`自带的任务级隔离，只需按照最小权限原则，额外创建一条`NetworkPolicy`精确放行所需的跨任务或外部流量即可：
+
+```yaml
+# 示例1：仅放行指定另一 Volcano Job（job-client）的 Pod 访问 job-server
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-job-client-to-job-server
+  namespace: default
+spec:
+  podSelector:
+    matchLabels:
+      volcano.sh/job-name: job-server
+      volcano.sh/job-namespace: default
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              volcano.sh/job-name: job-client
+              volcano.sh/job-namespace: default
+```
+
+```yaml
+# 示例2：放行 monitoring 命名空间的 Prometheus 采集指标，以及同命名空间指定客户端访问 Ray Head 端口
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-metrics-and-client-to-ray
+  namespace: default
+spec:
+  podSelector:
+    matchLabels:
+      volcano.sh/job-name: ray-cluster-job
+      volcano.sh/job-namespace: default
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 8080
+    - from:
+        - podSelector:
+            matchLabels:
+              app: ray-job-submitter
+      ports:
+        - protocol: TCP
+          port: 6379
+        - protocol: TCP
+          port: 8265
+        - protocol: TCP
+          port: 10001
+```
+
+**方案三：平台编排层统一策略治理**
+
+对于自建多租户`AI`训推平台，建议在作业模板渲染层按工作负载类型统一治理：常规单任务离线训练作业保留默认`NetworkPolicy`隔离以防止多租户横向越权；需要跨任务协同、外部`WebUI`代理或独立客户端提交的作业（如`Ray Cluster`、在线评测服务），则统一自动注入`--disable-network-policy=true`或伴生生成精细化的放行`NetworkPolicy`。
 
 #### 使用场景
 
@@ -339,6 +524,7 @@ kubectl exec tensorflow-dist-mnist-ps-0 -- cat /etc/volcano/worker.host
 2. 环境变量中的`Task`名称会自动转换：将`-`替换为`_`，并转换为大写
 3. 当`Pod`重建时，`FQDN`保持不变，但`IP`地址会改变
 4. `publish-not-ready-addresses`设置为`true`时，即使`Pod`未就绪也会发布其地址，适合需要提前建立连接的场景
+5. `disable-network-policy`默认为`false`，在支持`NetworkPolicy`的`CNI`（如`Calico`、`Cilium`）环境中会自动禁止跨任务及外部入站访问；若业务需跨`Job`通信、暴露`WebUI`或允许监控采集，请结合前文方案禁用默认策略或追加放行`NetworkPolicy`
 
 
 
@@ -594,7 +780,7 @@ kubectl exec pytorch-job-worker-1 -- env | grep -E "MASTER|WORLD|RANK"
 
 #### 注意事项
 
-1. 插件会自动启用`SVC Plugin`，确保主节点地址可以被解析
+1. 插件会自动启用`SVC Plugin`，确保主节点地址可以被解析；同时会默认创建`Ingress NetworkPolicy`禁止跨任务及外部入站访问，如需跨`Job`通信或指标采集，请显式配置`svc: ["--disable-network-policy=true"]`或追加放行策略
 2. `WORLD_SIZE`包含`master`和所有`worker`的总数
 3. `RANK`分配：`master`为`0`，`worker`从`1`开始递增
 4. 确保防火墙规则允许指定端口的通信
@@ -730,7 +916,7 @@ kubectl exec tensorflow-training-worker-0 -- env | grep TF_CONFIG
 #### 注意事项
 
 1. 对于单`Pod`的`TensorFlow Job`（`replicas=1`），不会生成`TF_CONFIG`
-2. 插件会自动启用`SVC Plugin`功能，确保域名解析正常工作
+2. 插件会自动启用`SVC Plugin`功能，确保域名解析正常工作；同时会默认创建`Ingress NetworkPolicy`禁止跨任务及外部入站访问，如需跨`Job`访问请按需调整`svc`插件参数或追加放行策略
 3. 任务名称必须与参数中配置的名称匹配，否则不会包含在`TF_CONFIG`中
 4. 确保容器中的`TensorFlow`版本支持通过`TF_CONFIG`进行分布式配置
 
@@ -832,7 +1018,7 @@ kubectl logs lm-mpi-job-mpimaster-0
 
 #### 注意事项
 
-1. 插件会自动启用`SSH Plugin`和`SVC Plugin`，无需手动配置
+1. 插件会自动启用`SSH Plugin`和`SVC Plugin`，无需手动配置；注意`SVC Plugin`默认会创建`Ingress NetworkPolicy`限制跨任务入站访问，如需外部或跨`Job`访问请显式覆盖`svc`参数或追加放行策略
 2. 确保容器镜像中安装了`MPI`运行时环境和`sshd`服务
 3. `MPI_HOST`只在`master` Pod中注入，包含所有`worker`的域名列表
 4. 如果使用`gang`插件，确保`minAvailable`等于`worker`的`replicas`数量
@@ -958,8 +1144,19 @@ print(ray.get(hello.remote()))
 
 1. 插件会自动启用`SVC Plugin`，确保节点间通信正常
 2. `Ray Plugin`基于`Ray CLI`，需要使用官方或兼容的`Ray`容器镜像
-3. 通过`Service`可以从集群外部访问`Ray Dashboard`和提交任务
+3. 通过`Service`可以从集群内其他`Pod`或经网关访问`Ray Dashboard`和提交任务，但**在支持`NetworkPolicy`的`CNI`集群中，自动启用的`SVC Plugin`默认会拦截非本`Job`的入站流量**；如需使用独立客户端`Pod`提交任务或通过`Ingress`代理访问`Dashboard`，务必显式配置`svc: ["--disable-network-policy=true"]`或额外创建放行`NetworkPolicy`
 4. 插件自动配置`ray start`命令，无需在容器`command`中手动指定
 5. 确保`Head`节点有足够的资源，因为它承担集群管理职责
+
+## 参考资料
+
+- [Volcano Official Repository](https://github.com/volcano-sh/volcano)
+- [Volcano User Guide: How to Use SVC Plugin](https://github.com/volcano-sh/volcano/blob/master/docs/user-guide/how_to_use_svc_plugin.md)
+- [Volcano Source Code: SVC Plugin Implementation (svc.go)](https://github.com/volcano-sh/volcano/blob/master/pkg/controllers/job/plugins/svc/svc.go)
+- [Volcano Source Code: Job Mutating Webhook (mutate_job.go)](https://github.com/volcano-sh/volcano/blob/master/pkg/webhooks/admission/jobs/mutate/mutate_job.go)
+- [Kubernetes Official Documentation: Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/)
+- [Project Calico](https://github.com/projectcalico/calico)
+- [Cilium](https://github.com/cilium/cilium)
+- [Flannel](https://github.com/flannel-io/flannel)
 
 
