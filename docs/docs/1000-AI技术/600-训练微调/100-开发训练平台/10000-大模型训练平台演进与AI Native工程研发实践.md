@@ -54,7 +54,7 @@ last_update:
 
 - **异构硬件层**：覆盖`H200`、`H800`、`A800`等主流智算节点，机内依靠`NVLink`/`NVSwitch`支撑张量并行，机间依托`InfiniBand`/`RoCEv2`支撑数据与流水线并行，配合高性能存储（`XSky`）与本地`NVMe`缓存承载语料及断点（`Checkpoint`）。
 - **云原生编排与可观测底座层**：以[`Kubernetes`](https://github.com/kubernetes/kubernetes)与[`containerd`](https://github.com/containerd/containerd)管理容器生命周期，由[`Volcano`](https://github.com/volcano-sh/volcano)提供成组批调度（`Gang Scheduling`）与队列配额，通过[`DCGM Exporter`](https://github.com/NVIDIA/dcgm-exporter)、[`Prometheus`](https://github.com/prometheus/prometheus)、[`Thanos`](https://github.com/thanos-io/thanos)、[`Grafana`](https://github.com/grafana/grafana)与[`Elasticsearch`](https://github.com/elastic/elasticsearch)采集单卡指标与日志。
-- **训推一体业务控制面层**：横向提供多租户权限、队列配额与算力账单（`FinOps`），纵向串联上游数据资产、**开发训练平台（`HPC2.0`）**、模型评测与下游在线推理平台。
+- **训推一体业务控制面层**：横向提供多租户权限、队列配额与算力账单（`FinOps`），纵向串联上游数据资产、**开发训练平台（`HPC2.0`）**、模型评测与下游在线推理平台（以[`SGLang`](https://github.com/sgl-project/sglang)为主）。
 - **算法框架与交互层**：通过`Web`控制台、`CLI`与`AI Agent Skill`，承接[`PyTorch`](https://github.com/pytorch/pytorch)、[`Megatron-LM`](https://github.com/NVIDIA/Megatron-LM)、[`DeepSpeed`](https://github.com/microsoft/DeepSpeed)、[`ms-swift`](https://github.com/modelscope/ms-swift)、[`LLaMA-Factory`](https://github.com/hiyouga/LLaMA-Factory)及[`verl`](https://github.com/volcengine/verl)工作负载。
 
 ### 训练平台的核心定位与边界
@@ -67,11 +67,11 @@ last_update:
 
 ## 从HPC1.0到HPC2.0的演进动因
 
-![HPC1.0五大核心痛点出发点向HPC2.0统一云原生训推底座、无感迁移与极简控制面的架构演进对比](<assets/大模型训练平台演进与AI Native工程研发实践/image-2.webp>)
-
 ### HPC1.0暴露的五大核心痛点
 
 初代平台`HPC1.0`基于[`OpenSCOW`](https://github.com/PKUHPC/OpenSCOW) + [`Slurm`](https://github.com/SchedMD/slurm) + [`Apptainer`](https://github.com/apptainer/apptainer)构建。随着大模型预训练与多团队微调规模扩大，旧体系集中暴露出五大痛点，也成为研发`HPC2.0`的直接出发点：
+
+![HPC1.0在故障归因断链、训推双栈割裂、缺失AI Agent入口、缺少任务粒度资源与业务检测及告警未闭环五大核心痛点与111起训练中断根因分布](<assets/大模型训练平台演进与AI Native工程研发实践/image-8.webp>)
 
 - **缺少`AI Agent`一等操作面**：算法工程师已在终端广泛使用`Claude Code`、`Codex`等智能体，但旧平台缺少标准化`CLI`契约、结构化输出与配套`Skill`，智能体无法安全介入配额核对、预检提交与排障。
 - **缺少任务粒度的检测（不仅是资源指标，也包含业务指标）**：既缺乏单卡级空转与低利用计量（开发机长期空占显卡、部分作业“申`16`卡用`8`卡”却无账单，集群有效利用率每提升`10%`即可节约数百万投入），也缺乏与训练作业联动的`Loss`/步进等业务实验指标观测。
@@ -81,20 +81,26 @@ last_update:
 
 ### 设计HPC2.0的三大重点考量
 
+![设计HPC2.0统一云原生训推底座、贴合一线习惯无感迁入及3人精锐团队克制做减法聚焦高可靠底座调度、细粒度监控治理与故障归因、低门槛易用与AI Agent一等入口及业务智能自动化四大方向的三大考量](<assets/大模型训练平台演进与AI Native工程研发实践/image-9.webp>)
+
 1. **统一云原生底座，顺应训推一体大方向**：
    全面对比独立`Slurm`、`K8s + Slurm`双轨混合、`Slurm on K8s`嵌套与纯`Kubernetes + Volcano`四条路线后，果断放弃高维护成本的双轨与叠床架屋方案，统一至**`Kubernetes + Volcano`单一底座**。按「机房 × 卡型 × `IB`」正交划分资源池，启用`Gang`整组原子调度、`MostAllocated`整卡紧凑装箱，并将`P0~P3`四级优先级全部锁定为**`PreemptionPolicy: Never`（非抢占）**，绝不中途强杀在跑长训任务。
 2. **切忌闭门造车，贴合一线习惯实现无感迁移**：
    深度访谈一线算法与`SRE`，在平台`CLI`中对齐`squeue`/`sinfo`高频操作直觉设计活跃作业列表（`--active`）与队列节点上限查询（`queue nodes`）；统一`/data/hpc/home`与`/share`双路径共享盘挂载，容器全面禁`root`并基于`LDAP`/`AD`域控确定性推导`POSIX UID/GID`，实现**存量训练脚本零行代码修改平滑迁入**。
 3. **有限资源下克制做减法，聚焦高杠杆价值**：
-   `3`名研发不重造上下游轮子、不二开重型开源全家桶、不引入`Redis`或消息队列等额外中间件——采用[`Go`](https://github.com/golang/go) + [`React`](https://github.com/facebook/react)编译为内嵌前端的单二进制控制面服务，唯一依赖`MySQL 8.4`，把全部精力压强在**调度可靠性、硬件体检排障、大镜像秒级启动与`AI Agent`原生协同**四件核心大事上。
+   `3`名研发不重造上下游轮子、不二开重型开源全家桶、不堆砌非必要中间件——采用[`Go`](https://github.com/golang/go) + [`React`](https://github.com/facebook/react)编译为内嵌前端的单二进制控制面服务，唯一依赖`MySQL 8.4`，将有限精力压强在四大高杠杆方向上：
+   - **高可靠训推底座与调度**：夯实训推一体云原生底座，重点保障调度层的稳定性与高可靠；
+   - **细粒度监控治理与故障归因**：覆盖任务与单卡粒度的资源监控治理，实现故障自动识别与根因归因；
+   - **低门槛易用与`AI Agent`一等入口**：坚持用户友好、降低使用门槛，打造面向人机协同的`AI Agent`一等操作面；
+   - **`AI Agent`业务智能与自动化**：以`AI Agent`深度驱动预检、诊断、排障与运营闭环，推动平台业务智能化与自动化。
 
 ## 核心痛点破局与体验打磨
-
-![大模型训练平台第一性原理五大核心痛点破局方案及从0到1容易、从1到N持续打磨运营管理与任务管理体验的全景对比](<assets/大模型训练平台演进与AI Native工程研发实践/image-7.webp>)
 
 ### 第一性原理：五大痛点与破局设计
 
 回到用户、运维与平台治理三方的第一性原理诉求，`HPC2.0`针对上述五大痛点逐一落地了系统性解法：
+
+![HPC2.0针对五大痛点的第一性原理系统性破局方案，涵盖非特权OCI与共享盘SIF双格式秒级启动、AI Agent原生协同层及体检归因告警三大引擎](<assets/大模型训练平台演进与AI Native工程研发实践/image-10.webp>)
 
 | 痛点维度 | 核心痛点描述 | `HPC2.0`针对性架构设计 | 落地成效 |
 | :---: | :--- | :--- | :--- |
@@ -129,6 +135,8 @@ flowchart LR
 
 在`AI`辅助编码加持下，项目自`2026Q3`启动后**仅用数天就拉通了从`0`到`1`的全栈核心骨架**；但此后两个多月、`7`个版本的演进实践让我们深刻体会到：**从`0`到`1`把功能跑通并不难，从`1`到`N`把平台打磨成专业可靠、能自我进化的产品才是真正的难点**。这种差距集中体现在两个典型模块上：
 
+![HPC2.0从数天拉通0到1骨架到连续7个版本深耕1到N体验的演进曲线，及任务管理全生命周期与运营管理四阶飞轮打磨实践](<assets/大模型训练平台演进与AI Native工程研发实践/image-11.webp>)
+
 - **最易被忽略却至关重要的「运营管理」**：很多技术团队把核心功能上线就当成终点，往往忽略运营体系；但要让平台形成良性的飞轮循环，运营管理不可或缺——必须持续看清**资源和业务模块到底用得怎么样、用户的真实反馈是什么、行业正在往哪演进**，才能持续优化迭代。因此在`v1.0.0`至`v1.6.0`的演进中，我们几乎**每个版本都在不断完善运营能力**：从基础审计日志，到队列与团队卡时核算、单卡级`<10%`空转与`10%~30%`低利用排行、管理员统计报表，再到`Web / CLI / AI`小助手三端使用频率与确认转化漏斗，让每一次版本规划都有据可依。
 - **真正站在用户视角深耕的「任务管理」**：`0`到`1`只关心“能不能把任务提交进集群”，而`1`到`N`必须换位思考**算法工程师在提交前、运行中与出错时到底最关心什么**：
   - **提交前优化资源申请**：持续打磨`CLI Skill`与前置校验，自动引导先查队列单机物理上限再做`--dry-run`预检，并在提交瞬间硬拒绝单机永远放不下的超规请求，消除盲目死等；
@@ -139,11 +147,11 @@ flowchart LR
 
 为什么**仅`3`名研发人员、在无专职测试的配置下**，能在两个多月内高质量交付`15.4`万行`Go`代码、`6.3`万行前端代码与`3.7`万行`E2E`测试代码？关键不在于随性聊天的`Vibe Coding`，而在于践行`AI First`思维，从底层重构了**`Monorepo`大仓架构**与**`Harness`驾驭工程**。
 
-![AI Native全栈单仓Monorepo原子闭环与Agent等于Model加Harness的四大驾驭工程支柱架构](<assets/大模型训练平台演进与AI Native工程研发实践/image-3.webp>)
-
 ### 大仓工程 vs 微服务：AI时代的架构抉择
 
 针对企业控制面系统，`HPC2.0`彻底摒弃多仓微服务，将后端、`CLI`、前端、`OpenSpec`规格、本地仿真实验室与`E2E`测试统一收敛进单一`Monorepo`：
+
+![AI时代摒弃多仓微服务收敛单一Monorepo大仓实现单PR八步原子闭环、单二进制交付及四条防大泥球退化铁律的架构抉择](<assets/大模型训练平台演进与AI Native工程研发实践/image-12.webp>)
 
 1. **全栈上下文完整，单`PR`原子闭环**：多仓模式下契约、前后端与测试散落各处，`AI Agent`跨仓“失明”；在大仓中，单次`PR`即可在同一上下文内原子完成“规范 → 幂等`SQL` → `DAO`生成 → `API DTO` → `Service` → `CLI` → `React`页面 → [`Playwright`](https://github.com/microsoft/playwright)的`E2E`测试”。
 2. **零分布式事务负担与单二进制交付**：进程内显式`Go Interface`调用配合数据库事务强一致闭环；通过`Go embed.FS`内嵌前端构建为单二进制控制面服务，并配套无`.git`快照同步脚本适配隔离网部署。
@@ -157,6 +165,8 @@ flowchart LR
 
 正如`OpenAI`在[`Harness Engineering`](https://openai.com/index/harness-engineering/)实践中所揭示的：**`Agent = Model + Harness`**——工程师的核心职责已从手写业务代码转向构建约束环境与机械反馈护栏。`HPC2.0`在**写第一行产品业务代码前，便先行落盘了`38`个治理文件（近`5,000`行）**，构筑起四大`Harness`支柱：
 
+![Agent等于Model加Harness核心理念下，写第一行业务代码前先落盘38个治理文件构筑规则路由、OpenSpec规范驱动、确定性代码生成与20项团队Skills四大支柱](<assets/大模型训练平台演进与AI Native工程研发实践/image-13.webp>)
+
 - **两级渐进式规则路由（`AGENTS.md` + `8`份领域`Rules`）**：顶层`AGENTS.md`仅`132`行，作为轻量路由地图指向`.agents/rules/`下架构、接口契约、`Go`后端、数据库、前端视口、测试、`OpenSpec`与文档`8`份正交细则（共`533`行）。强制执行**“按命中域即时重读（禁凭记忆跳步）、无影响域显式留痕、修缺陷先报根因再改代码”**三条铁律，既避免巨型文件撑爆上下文，又杜绝跨会话失忆。
 - **[`OpenSpec`](https://github.com/Fission-AI/OpenSpec)规范驱动开发（`SDD`）与归档压缩**：固化`Explore`（只读探索）→ `Propose`（生成`proposal/design/specs/tasks`）→ `Apply`（小步实现）→ `Auto-Review` → `Archive`闭环；针对高频迭代累计的`109`个历史提案，通过自研归档聚合技能驱动`AI`精读压缩为**`31`个领域知识包**并同步沉淀**`58`份系统主规范**。
 - **确定性代码生成笼子**：只写幂等`SQL`与`api/`强类型`DTO`，通过`make dao`与`make ctrl`自动生成`38`张表的`150`个`DAO/DO/Entity`文件与控制器骨架，严禁手改生成层，从根源消除`ORM`映射幻觉。
@@ -164,11 +174,11 @@ flowchart LR
 
 ## 工程质量保障与人机协同测试边界
 
-![五维AI工程质量自动化门禁承接80%测试与20%研发人员真机边界走查的人机协同测试体系](<assets/大模型训练平台演进与AI Native工程研发实践/image-4.webp>)
-
 ### 五维AI工程质量保障体系
 
 在没有专职测试人员的情况下，为避免`AI`高速编码演变为“高速制造技术债”，团队构建了不依赖个人自律的**五维自动化质量防护网**：
+
+![无专职测试团队下覆盖规范驱动基线、契约隔离与编译、降噪静态检测、本地无卡仿真与高密度双层测试及双层独立Agent审查的五维自动化质量门禁](<assets/大模型训练平台演进与AI Native工程研发实践/image-14.webp>)
 
 | 质量维度 | 核心约束与工程门禁设计 | <span style={{whiteSpace: 'nowrap'}}><strong>解决的`AI`编码典型风险</strong></span> |
 | :---: | :--- | :--- |
@@ -184,6 +194,8 @@ flowchart LR
 
 但我们的结论同样坚定：**人工介入测试绝对不能省，永远不要让真实用户成为第一测试者**！正因为`AI`已经扛下了`80%`繁琐重复的回归测试，即便没有专职测试，研发人员自己站在真实用户视角走查一遍全流程与边界场景也十分轻松高效；而每一次人工走查，依然能揪出自动化测试难以触达的四类深层问题：
 
+![AI托底80%确定性回归与3名研发聚焦20%真机边界走查的人机协同冰山分工，及物理硬件鸿沟、跨步心智连贯度、极端并发竞态与交互品味四类深层盲区实证](<assets/大模型训练平台演进与AI Native工程研发实践/image-15.webp>)
+
 1. **仿真底座与真实异构硬件的物理鸿沟**：如嵌套`SIF`容器内`Triton`编译找不到无版本号`libcuda.so`软链、新版`DCGM`小写`hostname`导致历史曲线断流、内网纯`HTTP`域名触发浏览器剪贴板拦截，唯有真机实测才能暴露。
 2. **跨步骤长链路的心智连贯度**：单页`E2E`全绿，但人连贯走一遍才会发现“环境变量保存吞掉了`#`注释行”、“报错未自动滚动聚焦非法输入框”等交互割裂。
 3. **极端并发与异常边界状态**：如远端`Volcano Queue`被手动误删失步、日志长连接半开闪断、终端与网页同一秒并发改文件等异步竞态。
@@ -191,11 +203,11 @@ flowchart LR
 
 ## 运营飞轮与AI时代技术人角色重塑
 
-![数据驱动的平台良性运营四步飞轮与AI时代技术人员向全局型工程师的四维能力跃迁](<assets/大模型训练平台演进与AI Native工程研发实践/image-5.webp>)
-
 ### 数据驱动的平台良性运营飞轮
 
 代码上线不是结束，为了让平台持续进化，`HPC2.0`内置了“**量化度量 → 瓶颈洞察 → 一线倾听 → 敏捷迭代**”的闭环运营飞轮：
+
+![HPC2.0围绕量化度量、瓶颈洞察、一线倾听与敏捷迭代构建的四步自驱运营飞轮，及算力效能账单、Web/CLI/AI小助手三端漏斗与一线反馈纠偏三大支柱](<assets/大模型训练平台演进与AI Native工程研发实践/image-16.webp>)
 
 - **算力效能与空转排行账单**：按用户与团队统计卡时消耗、`GPU`平均利用率、`<10%`空转卡时与`10%~30%`低利用卡时排行，用客观数据支撑配额治理。
 - **`Web / CLI / AI小助手`三端漏斗追踪**：每日定时聚合区分「查看到达」与「关键写动作」，追踪各业务模块活跃度以及内置小助手的工具调用分布、二次确认卡弹出数与确认转化率。
@@ -204,6 +216,8 @@ flowchart LR
 ### AI时代技术人员的角色跃迁
 
 从`HPC2.0`的全周期实践可以清晰看到：当`AI`大幅拉平局部编码门槛后，**技术人员不能再局限于产品流水线上的单一环节，而必须具备端到端全局视野**：
+
+![AI拉平局部编码门槛下技术人员从流水线单点执行者向端到端全局系统架构师的范式跃迁，及向下架构、向前业务、向内AI工程与向后运营数据四维能力罗盘](<assets/大模型训练平台演进与AI Native工程研发实践/image-17.webp>)
 
 - **向下掌控全局架构**：贯通底层`GPU`/高速网/存储/容器原理与上层极简高可用控制面设计；
 - **向前深入业务痛点**：跳出技术自嗨，洞察用户真实摩擦并做出克制的产品取舍；
@@ -232,7 +246,7 @@ flowchart LR
 
 ### 面向后训练的全栈业务延伸
 
-- **异构多角色协同编排**：顺应微调与强化学习后训练（`RLHF`、`GRPO`、`RLVR`及多轮`Agentic RL`）趋势，支撑基于[`verl`](https://github.com/volcengine/verl)、[`OpenRLHF`](https://github.com/OpenRLHF/OpenRLHF)、[`TRL`](https://github.com/huggingface/trl)与[`KubeRay`](https://github.com/ray-project/kuberay)的多角色资源共置（`Actor`/`Reference`/`Reward`与[`vLLM`](https://github.com/vllm-project/vllm)采样引擎及安全代码沙箱联动）。
+- **异构多角色协同编排**：顺应微调与强化学习后训练（`RLHF`、`GRPO`、`RLVR`及多轮`Agentic RL`）趋势，支撑基于[`verl`](https://github.com/volcengine/verl)、[`OpenRLHF`](https://github.com/OpenRLHF/OpenRLHF)、[`TRL`](https://github.com/huggingface/trl)与[`KubeRay`](https://github.com/ray-project/kuberay)的多角色资源共置（`Actor`/`Reference`/`Reward`与[`SGLang`](https://github.com/sgl-project/sglang)/[`vLLM`](https://github.com/vllm-project/vllm)采样引擎及安全代码沙箱联动）。
 - **防奖励投机与端到端闭环**：实时追踪奖励分布、`KL`散度与策略熵防范奖励投机（`Reward Hacking`），并打通“后训练 → 三维评测门禁 → 标准化产物交付 → 在线推理回流”自动化流水线。
 
 ### 平台全域智能化与受控自治

@@ -743,11 +743,14 @@ async function ensureCreateImageAndAspect(cdp, aspect = '16:9') {
 
     const findVisibleItem = async (regexSource) => await cdp.eval(`(() => {
       const re = new RegExp(${JSON.stringify(regexSource)}, 'i');
-      const items = [...document.querySelectorAll('gem-menu-item, [role="menuitem"], [role="menuitemcheckbox"], button')];
-      const el = items.find(e => {
+      const isVisible = (e) => {
+        if (e.closest('.suggestion-container, bard-sidenav, side-navigation, mat-sidenav')) return false;
         const r = e.getBoundingClientRect();
-        return r.width > 0 && r.height > 0 && re.test((e.innerText || '').trim());
-      });
+        return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight && re.test((e.innerText || '').trim());
+      };
+      const menuItems = [...document.querySelectorAll('.cdk-overlay-container gem-menu-item, .cdk-overlay-container [role="menuitem"], .cdk-overlay-container [role="menuitemcheckbox"], gem-menu gem-menu-item, gem-menu [role="menuitem"], gem-menu [role="menuitemcheckbox"], [role="menu"] [role="menuitem"], [role="menu"] [role="menuitemcheckbox"]')];
+      const fallbackItems = [...document.querySelectorAll('gem-menu-item, [role="menuitem"], [role="menuitemcheckbox"], button')];
+      const el = menuItems.find(isVisible) || fallbackItems.find(isVisible);
       if (!el) return null;
       const r = el.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2, text: (el.innerText || '').trim() };
