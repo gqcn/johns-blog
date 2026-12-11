@@ -49,11 +49,13 @@ last_update:
 
 ## AI Infra架构与开发训练平台定位
 
+![智算中心异构硬件、云原生编排底座、训推一体控制面与算法框架四层全栈协同架构及HPC2.0开发训练平台核心枢纽定位](<assets/大模型开发训练平台演进与AI Native工程研发实践/image-1.webp>)
+
 ### 智算中心四层全栈架构全景
 
 企业级`AI Infra`由下至上可分为**异构硬件层、云原生编排与可观测底座层、训推一体业务控制面层、算法框架与交互层**四个协同层级：
 
-![智算中心异构硬件、云原生编排底座、训推一体控制面与算法框架四层全栈协同架构及HPC2.0开发训练平台核心枢纽定位](<assets/大模型开发训练平台演进与AI Native工程研发实践/image-1.webp>)
+
 
 - **异构硬件层**：覆盖`H200`、`H800`、`A800`等主流智算节点，机内依靠`NVLink`/`NVSwitch`支撑张量并行，机间依托`InfiniBand`/`RoCEv2`支撑数据与流水线并行，配合高性能存储（`XSky`）与本地`NVMe`缓存承载语料及断点（`Checkpoint`）。
 - **云原生编排与可观测底座层**：以[`Kubernetes`](https://github.com/kubernetes/kubernetes)与[`containerd`](https://github.com/containerd/containerd)管理容器生命周期，由[`Volcano`](https://github.com/volcano-sh/volcano)提供成组批调度（`Gang Scheduling`）与队列配额，通过[`DCGM Exporter`](https://github.com/NVIDIA/dcgm-exporter)、[`Prometheus`](https://github.com/prometheus/prometheus)、[`Thanos`](https://github.com/thanos-io/thanos)、[`Grafana`](https://github.com/grafana/grafana)与[`Elasticsearch`](https://github.com/elastic/elasticsearch)采集单卡指标与日志。
