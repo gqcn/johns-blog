@@ -14,6 +14,8 @@ import DocBreadcrumbs from '@theme/DocBreadcrumbs';
 import ContentVisibility from '@theme/ContentVisibility';
 import type {Props} from '@theme/DocItem/Layout';
 import StructuredData from '@site/src/components/StructuredData';
+import ColumnGeoButton from '@site/src/components/ColumnGeoButton';
+import {useDocColumnGeo} from '@site/src/components/ColumnGeoButton/useColumnGeo';
 import {
   resolveDocDates,
   useIsCategoryListPage,
@@ -69,6 +71,7 @@ function extractArticleSection(source: string): string {
 function DocSeoHead(): JSX.Element {
   const {metadata, frontMatter} = useDoc();
   const isCategoryList = useIsCategoryListPage(metadata.source);
+  const columnGeo = useDocColumnGeo(metadata.source, metadata.permalink);
 
   const isHidden = metadata.source.startsWith('@site/docs/hidden/');
   if (isHidden) {
@@ -82,6 +85,9 @@ function DocSeoHead(): JSX.Element {
   const permalink = normalizePermalink(metadata.permalink);
   const canonicalUrl = `${SITE_URL}${permalink}`;
   const markdownUrl = `${canonicalUrl}.md`;
+  const columnLlmsUrl = columnGeo
+    ? `${SITE_URL}${columnGeo.nearest.llmsPath}`
+    : null;
   const dates = resolveDocDates(frontMatter);
   const section = extractArticleSection(metadata.source);
   const keywords = normalizeKeywords(frontMatter.keywords);
@@ -99,6 +105,14 @@ function DocSeoHead(): JSX.Element {
           href={markdownUrl}
           title={`${metadata.title} (Markdown)`}
         />
+        {columnLlmsUrl && columnGeo && (
+          <link
+            rel="alternate"
+            type="text/plain"
+            href={columnLlmsUrl}
+            title={`${columnGeo.nearest.title} (LLMs Index)`}
+          />
+        )}
       </Head>
     );
   }
@@ -145,6 +159,14 @@ function DocSeoHead(): JSX.Element {
           href={markdownUrl}
           title={`${metadata.title} (Markdown)`}
         />
+        {columnLlmsUrl && columnGeo && (
+          <link
+            rel="alternate"
+            type="text/plain"
+            href={columnLlmsUrl}
+            title={`${columnGeo.nearest.title} (LLMs Index)`}
+          />
+        )}
         <meta property="og:type" content="article" />
         <meta property="article:section" content={section} />
         {dates.published && (
@@ -183,6 +205,8 @@ function useDocTOC() {
 export default function DocItemLayout({children}: Props): JSX.Element {
   const docTOC = useDocTOC();
   const {metadata} = useDoc();
+  const isCategoryList = useIsCategoryListPage(metadata.source);
+  const isHidden = metadata.source.startsWith('@site/docs/hidden/');
   const {collapsed, collapse, expand} = useDesktopTocCollapsed();
   const showDesktopToc = Boolean(docTOC.desktop) && !collapsed;
   const tocCollapsed = docTOC.canRender && collapsed;
@@ -201,7 +225,18 @@ export default function DocItemLayout({children}: Props): JSX.Element {
         <DocVersionBanner />
         <div className={styles.docItemContainer}>
           <article>
-            <DocBreadcrumbs />
+            {isCategoryList && !isHidden ? (
+              <div className={styles.categoryTopBar}>
+                <DocBreadcrumbs />
+                <ColumnGeoButton
+                  source={metadata.source}
+                  permalink={metadata.permalink}
+                  variant="pill"
+                />
+              </div>
+            ) : (
+              <DocBreadcrumbs />
+            )}
             <DocVersionBadge />
             {docTOC.mobile}
             <DocItemContent>{children}</DocItemContent>

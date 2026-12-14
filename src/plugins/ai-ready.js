@@ -88,6 +88,95 @@ const TOPIC_BUNDLES = [
   },
 ];
 
+/**
+ * 高频无独立引导页的二级目录映射表。
+ * 这些目录没有同名 .md / slug，显式映射为稳定的英文 slug 后，与带引导页的栏目一起
+ * 生成轻量级 `<slug>.llms.txt` 栏目索引。
+ * 注：避开已存在单篇文章的 slug（如 `/ai/training`、`/ai/observability`）。
+ */
+const EXTRA_COLUMN_LLMS_DEFS = [
+  {
+    dirRel: 'docs/docs/1000-AI技术/200-应用开发',
+    slug: '/ai/app-dev',
+    title: 'AI 应用开发',
+    shortLabel: '应用开发',
+    description:
+      '涵盖 AI Agents 认知架构、OpenClaw / Agent Sandbox、Prompt 工程、AI Coding 工具与工程管理实践',
+  },
+  {
+    dirRel: 'docs/docs/1000-AI技术/800-基础架构',
+    slug: '/ai/infra',
+    title: 'AI 基础架构',
+    shortLabel: '基础架构',
+    description:
+      '涵盖 RDMA/IB/RoCE 高速网络、NVIDIA GPU/CUDA/NCCL、算力调度与 GPU 虚拟化切分（vGPU / HAMi / MPS / MIG）',
+  },
+  {
+    dirRel: 'docs/docs/1000-AI技术/600-训练微调',
+    slug: '/ai/training-finetuning',
+    title: 'AI 训练微调',
+    shortLabel: '训练微调',
+    description:
+      '涵盖高性能计算与 Slurm、分布式训练平台、PyTorch 训练框架、Kubeflow Trainer、Ray 与实验跟踪',
+  },
+  {
+    dirRel: 'docs/docs/1000-AI技术/600-推理服务',
+    slug: '/ai/inference',
+    title: 'AI 推理服务',
+    shortLabel: '推理服务',
+    description:
+      '涵盖大模型推理引擎、AI 网关、PD 分离、KV Cache 与高并发分布式推理服务架构实践',
+  },
+  {
+    dirRel: 'docs/docs/1000-AI技术/700-模型开发',
+    slug: '/ai/model-dev',
+    title: 'AI 模型开发',
+    shortLabel: '模型开发',
+    description:
+      '涵盖 JupyterHub、VSCode 远程交互式模型开发环境搭建与多租户实践',
+  },
+  {
+    dirRel: 'docs/docs/1000-AI技术/850-可观测性',
+    slug: '/ai/ai-observability',
+    title: 'AI 可观测性',
+    shortLabel: '可观测性',
+    description:
+      '涵盖 GPU DCGM 指标采集、AI 集群硬件故障检测与巡检告警实践',
+  },
+  {
+    dirRel: 'docs/docs/2000-云原生/400-Volcano',
+    slug: '/cloud-native/volcano',
+    title: 'Volcano 调度',
+    shortLabel: 'Volcano',
+    description:
+      '涵盖 Volcano Queue/Job、Actions & Plugins、层级队列、拓扑感知调度与自定义插件扩展开发',
+  },
+  {
+    dirRel: 'docs/docs/2000-云原生/200-Kubernetes',
+    slug: '/cloud-native/kubernetes',
+    title: 'Kubernetes',
+    shortLabel: 'Kubernetes',
+    description:
+      '涵盖 Kubernetes 生产使用笔记、CRD/Operator 扩展开发与线上故障排查实践',
+  },
+  {
+    dirRel: 'docs/docs/2000-云原生/100-Container',
+    slug: '/cloud-native/container',
+    title: '容器技术 (Container)',
+    shortLabel: 'Container',
+    description:
+      '涵盖 Docker、containerd、镜像构建、容器运行时原理与权限安全实战',
+  },
+  {
+    dirRel: 'docs/docs/2000-云原生/300-Argo Workflow',
+    slug: '/cloud-native/argo-workflow',
+    title: 'Argo Workflow',
+    shortLabel: 'Argo Workflow',
+    description:
+      '涵盖 Argo Workflow 云原生工作流编排实战与常见问题排查',
+  },
+];
+
 function toPosix(filePath) {
   return filePath.split(path.sep).join('/').normalize('NFC');
 }
@@ -1040,6 +1129,364 @@ function buildLlmsTxt({allDocs, bundleSummaries}) {
   return `${lines.join('\n').trim()}\n`;
 }
 
+function isColumnLandingDoc(doc) {
+  if (doc.type !== 'doc' || !doc.relSource.startsWith('docs/docs/')) {
+    return false;
+  }
+  if (doc.isCategoryIndex) {
+    return true;
+  }
+  if (/<DocCardList\b|<MindMap\b/.test(doc.rawBody || '')) {
+    return true;
+  }
+  const dirBase = path.posix.basename(path.posix.dirname(doc.relSource));
+  const fileStem = path.posix.basename(
+    doc.relSource,
+    path.posix.extname(doc.relSource),
+  );
+  return fileStem === dirBase;
+}
+
+function collectColumnGeoEntries(docsList) {
+  const byDir = new Map();
+  const landingPermalinks = new Set();
+
+  // 1. Auto-discover all directories that own a landing page + slug
+  for (const doc of docsList) {
+    if (!isColumnLandingDoc(doc)) {
+      continue;
+    }
+    const dirRel = path.posix.dirname(doc.relSource);
+    if (!dirRel.startsWith('docs/docs/')) {
+      continue;
+    }
+    landingPermalinks.add(doc.permalink);
+    if (byDir.has(dirRel)) {
+      continue;
+    }
+    const dirBase = path.posix.basename(dirRel);
+    const shortLabel = stripNumberPrefix(dirBase) || doc.title;
+    const slug = normalizePermalink(doc.permalink);
+    byDir.set(dirRel, {
+      id: slug,
+      slug,
+      dirRel,
+      title: doc.title,
+      shortLabel:
+        slug === HOMEPAGE_COLUMN_HOME ? '专栏：AI Infra 千卡集群实战' : shortLabel,
+      description: doc.description || '',
+      llmsPath: `${slug}.llms.txt`,
+      llmsUrl: `${SITE_URL}${slug}.llms.txt`,
+      landingPermalink: slug,
+      landingDoc: doc,
+      hasOwnPage: true,
+      isPureCategoryIndex: doc.isCategoryIndex,
+      isThousandGpu: Boolean(doc.isThousandGpu),
+    });
+  }
+
+  // 2. Merge explicit high-frequency level-2 directories without landing pages
+  for (const def of EXTRA_COLUMN_LLMS_DEFS) {
+    const dirRel = toPosix(def.dirRel);
+    if (byDir.has(dirRel)) {
+      continue;
+    }
+    const prefix = `${dirRel}/`;
+    const hasAnyDoc = docsList.some((d) => d.relSource.startsWith(prefix));
+    if (!hasAnyDoc) {
+      continue;
+    }
+    const slug = normalizePermalink(def.slug);
+    byDir.set(dirRel, {
+      id: slug,
+      slug,
+      dirRel,
+      title: def.title,
+      shortLabel: def.shortLabel,
+      description: def.description || '',
+      llmsPath: `${slug}.llms.txt`,
+      llmsUrl: `${SITE_URL}${slug}.llms.txt`,
+      landingPermalink: null,
+      landingDoc: null,
+      hasOwnPage: false,
+      isPureCategoryIndex: false,
+      isThousandGpu: dirRel.includes(THOUSAND_GPU_DIR_MARKER),
+    });
+  }
+
+  const columns = [...byDir.values()].sort((a, b) =>
+    compareRelPaths(a.dirRel, b.dirRel),
+  );
+  const colById = new Map(columns.map((c) => [c.id, c]));
+
+  // 3. Link parent/child hierarchy & attach substantive articles
+  for (const col of columns) {
+    col.childIds = [];
+    let cur = path.posix.dirname(col.dirRel);
+    let parentId = null;
+    while (cur && cur !== '.' && cur !== 'docs/docs' && cur.startsWith('docs/docs/')) {
+      const parentCol = byDir.get(cur);
+      if (parentCol) {
+        parentId = parentCol.id;
+        break;
+      }
+      const next = path.posix.dirname(cur);
+      if (next === cur) {
+        break;
+      }
+      cur = next;
+    }
+    col.parentId = parentId;
+
+    const prefix = `${col.dirRel}/`;
+    col.articles = docsList.filter(
+      (d) =>
+        d.relSource.startsWith(prefix) && !landingPermalinks.has(d.permalink),
+    );
+    col.docCount = col.articles.length;
+    col.categoryPath = col.dirRel
+      .replace(/^docs\/docs\/?/, '')
+      .split('/')
+      .filter(Boolean)
+      .map(stripNumberPrefix);
+
+    let latestUpdated = null;
+    const bundleSet = new Set();
+    for (const art of col.articles) {
+      const d = art.updatedAt || art.publishedAt;
+      if (d && (!latestUpdated || d > latestUpdated)) {
+        latestUpdated = d;
+      }
+      if (art.topicBundle) {
+        bundleSet.add(art.topicBundle);
+      }
+    }
+    if (!latestUpdated && col.landingDoc) {
+      latestUpdated =
+        col.landingDoc.updatedAt || col.landingDoc.publishedAt || null;
+    }
+    col.latestUpdated = latestUpdated;
+    col.topicBundles = [...bundleSet];
+    col.firstDocPermalink = col.articles[0]?.permalink || col.landingPermalink || null;
+  }
+
+  for (const col of columns) {
+    if (col.parentId && colById.has(col.parentId)) {
+      colById.get(col.parentId).childIds.push(col.id);
+    }
+  }
+  for (const col of columns) {
+    col.childIds.sort((aId, bId) =>
+      compareRelPaths(colById.get(aId).dirRel, colById.get(bId).dirRel),
+    );
+  }
+
+  return {columns, colById, colByDir: byDir};
+}
+
+function buildColumnGeoGlobalData(columnGeoState) {
+  const {columns, colByDir} = columnGeoState;
+  const columnsById = {};
+  const dirToColumnId = {};
+  const permalinkToColumnId = {};
+  const cardByParentAndLabel = {};
+
+  for (const col of columns) {
+    columnsById[col.id] = {
+      id: col.id,
+      slug: col.slug,
+      title: col.title,
+      shortLabel: col.shortLabel,
+      llmsPath: col.llmsPath,
+      landingPermalink: col.landingPermalink,
+      parentId: col.parentId,
+      childIds: col.childIds,
+      docCount: col.docCount,
+      hasOwnPage: col.hasOwnPage,
+      isThousandGpu: col.isThousandGpu,
+      dirRel: col.dirRel,
+    };
+    dirToColumnId[col.dirRel] = col.id;
+    if (col.landingPermalink) {
+      permalinkToColumnId[col.landingPermalink] = col.id;
+    }
+    const immediateParentDir = path.posix.dirname(col.dirRel);
+    const parentCol = colByDir.get(immediateParentDir);
+    if (parentCol) {
+      const dirLabel = stripNumberPrefix(path.posix.basename(col.dirRel));
+      cardByParentAndLabel[`${parentCol.id}::${dirLabel}`] = col.id;
+      if (col.shortLabel !== dirLabel) {
+        cardByParentAndLabel[`${parentCol.id}::${col.shortLabel}`] = col.id;
+      }
+    }
+  }
+
+  return {
+    columnsById,
+    dirToColumnId,
+    permalinkToColumnId,
+    cardByParentAndLabel,
+  };
+}
+
+function resolveDocNearestColumnId(doc, colByDir) {
+  if (!doc || doc.type !== 'doc' || !doc.relSource.startsWith('docs/docs/')) {
+    return null;
+  }
+  let cur = path.posix.dirname(doc.relSource);
+  while (cur && cur !== '.' && cur.startsWith('docs/docs/')) {
+    const col = colByDir.get(cur);
+    if (col) {
+      return col.id;
+    }
+    const next = path.posix.dirname(cur);
+    if (next === cur) {
+      break;
+    }
+    cur = next;
+  }
+  return null;
+}
+
+function buildColumnLlmsTxt(col, {colById, bundleById, getDocStats}) {
+  const stats = col.articles.map((doc) => ({doc, ...getDocStats(doc)}));
+  const totalTokens = stats.reduce((sum, s) => sum + s.estimatedTokens, 0);
+  const parentCol = col.parentId ? colById.get(col.parentId) : null;
+  const childCols = col.childIds.map((id) => colById.get(id)).filter(Boolean);
+
+  const lines = [`# ${SITE_TITLE} — ${col.title}`, ''];
+  if (col.description) {
+    lines.push(`> ${col.description}`, '');
+  }
+
+  lines.push('## 栏目元信息 (Column Metadata)', '');
+  lines.push(`- 栏目路径：${col.categoryPath.join(' / ')}`);
+  if (col.landingPermalink) {
+    lines.push(`- 栏目主页：${SITE_URL}${col.landingPermalink}`);
+    if (!col.isPureCategoryIndex) {
+      lines.push(`- 栏目导读 (Markdown)：${SITE_URL}${col.landingPermalink}.md`);
+    }
+  }
+  const updatedSuffix = col.latestUpdated
+    ? `，最近更新：${col.latestUpdated}`
+    : '';
+  lines.push(
+    `- 收录文章：${col.docCount} 篇（总计约 ${totalTokens.toLocaleString('en-US')} tokens${updatedSuffix}）`,
+  );
+  if (parentCol) {
+    lines.push(`- 上级栏目索引：[${parentCol.title}](${parentCol.llmsUrl})`);
+  }
+  lines.push(`- 全站总索引：${SITE_URL}/llms.txt`);
+
+  const relevantBundles = col.topicBundles
+    .map((id) => bundleById.get(id))
+    .filter(Boolean);
+  if (relevantBundles.length === 1) {
+    const b = relevantBundles[0];
+    lines.push(
+      `- 对应全文聚合包：[${b.title}](${b.url})（${b.docCount} 篇，${formatBytes(b.bytes)}）`,
+    );
+  } else if (relevantBundles.length > 1) {
+    const links = relevantBundles
+      .map((b) => `[${b.title}](${b.url})`)
+      .join(' / ');
+    lines.push(`- 相关全文聚合包：${links}`);
+  }
+  lines.push(
+    '- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。',
+  );
+  lines.push('');
+
+  if (childCols.length > 0) {
+    lines.push('## 子栏目索引 (Sub-Column Indexes)', '');
+    for (const child of childCols) {
+      const childTokens = child.articles.reduce(
+        (sum, d) => sum + getDocStats(d).estimatedTokens,
+        0,
+      );
+      const desc = child.description ? `：${child.description}` : '';
+      lines.push(
+        `- [${child.title}](${child.llmsUrl})（${child.docCount} 篇，约 ${childTokens.toLocaleString('en-US')} tokens）${desc}`,
+      );
+    }
+    lines.push('');
+  }
+
+  lines.push('## 收录文章 (Articles)', '');
+
+  // Group articles by relative subdirectory path inside this column
+  const colPrefix = `${col.dirRel}/`;
+  const groups = new Map();
+  for (const entry of stats) {
+    const relInside = entry.doc.relSource.slice(colPrefix.length);
+    const subDir = path.posix.dirname(relInside);
+    const groupKey = subDir === '.' ? '' : subDir;
+    if (!groups.has(groupKey)) {
+      groups.set(groupKey, []);
+    }
+    groups.get(groupKey).push(entry);
+  }
+
+  const orderedKeys = [...groups.keys()].sort((a, b) => {
+    if (a === '') {
+      return -1;
+    }
+    if (b === '') {
+      return 1;
+    }
+    return compareRelPaths(a, b);
+  });
+
+  const hasNamedGroups = orderedKeys.some((k) => k !== '');
+  for (const key of orderedKeys) {
+    if (hasNamedGroups) {
+      const headingLabel =
+        key === ''
+          ? '本栏目直属文章'
+          : key
+              .split('/')
+              .map(stripNumberPrefix)
+              .filter(Boolean)
+              .join(' / ');
+      lines.push(`### ${headingLabel}`, '');
+    }
+
+    for (const {doc, headings, estimatedTokens} of groups.get(key)) {
+      const metaBits = [];
+      const day = doc.updatedAt || doc.publishedAt;
+      if (day) {
+        metaBits.push(`更新：${day}`);
+      }
+      metaBits.push(`约 ${estimatedTokens.toLocaleString('en-US')} tokens`);
+      lines.push(
+        `- [${doc.title}](${doc.markdownUrl})（${metaBits.join('，')}）`,
+      );
+      if (doc.description) {
+        lines.push(`  - 摘要：${doc.description}`);
+      }
+      const h2List = headings
+        .filter((h) => h.level === 2)
+        .map((h) => h.text)
+        .filter(Boolean);
+      const outlineSource =
+        h2List.length > 0
+          ? h2List
+          : headings.map((h) => h.text).filter(Boolean);
+      if (outlineSource.length > 0) {
+        const capped = outlineSource.slice(0, 6);
+        const more = outlineSource.length > 6 ? ' 等' : '';
+        lines.push(`  - 核心章节：${capped.join(' | ')}${more}`);
+      }
+      if (doc.keywords && doc.keywords.length > 0) {
+        lines.push(`  - 关键词：${doc.keywords.slice(0, 8).join(', ')}`);
+      }
+    }
+    lines.push('');
+  }
+
+  return `${lines.join('\n').trim()}\n`;
+}
+
 function buildAtomFeed(articles, generatedAt) {
   const recent = articles.slice(0, 60);
   const latestUpdated =
@@ -1536,6 +1983,7 @@ function buildHomepageData({knowledgeGraph, docsList, blogList, feedDocs}) {
 function aiReadyPlugin(context) {
   const siteDir = context.siteDir;
   let collectedDocs = [];
+  let columnGeoState = null;
 
   function loadKnowledgeGraph() {
     const knowledgeGraphPath = path.join(
@@ -1629,6 +2077,33 @@ function aiReadyPlugin(context) {
                     } catch (err) {
                       console.error(
                         `[ai-ready] Dev markdown render failed for ${decodedPath}:`,
+                        err,
+                      );
+                    }
+                  }
+                }
+
+                // 1.5 Column GEO lightweight index `GET /<slug>.llms.txt` (live)
+                if (decodedPath.endsWith('.llms.txt') && columnGeoState) {
+                  const targetSlug = normalizePermalink(
+                    decodedPath.slice(0, -'.llms.txt'.length) || '/',
+                  );
+                  const matchedCol = columnGeoState.colById.get(targetSlug);
+                  if (matchedCol) {
+                    try {
+                      const body = buildColumnLlmsTxt(matchedCol, {
+                        colById: columnGeoState.colById,
+                        bundleById: new Map(),
+                        getDocStats: (doc) => ({
+                          headings: extractMarkdownHeadingsFallback(doc.rawBody),
+                          estimatedTokens: estimateTokens(doc.rawBody),
+                        }),
+                      });
+                      sendText('text/plain', body);
+                      return;
+                    } catch (err) {
+                      console.error(
+                        `[ai-ready] Dev column llms render failed for ${decodedPath}:`,
                         err,
                       );
                     }
@@ -1854,6 +2329,8 @@ function aiReadyPlugin(context) {
         }));
 
       const feedDocs = collectFeedDocs(docsList);
+      columnGeoState = collectColumnGeoEntries(docsList);
+      const columnGeo = buildColumnGeoGlobalData(columnGeoState);
       const homepage = buildHomepageData({
         knowledgeGraph: loadKnowledgeGraph(),
         docsList,
@@ -1885,6 +2362,7 @@ function aiReadyPlugin(context) {
         sectionCounts,
         recentArticles,
         homepage,
+        columnGeo,
       });
     },
 
@@ -1962,12 +2440,52 @@ function aiReadyPlugin(context) {
         });
       }
 
-      // 3. Emit `/llms.txt`
+      // 3. Emit `/llms.txt` (kept intact)
       const llmsTxt = buildLlmsTxt({
         allDocs: collectedDocs,
         bundleSummaries,
       });
       ensureWriteFile(path.join(outDir, 'llms.txt'), llmsTxt);
+
+      // 3.5 Emit per-column lightweight GEO indexes `/<slug>.llms.txt`
+      if (!columnGeoState) {
+        columnGeoState = collectColumnGeoEntries(
+          collectedDocs.filter((d) => d.type === 'doc'),
+        );
+      }
+      const bundleById = new Map(bundleSummaries.map((b) => [b.id, b]));
+      const columnIndexSummaries = [];
+      for (const col of columnGeoState.columns) {
+        const content = buildColumnLlmsTxt(col, {
+          colById: columnGeoState.colById,
+          bundleById,
+          getDocStats: (doc) => ({
+            headings: doc.headings || [],
+            estimatedTokens: doc.estimatedTokens || estimateTokens(doc.cleanBody || doc.rawBody),
+          }),
+        });
+        const relOut = `${col.slug.replace(/^\/+/, '')}.llms.txt`;
+        ensureWriteFile(path.join(outDir, relOut), content);
+        const totalTokens = col.articles.reduce(
+          (sum, d) => sum + (d.estimatedTokens || 0),
+          0,
+        );
+        columnIndexSummaries.push({
+          id: col.id,
+          title: col.title,
+          shortLabel: col.shortLabel,
+          description: col.description,
+          url: col.llmsUrl,
+          landingUrl: col.landingPermalink
+            ? `${SITE_URL}${col.landingPermalink}`
+            : null,
+          parentId: col.parentId,
+          childIds: col.childIds,
+          docCount: col.docCount,
+          estimatedTokens: totalTokens,
+          bytes: Buffer.byteLength(content, 'utf8'),
+        });
+      }
 
       // 4. Emit `/search-index.json` (v1.0 contract for Agents & future MCP/Skill)
       const searchIndex = {
@@ -1985,30 +2503,41 @@ function aiReadyPlugin(context) {
             'thousand-gpu-cluster': `${SITE_URL}${THOUSAND_GPU_KG_ENDPOINT}`,
           },
           topicBundles: bundleSummaries,
+          columnIndexes: columnIndexSummaries,
           generatedAt,
           totalDocuments: collectedDocs.length,
         },
-        documents: collectedDocs.map((doc) => ({
-          id: doc.id,
-          slug: doc.slug,
-          type: doc.type,
-          title: doc.title,
-          description: doc.description,
-          url: doc.url,
-          markdownUrl: doc.markdownUrl,
-          section: doc.section,
-          categoryPath: doc.categoryPath,
-          column: doc.column,
-          topicBundle: doc.topicBundle,
-          keywords: doc.keywords,
-          headings: doc.headings,
-          publishedAt: doc.publishedAt,
-          updatedAt: doc.updatedAt,
-          charCount: doc.charCount,
-          estimatedTokens: doc.estimatedTokens,
-          hasMermaid: doc.hasMermaid,
-          isCategoryIndex: doc.isCategoryIndex,
-        })),
+        documents: collectedDocs.map((doc) => {
+          const nearestColId = resolveDocNearestColumnId(
+            doc,
+            columnGeoState.colByDir,
+          );
+          const nearestCol = nearestColId
+            ? columnGeoState.colById.get(nearestColId)
+            : null;
+          return {
+            id: doc.id,
+            slug: doc.slug,
+            type: doc.type,
+            title: doc.title,
+            description: doc.description,
+            url: doc.url,
+            markdownUrl: doc.markdownUrl,
+            section: doc.section,
+            categoryPath: doc.categoryPath,
+            column: doc.column,
+            topicBundle: doc.topicBundle,
+            columnLlmsUrl: nearestCol ? nearestCol.llmsUrl : null,
+            keywords: doc.keywords,
+            headings: doc.headings,
+            publishedAt: doc.publishedAt,
+            updatedAt: doc.updatedAt,
+            charCount: doc.charCount,
+            estimatedTokens: doc.estimatedTokens,
+            hasMermaid: doc.hasMermaid,
+            isCategoryIndex: doc.isCategoryIndex,
+          };
+        }),
       };
       ensureWriteFile(
         path.join(outDir, 'search-index.json'),
@@ -2053,7 +2582,7 @@ function aiReadyPlugin(context) {
       );
 
       console.log(
-        `[ai-ready] Generated ${collectedDocs.length} .md files, /llms.txt, ${bundleSummaries.length} topic bundles, /search-index.json, /feed.xml, /feed.json, and knowledge graph JSON.`,
+        `[ai-ready] Generated ${collectedDocs.length} .md files, /llms.txt, ${bundleSummaries.length} topic bundles, ${columnIndexSummaries.length} column .llms.txt indexes, /search-index.json, /feed.xml, /feed.json, and knowledge graph JSON.`,
       );
     },
   };

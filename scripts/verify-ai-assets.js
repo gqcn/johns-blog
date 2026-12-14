@@ -186,6 +186,36 @@ function main() {
     assert(Boolean(f), `Topic bundle missing on disk: ${bundle.url}`);
   }
 
+  // Verify column-level lightweight `.llms.txt` indexes
+  const columnIndexes = searchIndex.site?.columnIndexes;
+  assert(
+    Array.isArray(columnIndexes) && columnIndexes.length >= 45,
+    `Expected >= 45 column .llms.txt indexes, got ${columnIndexes?.length}`,
+  );
+  let columnLlmsLinkCount = 0;
+  for (const colIdx of columnIndexes || []) {
+    assert(
+      typeof colIdx.url === 'string' && colIdx.url.endsWith('.llms.txt'),
+      `Invalid column index URL: ${colIdx.url}`,
+    );
+    const f = urlToBuildFile(colIdx.url);
+    assert(Boolean(f), `Column .llms.txt missing on disk: ${colIdx.url}`);
+    if (f) {
+      const content = fs.readFileSync(f, 'utf8');
+      assert(content.trim().length > 0, `Empty column index: ${colIdx.url}`);
+      assert(
+        !content.includes('================================================================================'),
+        `Column index unexpectedly contains full-text bundle separator: ${colIdx.url}`,
+      );
+      for (const m of content.matchAll(/\]\((https:\/\/johng\.cn[^)\s]+)\)/g)) {
+        columnLlmsLinkCount += 1;
+        if (!urlToBuildFile(m[1])) {
+          fail(`Broken internal link in ${colIdx.id}.llms.txt: ${m[1]}`);
+        }
+      }
+    }
+  }
+
   // 3. Verify all internal links in /llms.txt resolve on disk
   let llmsLinkCount = 0;
   for (const m of llmsTxt.matchAll(/\]\((https:\/\/johng\.cn[^)\s]+)\)/g)) {
@@ -223,6 +253,13 @@ function main() {
     }
   }
 
+  for (const colIdx of columnIndexes || []) {
+    const f = urlToBuildFile(colIdx.url);
+    if (f) {
+      checkNoLeak(`${colIdx.id}.llms.txt`, fs.readFileSync(f, 'utf8'));
+    }
+  }
+
   // Verify representative hidden HTML pages carry noindex and no .md alternate / copy button
   const hiddenSamples = [
     'hidden.html',
@@ -244,6 +281,14 @@ function main() {
     assert(
       !html.includes('data-copy-markdown-widget'),
       `Hidden page unexpectedly renders CopyMarkdownButton: build/${rel}`,
+    );
+    assert(
+      !html.includes('data-column-geo-widget'),
+      `Hidden page unexpectedly renders ColumnGeoButton: build/${rel}`,
+    );
+    assert(
+      !/\.llms\.txt/i.test(html),
+      `Hidden page unexpectedly exposes .llms.txt link: build/${rel}`,
     );
   }
 
@@ -313,6 +358,20 @@ function main() {
       /type=(?:"text\/markdown"|'text\/markdown'|text\/markdown)/i.test(html),
       `Missing <link rel="alternate" type="text/markdown"> on ${doc.slug}`,
     );
+    if (doc.type === 'doc') {
+      assert(
+        typeof doc.columnLlmsUrl === 'string' && doc.columnLlmsUrl.endsWith('.llms.txt'),
+        `Missing columnLlmsUrl in search-index.json for ${doc.slug}`,
+      );
+      assert(
+        html.includes('data-column-geo-widget'),
+        `Missing ColumnGeoButton widget on ${doc.slug}`,
+      );
+      assert(
+        html.includes(doc.columnLlmsUrl),
+        `Missing column .llms.txt alternate link in HTML on ${doc.slug}`,
+      );
+    }
 
     if (!doc.isCategoryIndex) {
       assert(
@@ -424,6 +483,9 @@ function main() {
   console.log(`Article JSON-LD pages verified:  ${jsonLdChecked}`);
   console.log(`Mermaid SSR docs verified:       ${mermaidDocsChecked}`);
   console.log(`/llms.txt links verified:        ${llmsLinkCount}`);
+  console.log(
+    `Column .llms.txt verified:       ${(columnIndexes || []).length} files (${columnLlmsLinkCount} links)`,
+  );
   console.log(
     `Sitemap lastmod entries:         ${sitemapLastmods.length} (2026-11-13 count: ${nov13Count})`,
   );

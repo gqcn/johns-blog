@@ -17,6 +17,7 @@ import ArticleDate, {
   useIsCategoryListPage,
 } from '@site/src/components/ArticleDate';
 import CopyMarkdownButton from '@site/src/components/CopyMarkdownButton';
+import ColumnGeoButton from '@site/src/components/ColumnGeoButton';
 
 /**
  Title can be declared inside md content or declared through
@@ -46,21 +47,28 @@ function DocArticleDate(): JSX.Element | null {
   }
   const isHidden = metadata.source.startsWith('@site/docs/hidden/');
   const dates = resolveDocDates(frontMatter);
-  const copyAction = !isHidden ? (
-    <CopyMarkdownButton
-      permalink={metadata.permalink}
-      title={metadata.title}
-      variant="inline-icon"
-    />
+  const actions = !isHidden ? (
+    <>
+      <CopyMarkdownButton
+        permalink={metadata.permalink}
+        title={metadata.title}
+        variant="inline-icon"
+      />
+      <ColumnGeoButton
+        source={metadata.source}
+        permalink={metadata.permalink}
+        variant="inline-icon"
+      />
+    </>
   ) : undefined;
-  if (!dates.updated && !copyAction) {
+  if (!dates.updated && !actions) {
     return null;
   }
   return (
     <ArticleDate
       published={dates.published}
       updated={dates.updated}
-      actions={copyAction}
+      actions={actions}
     />
   );
 }

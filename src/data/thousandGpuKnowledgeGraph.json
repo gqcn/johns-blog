@@ -213,7 +213,8 @@
               "id": "a4-2-1",
               "title": "21 | 云原生千卡容器网络架构设计：从容器隔离痛点到多平面RDMA方案选型",
               "summary": "从默认单网卡Overlay三大错配与容器沙箱四道隔离高墙切入，通俗拆解控制与算力双平面解耦思想、四大带内主CNI对比，系统串联免Multus共享设备插件与Multus加无锁NV-IPAM多平面架构（Macvlan/IPoIB/SR-IOV/Host-Device）及IB与RoCEv2选型决策。",
-              "href": "/ai/thousand-gpu-cluster/cni-selection-and-multus-dual-plane-architecture"
+              "href": "/ai/thousand-gpu-cluster/cni-selection-and-multus-dual-plane-architecture",
+              "featured": true
             },
             {
               "id": "a4-2-2",

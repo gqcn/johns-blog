@@ -7,6 +7,20 @@
   margin-top: 0;
 }
 
+.categoryTopBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 0.9rem;
+}
+
+.categoryTopBar > :global(.theme-doc-breadcrumbs) {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-bottom: 0 !important;
+}
+
 @media (min-width: 997px) {
   /* Distance from the article text to the TOC rule. The left inset is the
      container's 20px padding while the container is flush with the sidebar,
