@@ -21,8 +21,9 @@ keywords:
   - Ubuntu 26.04 LTS
 description: "仅靠初始装箱无法阻止长短作业交替退出留下的碎卡残局，而盲目全局重调度又会误驱逐在线推理与千卡长训。剖析生命周期碎片与高低水位插件选型陷阱，设计Descheduler训推双Profile隔离、预检门禁与碎卡腾退实战。"
 toc_max_heading_level: 3
+date: "2026-12-03"
 last_update:
-  date: "2026-12-10"
+  date: "2026-12-11"
 ---
 
 ## Binpack为何防不住运行态碎卡漂移

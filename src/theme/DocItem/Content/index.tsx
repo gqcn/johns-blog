@@ -14,7 +14,6 @@ import MDXContent from '@theme/MDXContent';
 import type {Props} from '@theme/DocItem/Content';
 import ArticleDate, {
   resolveDocDates,
-  useArticleGitDate,
   useIsCategoryListPage,
 } from '@site/src/components/ArticleDate';
 import CopyMarkdownButton from '@site/src/components/CopyMarkdownButton';
@@ -41,13 +40,12 @@ function useSyntheticTitle(): string | null {
 
 function DocArticleDate(): JSX.Element | null {
   const {metadata, frontMatter} = useDoc();
-  const git = useArticleGitDate(metadata.source);
   const isCategoryList = useIsCategoryListPage(metadata.source);
   if (isCategoryList) {
     return null;
   }
   const isHidden = metadata.source.startsWith('@site/docs/hidden/');
-  const dates = resolveDocDates(git, frontMatter);
+  const dates = resolveDocDates(frontMatter);
   const copyAction = !isHidden ? (
     <CopyMarkdownButton
       permalink={metadata.permalink}
@@ -58,7 +56,13 @@ function DocArticleDate(): JSX.Element | null {
   if (!dates.updated && !copyAction) {
     return null;
   }
-  return <ArticleDate updated={dates.updated} actions={copyAction} />;
+  return (
+    <ArticleDate
+      published={dates.published}
+      updated={dates.updated}
+      actions={copyAction}
+    />
+  );
 }
 
 export default function DocItemContent({children}: Props): JSX.Element {

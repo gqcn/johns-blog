@@ -24,9 +24,14 @@ keywords:
   - 大仓模块化建设
 description: "手工维护设备表格易致叶脊线缆与集群拓扑漂移，带病返修机直入生产池及手工改标切卡更会炸毁千卡长训并令折旧成本失准。拆解智算CMDB五级台账与拓扑自动对账、节点七态RMA闭环、三池与切卡原子编排及参考实现。"
 toc_max_heading_level: 3
+date: "2026-12-09"
 last_update:
-  date: "2026-12-11"
+  date: "2026-12-14"
 ---
+
+:::tip 阅读提示
+本篇面向百机千卡级自建智算中心的物理设备台账、叶脊拓扑自动对账与三池切卡治理。在整套`AI Infra`平台中，工程复杂度最高的核心主战场集中在后续[开发训练平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-training-and-pipeline)与[推理服务与AI网关平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-inference-and-ai-gateway)；若当前集群规模较小或主要租用云厂商托管节点，**初读本篇时重点理清“物理硬件`CMDB`、数字资产与`FinOps`三权分立边界”即可**，待自建机房步入规模化硬件运维阶段时再回头精读实现细节。
+:::
 
 ## 硬件台账失管痛点与三权分立边界
 

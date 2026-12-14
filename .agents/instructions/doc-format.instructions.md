@@ -6,6 +6,7 @@ applyTo: "*.md"
 
 # 文档内容格式要求
 
+- 新建技术文档或博客文章时，顶部`frontmatter`必须写入首次发布日期`date: "YYYY-MM-DD"`与最近更新日期`last_update`下的`date: "YYYY-MM-DD"`（新建时两者保持一致；若省略`last_update.date`，构建时默认等同于`date`）；后续对正文做实质性修订时，必须保持`date`不变并将`last_update.date`更新为本次修订日期（且满足`last_update.date >= date`）；纯排版微调或非正文元数据改动可不修改`last_update.date`。
 - 文档内容中的关键字需要使用代码块格式展示，例如RuntimeClass、containerd、GPU、AI等，需要修改为`RuntimeClass`、`containerd`、`GPU`、`AI`格式。
 - 高亮代码块左右两边不要加空格。例如"使用`RuntimeClass`组件"而不是"使用 `RuntimeClass` 组件"。
 - 文档中出现的开源项目或开源方案，必须给出官方仓库或官方文档链接地址（例如[`vLLM`](https://github.com/vllm-project/vllm)、**[`KubeRay`](https://github.com/kuberay-project/kuberay)**），并在文末「参考资料」中补全核心开源项目的链接地址，以便读者点击了解详情；所附链接需核验真实有效，避免失效或错误地址。

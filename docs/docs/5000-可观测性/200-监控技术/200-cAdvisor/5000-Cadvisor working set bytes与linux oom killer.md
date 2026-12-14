@@ -13,8 +13,9 @@ keywords:
     "资源限制",
   ]
 description: "探讨 Cadvisor 中 working set bytes 的概念以及其与 Linux OOM killer 的关系，帮助用户理解容器内存监控和管理机制"
+date: "2024-05-18"
 last_update:
-  date: "2026-09-18"
+  date: "2024-05-19"
 ---
 
 ## 背景

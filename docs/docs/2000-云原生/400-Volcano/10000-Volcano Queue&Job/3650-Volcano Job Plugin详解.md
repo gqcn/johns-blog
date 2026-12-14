@@ -24,6 +24,7 @@ keywords:
     "disable-network-policy"
   ]
 description: "多机分布式训练在Kubernetes上配置繁琐，易遇通信与隔离问题。拆解Volcano Job的SSH、SVC、Env及PyTorch、TensorFlow、MPI、Ray插件原理与参数，详解默认NetworkPolicy跨任务隔离控制。"
+date: "2025-07-12"
 last_update:
   date: "2026-12-11"
 ---

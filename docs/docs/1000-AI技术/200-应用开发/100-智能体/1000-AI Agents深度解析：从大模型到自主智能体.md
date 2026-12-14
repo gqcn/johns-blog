@@ -28,6 +28,7 @@ keywords:
 description: "孤立的大语言模型受限于知识截断、环境隔离与被动响应，难以在真实业务中独立闭环复杂任务。从人工智能演进与大模型能力边界出发，系统拆解智能体感知、记忆、规划、工具、执行与反馈六大核心模块，深入剖析典型落地场景、工程挑战与前沿趋势。"
 image: /og-images/ai-agents.webp
 toc_max_heading_level: 3
+date: "2025-12-07"
 last_update:
   date: "2026-11-24"
 ---

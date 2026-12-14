@@ -22,8 +22,9 @@ keywords:
   - Ubuntu 26.04实战
 description: "单一批作业难以兼顾同步预训练模板化复用与强化学习多角色异构编排，跨机容器寻址与双平面通信亦易混淆。对比三大云原生训练组件，拆解多机Rank映射与两阶段握手直连机理，落地Kubeflow Trainer与KubeRay异构后训练实战。"
 toc_max_heading_level: 3
+date: "2026-12-04"
 last_update:
-  date: "2026-12-10"
+  date: "2026-12-11"
 ---
 
 ## 训练负载演进与组件对比

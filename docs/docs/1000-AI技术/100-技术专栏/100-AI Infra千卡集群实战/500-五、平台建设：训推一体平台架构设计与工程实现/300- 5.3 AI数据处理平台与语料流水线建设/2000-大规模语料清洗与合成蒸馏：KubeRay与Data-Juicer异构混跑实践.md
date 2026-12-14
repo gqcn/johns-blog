@@ -20,8 +20,9 @@ keywords:
   - Ubuntu 26.04实战
 description: "整机GPU混跑正则分词与模型打分易致算力空转，单机脚本处理TB级语料更会频发内存溢出。基于KubeRay与Data-Juicer设计CPU与潮汐GPU异构反压管线、分布式去重与在线合成蒸馏，并落地Ubuntu 26.04实践。"
 toc_max_heading_level: 3
+date: "2026-12-06"
 last_update:
-  date: "2026-12-10"
+  date: "2026-12-11"
 ---
 
 ## 海量语料处理的算力与内存瓶颈

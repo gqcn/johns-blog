@@ -20,8 +20,9 @@ keywords:
   - Ubuntu 26.04实践
 description: "传统七层网关按请求数限流无法防御超长上下文刷爆预算，流式连接中断未透传更会让后端显卡空烧算力。对比主流AI网关架构，拆解虚拟密钥、两阶段Token预扣对账、断连止损与灰度治理，并落地Ubuntu 26.04实践。"
 toc_max_heading_level: 3
+date: "2026-12-04"
 last_update:
-  date: "2026-12-10"
+  date: "2026-12-14"
 ---
 
 ## 传统网关错配与三层架构设计
@@ -79,7 +80,7 @@ last_update:
 | | `KV Cache`感知前缀亲和路由 | 订阅后端引擎[`ZMQ`](https://github.com/zeromq/libzmq) `KV`块事件维护全局近似前缀树，融合缓存命中率与实时排队水位做软亲和负载均衡 | |
 | **内容安全与合规护栏**<br/>（`guardrails`） | 双向`PII`敏感隐私脱敏拦截 | 在外发第三方模型或落盘日志前实时扫描身份证、手机、密钥与源码机密，支持拦截阻断或双向占位符脱敏还原 | 守住企业核心数据不出域与生成式内容合规底线，阻断提示词注入越狱攻击 |
 | | 提示词越狱与输出流式审核 | 异步旁路或滑动窗口检测越狱诱导与涉政暴恐输出，命中高危红线即时截断`SSE`流并替换为合规拒答话术 | |
-| **全链路追踪与数据回流**<br/>（`telemetry-flywheel`） | [`OpenTelemetry GenAI`](https://github.com/open-telemetry/semantic-conventions-genai)审计 | 按标准语义规范采集每次调用的租户、`TTFT / TPOT`、命中缓存比与状态码，输出应用级实时用量看板 | 看清线上每一笔`Token`去向，并将真实困难交互自动反哺至`5.3`节数据处理平台与`5.6`节评测平台 |
+| **全链路追踪与数据回流**<br/>（`telemetry-flywheel`） | [`OpenTelemetry GenAI`](https://github.com/open-telemetry/semantic-conventions-genai)审计 | 按标准语义规范采集每次调用的租户、`TTFT / TPOT`、命中缓存比与状态码，输出应用级实时用量看板 | 看清线上每一笔`Token`去向，并将真实困难交互自动反哺至数据处理平台与模型评测平台 |
 | | 线上脱敏`Badcase`回流归档 | 自动筛选用户点踩、高频重试或触发降级的会话，经`PII`脱敏后一路投递至数据处理平台[`Argilla`](https://github.com/argilla-io/argilla)精修队列，一路补充私域回归评测集 | |
 
 ## 两阶段流式计费与容错治理要点

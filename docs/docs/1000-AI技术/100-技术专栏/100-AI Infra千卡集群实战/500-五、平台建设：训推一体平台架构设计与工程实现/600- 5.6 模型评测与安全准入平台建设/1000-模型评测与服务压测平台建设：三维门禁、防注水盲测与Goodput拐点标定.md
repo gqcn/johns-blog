@@ -23,9 +23,14 @@ keywords:
   - Ubuntu 26.04实战
 description: "训练与推理自测放行易致刷分注水与越狱风险外溢，仅看总吞吐均值更会掩盖高并发首字延迟崩塌。拆解独立评测与安全平台架构、三维开源选型与功能矩阵，结合Ubuntu 26.04落地防注水盲测与Goodput拐点标定。"
 toc_max_heading_level: 3
+date: "2026-12-09"
 last_update:
-  date: "2026-12-10"
+  date: "2026-12-14"
 ---
+
+:::tip 阅读提示
+在整套`AI Infra`训推一体平台中，技术复杂度最高、篇幅最重的是[开发训练平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-training-and-pipeline)与[推理服务与AI网关平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-inference-and-ai-gateway)。本篇以单章收口模型评测与安全准入体系，**初读时重点理解独立裁判边界、三维门禁（能力/安全/容量）与`Goodput`有效吞吐准则即可**；若当前更关注在线推理架构，也可先跳转推理服务与`AI`网关主战场，待落地评测与压测门禁时再回来对照实现。
+:::
 
 ## 独立评测定位与三维准入架构
 
@@ -46,8 +51,8 @@ last_update:
 flowchart TB
     subgraph Inputs ["<span style='white-space:nowrap'><b>上游输入与线上回流源</b></span>"]
         direction LR
-        Cand["<b>候选模型与量化版本</b><br/>来自 5.5 训练流水线或外部同步"]
-        Fly["<b>线上脱敏 Badcase 回流</b><br/>来自 5.7 AI 网关扩充私域回归集"]
+        Cand["<b>候选模型与量化版本</b><br/>来自开发训练流水线或外部同步"]
+        Fly["<b>线上脱敏 Badcase 回流</b><br/>来自 AI 网关扩充私域回归集"]
         Cand ~~~ Fly
     end
 
@@ -61,8 +66,8 @@ flowchart TB
 
     subgraph Verdict ["<span style='white-space:nowrap'><b>准入裁决与下游契约输出</b></span>"]
         direction LR
-        AssetOut["<b>回调 5.4 统一 AI 资产平台</b><br/>写入不可变评测血缘报告<br/>驱动达标版本晋升 Released"]
-        InferOut["<b>输出 5.7 推理弹性容量基线</b><br/>签发单副本安全承载 QPS<br/>与网关外部模型防注水巡检告警"]
+        AssetOut["<b>回调统一 AI 资产平台</b><br/>写入不可变评测血缘报告<br/>驱动达标版本晋升 Released"]
+        InferOut["<b>输出推理弹性容量基线</b><br/>签发单副本安全承载 QPS<br/>与网关外部模型防注水巡检告警"]
         AssetOut ~~~ InferOut
     end
 

@@ -164,6 +164,12 @@ const config: Config = {
             const { defaultCreateSitemapItems, ...rest } = params;
             const items = await defaultCreateSitemapItems(rest);
             const { permalinkDates, hiddenPermalinks } = buildSitemapMetadata(__dirname);
+            let latestSiteDate: string | undefined;
+            for (const d of permalinkDates.values()) {
+              if (d.updated && (!latestSiteDate || d.updated > latestSiteDate)) {
+                latestSiteDate = d.updated;
+              }
+            }
             const result = [];
             for (const item of items) {
               let pathname = '/';
@@ -181,8 +187,13 @@ const config: Config = {
               }
               const dates = permalinkDates.get(normalized);
               let priority = item.priority;
+              let lastmod = dates?.updated;
               if (normalized === '/') {
                 priority = 1.0;
+                lastmod = lastmod ?? latestSiteDate;
+              } else if (normalized === '/updates') {
+                priority = 0.8;
+                lastmod = latestSiteDate;
               } else if (
                 normalized === '/ai/thousand-gpu-cluster-knowledge-graph' ||
                 normalized.startsWith('/ai/thousand-gpu-cluster/')
@@ -194,7 +205,7 @@ const config: Config = {
               result.push({
                 ...item,
                 priority,
-                ...(dates?.updated ? { lastmod: dates.updated } : {}),
+                ...(lastmod ? { lastmod } : {}),
               });
             }
             return result;
@@ -302,9 +313,9 @@ const config: Config = {
         {
           type: 'custom-sectionLink',
           position: 'right',
-          label: '关于我',
-          to: '/aboutme',
-          activeBasePath: '/aboutme',
+          label: '全部更新',
+          to: '/updates',
+          activeBasePath: '/updates',
         },
         {
           type: 'custom-sectionLink',
@@ -312,6 +323,13 @@ const config: Config = {
           label: '博客',
           to: '/blog',
           activeBasePath: '/blog',
+        },
+        {
+          type: 'custom-sectionLink',
+          position: 'right',
+          label: '关于我',
+          to: '/aboutme',
+          activeBasePath: '/aboutme',
         },
 
         {

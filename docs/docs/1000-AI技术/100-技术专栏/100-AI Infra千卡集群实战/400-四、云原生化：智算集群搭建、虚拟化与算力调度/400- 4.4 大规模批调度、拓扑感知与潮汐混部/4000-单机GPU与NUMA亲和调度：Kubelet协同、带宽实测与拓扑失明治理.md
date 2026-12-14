@@ -21,8 +21,9 @@ keywords:
   - Ubuntu 26.04 LTS
 description: "双路八卡节点若忽视非一致访存边界，跨插槽锁页拷贝与显存直通带宽将惨遭腰斩甚至降级。实测GPU与内存跨NUMA性能损耗，解析Kubelet四大管理器位掩码对齐机制、拓扑失明风暴治理及NRT插件，落地四维同域绑定实战。"
 toc_max_heading_level: 3
+date: "2026-12-03"
 last_update:
-  date: "2026-12-10"
+  date: "2026-12-11"
 ---
 
 ## 双路八卡主板的非一致访存边界

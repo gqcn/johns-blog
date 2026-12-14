@@ -14,8 +14,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+        # Article publish/update dates come strictly from frontmatter metadata,
+        # so CI does not need full Git history (`fetch-depth: 0`).
 
       - name: Setup Node
         uses: actions/setup-node@v4

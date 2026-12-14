@@ -21,8 +21,9 @@ keywords:
   - nccl-tests验收
 description: "多平面容器网络与Pod间RDMA方案选定后，若部署顺序错乱、漏开锁页配额或漏配无损参数，仍会导致容器崩溃或静默回退TCP。基于Ubuntu 26.04贯通运行时解锁、Cilium锁口、Multus与NV-IPAM部署及四步线速验收。"
 toc_max_heading_level: 4
+date: "2026-12-02"
 last_update:
-  date: "2026-12-10"
+  date: "2026-12-11"
 ---
 
 ## 端到端工程交付总览与网段规划基线

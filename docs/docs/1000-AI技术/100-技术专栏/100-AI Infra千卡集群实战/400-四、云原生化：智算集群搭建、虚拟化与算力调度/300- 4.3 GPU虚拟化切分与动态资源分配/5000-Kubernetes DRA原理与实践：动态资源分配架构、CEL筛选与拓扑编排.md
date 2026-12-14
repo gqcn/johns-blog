@@ -24,8 +24,9 @@ keywords:
   - Ubuntu 26.04 LTS
 description: "传统Device Plugin仅支持哑整数计数且选节点与选卡两阶段割裂，难以表达属性筛选、多Pod按需共卡与跨设备拓扑约束。解析Kubernetes v1.35 DRA四大原语、切卡资源上报与多Pod共卡流程并落地实战。"
 toc_max_heading_level: 3
+date: "2026-12-03"
 last_update:
-  date: "2026-12-10"
+  date: "2026-12-11"
 ---
 
 ## 传统Device Plugin的三大天花板

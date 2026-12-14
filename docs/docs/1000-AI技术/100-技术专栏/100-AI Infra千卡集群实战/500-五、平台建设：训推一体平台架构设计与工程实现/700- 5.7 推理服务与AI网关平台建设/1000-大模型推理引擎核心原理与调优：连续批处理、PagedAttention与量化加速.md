@@ -20,15 +20,16 @@ keywords:
   - Ubuntu 26.04实践
 description: "传统静态批处理与连续显存预留会让在线推理显存浪费超六成，盲目挂载共享网盘更会引爆冷启动元数据风暴。拆解推理双阶段物理特征、连续批处理、分页注意力与量化机制，对比主流引擎并落地Ubuntu 26.04无状态部署。"
 toc_max_heading_level: 3
+date: "2026-12-04"
 last_update:
-  date: "2026-12-10"
+  date: "2026-12-14"
 ---
 
 ## 自回归推理特征与瓶颈剖析
 
 ![大模型自回归推理双阶段物理特征与三大核心瓶颈：Prefill算力受限与Decode访存带宽受限、批大小吞吐响应及单实例引擎攻关痛点](<assets/大模型推理引擎核心原理与调优：连续批处理、PagedAttention与量化加速/image.webp>)
 
-当候选模型通过前面文章构建的模型评测与安全准入三维硬门禁、并在统一`AI`资产平台晋升为`Released`不可变制品后，下一步便是将其部署为承载高并发实时流量的无状态在线推理服务。若直接拿原生[`PyTorch`](https://github.com/pytorch/pytorch) [`HuggingFace Transformers`](https://github.com/huggingface/transformers) `generate()`循环去跑线上服务，单张旗舰加速卡往往连每秒十几个并发请求都撑不住——要设计高性能推理平台，首先必须看透自回归生成内部截然分立的**两阶段物理特征**。
+当候选模型通过前面文章构建的模型评测与安全准入三维硬门禁、并在统一`AI`资产平台晋升为`Released`不可变制品后，平台便正式进入整个`AI Infra`中与[开发训练平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-training-and-pipeline)并列的**另一大高复杂度核心主战场**——将其部署为承载高并发实时流量的无状态在线推理服务与`AI`网关（本节共四篇重点专章详尽拆解）。若直接拿原生[`PyTorch`](https://github.com/pytorch/pytorch) [`HuggingFace Transformers`](https://github.com/huggingface/transformers) `generate()`循环去跑线上服务，单张旗舰加速卡往往连每秒十几个并发请求都撑不住——要设计高性能推理平台，首先必须看透自回归生成内部截然分立的**两阶段物理特征**。
 
 ### Prefill算力受限与Decode显存带宽受限
 

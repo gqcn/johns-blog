@@ -4,32 +4,12 @@ import {Calendar} from 'lucide-react';
 
 import styles from './styles.module.css';
 
-export type ArticleGitDate = {
-  updated: string;
-  published: string;
-  /** Newest commit is the history rewrite, not a content edit. */
-  snapshot: boolean;
-  /** Oldest remaining commit is the history rewrite, not a real publish. */
-  bornInSnapshot: boolean;
-};
-
 type ArticleDateData = {
-  dates: Record<string, ArticleGitDate>;
   listPages?: Record<string, true>;
 };
 
 function articleSourceKey(source: string): string {
   return source.replace(/^@site\//, '');
-}
-
-export function useArticleGitDate(
-  source: string | undefined,
-): ArticleGitDate | undefined {
-  const data = usePluginData('article-dates') as ArticleDateData;
-  if (!source) {
-    return undefined;
-  }
-  return data.dates[articleSourceKey(source)];
 }
 
 /** Category landings are card lists, so they do not show a publish or update day. */
@@ -54,19 +34,34 @@ function dayFromFrontMatter(value: unknown): string | undefined {
   return undefined;
 }
 
-export function resolveDocDates(
-  git: ArticleGitDate | undefined,
-  frontMatter: {date?: unknown; last_update?: {date?: unknown}},
-): {published?: string; updated?: string} {
-  const fmPublished = dayFromFrontMatter(frontMatter.date);
-  const fmUpdated = dayFromFrontMatter(frontMatter.last_update?.date);
-  const gitPublished = git && !git.bornInSnapshot ? git.published : undefined;
-  const gitUpdated = git?.updated;
+function maxDay(...days: Array<string | undefined>): string | undefined {
+  let best: string | undefined;
+  for (const day of days) {
+    if (day && (!best || day > best)) {
+      best = day;
+    }
+  }
+  return best;
+}
 
-  const updated = fmUpdated ?? gitUpdated ?? fmPublished;
-  const rawPublished = fmPublished ?? gitPublished ?? fmUpdated ?? gitUpdated;
+export type ResolvedDocDates = {
+  published?: string;
+  updated?: string;
+};
+
+/**
+ * Resolve canonical `{published, updated}` dates (YYYY-MM-DD) strictly from
+ * frontmatter (`date` and `last_update.date`, plus blog filename date fallback).
+ */
+export function resolveDocDates(
+  frontMatter: {date?: unknown; last_update?: {date?: unknown}},
+  fallbackPublishedDate?: unknown,
+): ResolvedDocDates {
   const published =
-    rawPublished && updated && rawPublished > updated ? updated : rawPublished;
+    dayFromFrontMatter(frontMatter.date) ??
+    dayFromFrontMatter(fallbackPublishedDate);
+  const fmUpdated = dayFromFrontMatter(frontMatter.last_update?.date);
+  const updated = maxDay(fmUpdated, published);
 
   return {
     ...(published ? {published} : {}),
@@ -82,8 +77,8 @@ function DateTime({day}: {day: string}) {
   );
 }
 
-function isHeading(el: Element): el is HTMLElement {
-  return el instanceof HTMLElement && /^H[1-3]$/.test(el.tagName);
+function isHeading(el: HTMLElement): boolean {
+  return /^H[1-3]$/.test(el.tagName);
 }
 
 /**
@@ -155,9 +150,11 @@ function useAlignTopWithHeading(
 }
 
 function ArticleDateChip({
+  published,
   updated,
   actions,
 }: {
+  published?: string;
   updated?: string;
   actions?: React.ReactNode;
 }): JSX.Element | null {
@@ -168,14 +165,25 @@ function ArticleDateChip({
     return null;
   }
 
+  let displayText: React.ReactNode = null;
+  let tooltip = '';
+  if (updated) {
+    displayText = <DateTime day={updated} />;
+    if (published && published !== updated) {
+      tooltip = `更新于 ${updated}（首次发布于 ${published}）`;
+    } else {
+      tooltip = `发布于 ${updated}`;
+    }
+  }
+
   return (
     <div ref={ref} className={`${styles.corner} articleDateCorner`}>
       <div className={styles.chip}>
-        {updated && (
+        {displayText && (
           <span
             className={styles.datePart}
-            data-tooltip={`发布于 ${updated}`}
-            aria-label={`发布于 ${updated}`}
+            data-tooltip={tooltip}
+            aria-label={tooltip}
             tabIndex={0}>
             <Calendar
               className={styles.icon}
@@ -183,10 +191,10 @@ function ArticleDateChip({
               strokeWidth={1.85}
               aria-hidden="true"
             />
-            <DateTime day={updated} />
+            {displayText}
           </span>
         )}
-        {updated && actions && <span className={styles.sep} aria-hidden="true" />}
+        {displayText && actions && <span className={styles.sep} aria-hidden="true" />}
         {actions}
       </div>
     </div>
@@ -194,11 +202,19 @@ function ArticleDateChip({
 }
 
 export default function ArticleDate({
+  published,
   updated,
   actions,
 }: {
+  published?: string;
   updated?: string;
   actions?: React.ReactNode;
 }): JSX.Element | null {
-  return <ArticleDateChip updated={updated} actions={actions} />;
+  return (
+    <ArticleDateChip
+      published={published}
+      updated={updated}
+      actions={actions}
+    />
+  );
 }

@@ -3,9 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const {
   isCategoryListMarkdown,
-  loadArticleDates,
   resolveArticleDates,
-  shanghaiDay,
 } = require('./article-dates');
 
 const SITE_URL = 'https://johng.cn';
@@ -1142,7 +1140,7 @@ function permalinkToMdPath(outDir, permalink) {
 
 const HOMEPAGE_COLUMN_HOME = '/ai/thousand-gpu-cluster-knowledge-graph';
 
-const HOMEPAGE_RECENT_LIMIT = 6;
+const HOMEPAGE_RECENT_LIMIT = 8;
 // A column gets a button only when one of its articles is inside this
 // window. The homepage then drops the older buttons that do not fit on
 // the title row. Each button still lists that column's own latest articles.
@@ -1206,15 +1204,7 @@ function extractPlainExcerpt(doc, maxLen = 110) {
 }
 
 function resolveHomepageEffectiveDate(doc) {
-  if (doc.updatedAt || doc.publishedAt) {
-    return doc.updatedAt || doc.publishedAt;
-  }
-  try {
-    const stat = fs.statSync(doc.absSource);
-    return shanghaiDay(stat.mtime.toISOString()) || '';
-  } catch {
-    return '';
-  }
+  return doc.updatedAt || doc.publishedAt || '';
 }
 
 function classifyHomepageDoc(doc) {
@@ -1346,9 +1336,8 @@ function buildHomepageColumn(knowledgeGraph, docsList) {
   };
 }
 
-function buildHomepageData({knowledgeGraph, docsList, blogList}) {
-  const publicDocs = docsList.filter((d) => !d.isCategoryIndex);
-  const feedDocs = docsList
+function collectFeedDocs(docsList) {
+  return docsList
     .filter((d) => !isHomepageFeedIndexPage(d))
     .map((d) => ({
       doc: d,
@@ -1363,15 +1352,97 @@ function buildHomepageData({knowledgeGraph, docsList, blogList}) {
       if (pubB !== pubA) {
         return pubB.localeCompare(pubA);
       }
+      if (!a.effectiveDate && !b.effectiveDate) {
+        return compareRelPaths(a.doc.relSource, b.doc.relSource);
+      }
       return compareRelPaths(b.doc.relSource, a.doc.relSource);
     });
+}
+
+function buildUpdatesPageData(feedDocs) {
+  const rootMap = new Map();
+
+  const articles = feedDocs.map(({doc, effectiveDate}) => {
+    const meta = classifyHomepageDoc(doc);
+    const pathLabels =
+      Array.isArray(doc.categoryPath) && doc.categoryPath.length > 0
+        ? doc.categoryPath
+        : [doc.section || '未分类'];
+    const rawSegments = Array.isArray(doc.rawDirSegments)
+      ? doc.rawDirSegments
+      : [];
+
+    let levelMap = rootMap;
+    for (let i = 0; i < pathLabels.length; i += 1) {
+      const label = pathLabels[i];
+      const id = pathLabels.slice(0, i + 1).join('/');
+      const sortKey = rawSegments[i] || label;
+      let node = levelMap.get(id);
+      if (!node) {
+        node = {
+          id,
+          label,
+          sortKey,
+          count: 0,
+          childrenMap: new Map(),
+        };
+        levelMap.set(id, node);
+      } else if (compareRelPaths(sortKey, node.sortKey) < 0) {
+        node.sortKey = sortKey;
+      }
+      node.count += 1;
+      levelMap = node.childrenMap;
+    }
+
+    return {
+      title: doc.title,
+      permalink: doc.permalink,
+      excerpt: extractPlainExcerpt(doc, 140),
+      category: meta.category,
+      subCategory: meta.subCategory,
+      tone: meta.tone,
+      categoryPath: pathLabels,
+      updatedAt: effectiveDate,
+      publishedAt: doc.publishedAt || '',
+    };
+  });
+
+  function serializeCategoryLevel(levelMap) {
+    return [...levelMap.values()]
+      .sort((a, b) => compareRelPaths(a.sortKey, b.sortKey))
+      .map((node) => {
+        const children = serializeCategoryLevel(node.childrenMap);
+        return {
+          id: node.id,
+          label: node.label,
+          count: node.count,
+          ...(children.length > 0 ? {children} : {}),
+        };
+      });
+  }
+
+  const categories = serializeCategoryLevel(rootMap);
+
+  return {
+    stats: {
+      totalCount: articles.length,
+      categoryCount: categories.length,
+      latestDate: articles[0]?.updatedAt || '',
+    },
+    categories,
+    articles,
+  };
+}
+
+function buildHomepageData({knowledgeGraph, docsList, blogList, feedDocs}) {
+  const resolvedFeedDocs = feedDocs || collectFeedDocs(docsList);
 
   const toArticleItem = ({doc, effectiveDate}) => {
     const meta = classifyHomepageDoc(doc);
     return {
       title: doc.title,
       permalink: doc.permalink,
-      excerpt: extractPlainExcerpt(doc, 110),
+      excerpt: extractPlainExcerpt(doc, 130),
       category: meta.category,
       subCategory: meta.subCategory,
       tone: meta.tone,
@@ -1380,7 +1451,7 @@ function buildHomepageData({knowledgeGraph, docsList, blogList}) {
   };
 
   const articlesByColumn = new Map();
-  for (const entry of feedDocs) {
+  for (const entry of resolvedFeedDocs) {
     const column = homepageFilterColumn(entry.doc);
     let articles = articlesByColumn.get(column.id);
     if (!articles) {
@@ -1392,7 +1463,7 @@ function buildHomepageData({knowledgeGraph, docsList, blogList}) {
     }
   }
 
-  const recentPool = feedDocs.slice(0, HOMEPAGE_RECENT_POOL);
+  const recentPool = resolvedFeedDocs.slice(0, HOMEPAGE_RECENT_POOL);
   const recentGroups = new Map();
   for (const entry of recentPool) {
     const column = homepageFilterColumn(entry.doc);
@@ -1432,7 +1503,7 @@ function buildHomepageData({knowledgeGraph, docsList, blogList}) {
     {
       id: 'all',
       label: '全部',
-      articles: feedDocs.slice(0, HOMEPAGE_RECENT_LIMIT).map(toArticleItem),
+      articles: resolvedFeedDocs.slice(0, HOMEPAGE_RECENT_LIMIT).map(toArticleItem),
     },
     ...recentCategoryTabs.map((tab) => ({
       id: tab.id,
@@ -1448,11 +1519,11 @@ function buildHomepageData({knowledgeGraph, docsList, blogList}) {
     date: post.publishedAt || post.updatedAt || '',
   }));
 
-  const sectionCount = new Set(publicDocs.map((d) => d.section)).size;
+  const sectionCount = new Set(resolvedFeedDocs.map((entry) => entry.doc.section)).size;
 
   return {
     stats: {
-      docCount: publicDocs.length,
+      docCount: resolvedFeedDocs.length,
       blogCount: blogList.length,
       sectionCount,
     },
@@ -1622,7 +1693,6 @@ function aiReadyPlugin(context) {
     },
 
     async allContentLoaded({allContent, actions}) {
-      const gitDates = loadArticleDates(siteDir);
       const docsPluginData = allContent['docusaurus-plugin-content-docs']?.default;
       const blogPluginData = allContent['docusaurus-plugin-content-blog']?.default;
 
@@ -1647,7 +1717,7 @@ function aiReadyPlugin(context) {
           const rawBody = stripFrontMatter(rawFile);
           const permalink = normalizePermalink(doc.permalink);
           const fm = doc.frontMatter || {};
-          const resolvedDates = resolveArticleDates(gitDates[relSource], fm);
+          const resolvedDates = resolveArticleDates(fm);
 
           const rawDirSegments = toPosix(doc.sourceDirName || '')
             .replace(/^docs\/?/, '')
@@ -1670,6 +1740,7 @@ function aiReadyPlugin(context) {
             absSource,
             section,
             categoryPath,
+            rawDirSegments,
             column: isThousandGpu ? THOUSAND_GPU_COLUMN_NAME : null,
             isThousandGpu,
             keywords: normalizeKeywords(fm.keywords),
@@ -1706,11 +1777,7 @@ function aiReadyPlugin(context) {
               : meta.date instanceof Date
                 ? meta.date.toISOString().slice(0, 10)
                 : undefined;
-          const resolvedDates = resolveArticleDates(
-            gitDates[relSource],
-            fm,
-            blogFileDate,
-          );
+          const resolvedDates = resolveArticleDates(fm, blogFileDate);
 
           const rec = {
             id: permalink.replace(/^\/+/, ''),
@@ -1767,6 +1834,11 @@ function aiReadyPlugin(context) {
           if (db !== da) {
             return db.localeCompare(da);
           }
+          const pa = a.publishedAt || '';
+          const pb = b.publishedAt || '';
+          if (pb !== pa) {
+            return pb.localeCompare(pa);
+          }
           return a.title.localeCompare(b.title, 'zh-CN');
         })
         .slice(0, 12)
@@ -1781,10 +1853,30 @@ function aiReadyPlugin(context) {
           updatedAt: d.updatedAt,
         }));
 
+      const feedDocs = collectFeedDocs(docsList);
       const homepage = buildHomepageData({
         knowledgeGraph: loadKnowledgeGraph(),
         docsList,
         blogList,
+        feedDocs,
+      });
+
+      const updatesData = buildUpdatesPageData(feedDocs);
+      const updatesDataPath = await actions.createData(
+        'updates-page-data.json',
+        JSON.stringify(updatesData),
+      );
+      const baseUrl = context.baseUrl || '/';
+      const updatesRoutePath = baseUrl.endsWith('/')
+        ? `${baseUrl}updates`
+        : `${baseUrl}/updates`;
+      actions.addRoute({
+        path: updatesRoutePath,
+        component: '@site/src/components/UpdatesPage',
+        modules: {
+          updatesData: updatesDataPath,
+        },
+        exact: true,
       });
 
       actions.setGlobalData({
@@ -1931,6 +2023,11 @@ function aiReadyPlugin(context) {
           const db = b.updatedAt || b.publishedAt || '';
           if (db !== da) {
             return db.localeCompare(da);
+          }
+          const pa = a.publishedAt || '';
+          const pb = b.publishedAt || '';
+          if (pb !== pa) {
+            return pb.localeCompare(pa);
           }
           return a.title.localeCompare(b.title, 'zh-CN');
         });

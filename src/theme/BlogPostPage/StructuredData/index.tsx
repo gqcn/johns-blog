@@ -4,10 +4,7 @@ import {
   useBlogPost,
   useBlogPostStructuredData,
 } from '@docusaurus/plugin-content-blog/client';
-import {
-  resolveDocDates,
-  useArticleGitDate,
-} from '@site/src/components/ArticleDate';
+import {resolveDocDates} from '@site/src/components/ArticleDate';
 
 const SITE_URL = 'https://johng.cn';
 const DEFAULT_AUTHOR = {
@@ -18,8 +15,7 @@ const DEFAULT_AUTHOR = {
 
 export default function BlogPostStructuredData(): JSX.Element {
   const {metadata} = useBlogPost();
-  const git = useArticleGitDate(metadata.source);
-  const dates = resolveDocDates(git, metadata.frontMatter);
+  const dates = resolveDocDates(metadata.frontMatter, metadata.date);
   const baseData = useBlogPostStructuredData() as Record<string, unknown>;
 
   const hasAuthor =

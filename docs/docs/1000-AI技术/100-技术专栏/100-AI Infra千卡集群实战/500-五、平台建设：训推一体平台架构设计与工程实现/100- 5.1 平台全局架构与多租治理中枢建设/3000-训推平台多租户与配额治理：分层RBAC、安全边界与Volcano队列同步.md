@@ -21,8 +21,9 @@ keywords:
   - Server-Side Apply
 description: "多团队共用千卡集群时，粗放授权易引发共享网盘越权与线上误变更，而仅靠数据库加减或误设ResourceQuota又会导致账实失准与排队死锁。设计分层RBAC角色与四道安全边界，落地事务发件箱驱动的Volcano队列配额双向同步。"
 toc_max_heading_level: 3
+date: "2026-12-06"
 last_update:
-  date: "2026-12-10"
+  date: "2026-12-11"
 ---
 
 ## 多租户协同痛点与组织空间治理模型

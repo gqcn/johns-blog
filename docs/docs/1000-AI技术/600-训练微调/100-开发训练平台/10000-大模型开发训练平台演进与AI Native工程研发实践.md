@@ -37,6 +37,7 @@ keywords:
   ]
 description: "传统大模型开发训练平台常面临训推技术栈割裂、硬件故障归因繁琐、巨型镜像冷启动漫长及精简团队迭代受限等痛点。从云原生架构统一与五大痛点破局切入，系统复盘Monorepo大仓、Harness工程护栏、五维质量保障、数据运营飞轮与智能化演进实践。"
 toc_max_heading_level: 4
+date: "2026-12-09"
 last_update:
   date: "2026-12-11"
 ---

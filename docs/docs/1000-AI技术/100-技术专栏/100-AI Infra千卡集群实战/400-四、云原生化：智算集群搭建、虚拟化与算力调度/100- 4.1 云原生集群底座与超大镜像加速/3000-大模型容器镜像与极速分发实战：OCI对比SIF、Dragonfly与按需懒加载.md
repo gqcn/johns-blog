@@ -23,8 +23,9 @@ keywords:
   - Ubuntu 26.04 LTS
 description: "百台节点并发拉取数十GB大模型镜像极易打爆中心仓库带宽，导致千卡作业冷启动干等数十分钟。对比Apptainer SIF、OCI与Nydus格式，基于Ubuntu 26.04落地Harbor无感自动转换、Dragonfly P2P与懒加载。"
 toc_max_heading_level: 3
+date: "2026-12-02"
 last_update:
-  date: "2026-12-10"
+  date: "2026-12-11"
 ---
 
 ## 千卡大镜像冷启动风暴

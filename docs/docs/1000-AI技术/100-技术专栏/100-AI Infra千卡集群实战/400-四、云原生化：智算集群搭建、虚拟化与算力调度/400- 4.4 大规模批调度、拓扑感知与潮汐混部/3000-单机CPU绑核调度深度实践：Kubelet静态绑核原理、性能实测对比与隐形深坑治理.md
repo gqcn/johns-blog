@@ -22,8 +22,9 @@ keywords:
   - Ubuntu 26.04 LTS
 description: "大模型训推中宿主机CPU线程漂移与超线程互扰，极易放大算子发射毛刺并令在线推理错失组批窗口。实测对比CPU绑核真实收益，拆解Kubelet静态绑核与全物理核机制、四大准入深坑规避对策，基于Ubuntu 26.04落地绑核实战。"
 toc_max_heading_level: 3
+date: "2026-12-03"
 last_update:
-  date: "2026-12-10"
+  date: "2026-12-11"
 ---
 
 ## 为什么GPU集群仍受制于CPU抖动

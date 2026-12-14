@@ -23,15 +23,16 @@ keywords:
   - 大仓模块化建设
 description: "交互调试随意落入多机训练池会切碎整机拓扑，直接开放NodePort会导致端口失控，长挂容器更会造成严重僵尸占卡。拆解训练平台四类资源队列准入治理、默认无卡开发机编排、WebIDE与单端口SSH双网关及四维判闲回收实现。"
 toc_max_heading_level: 3
+date: "2026-12-04"
 last_update:
-  date: "2026-12-10"
+  date: "2026-12-14"
 ---
 
 ## 开发训练平台定位、选型与功能矩阵
 
 ![开发与分布式训练平台全景定位、主流开源生态选型与六大模块十八子模块功能矩阵](<assets/训练平台队列治理与开发工作台建设：多租隔离、WebIDE代理与SSH网关/image.webp>)
 
-在前面的文章中完成`AI`数据处理平台与统一`AI`资产平台建设之后，高纯度就绪数据集快照、不可变模型与镜像目录以及高速共享网盘挂载规范均已就绪。接下来正式进入承载百名算法研究员日常编码调试与千卡模型生产的**开发与分布式训练平台建设域（大仓`devbox`、`training`、`template`与`pipeline`模块）**。
+在前面的文章中完成`AI`数据处理平台与统一`AI`资产平台建设之后，高纯度就绪数据集快照、不可变模型与镜像目录以及高速共享网盘挂载规范均已就绪。接下来正式进入整个`AI Infra`平台中**技术复杂度最高的两大核心主战场之一**（另一主战场为[推理服务与AI网关平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-inference-and-ai-gateway)）——承载百名算法研究员日常编码调试与千卡模型生产的**开发与分布式训练平台建设域（大仓`devbox`、`training`、`template`与`pipeline`模块）**，专栏也将以此为起点用四篇重点专章逐层深挖。
 
 在深入本篇聚焦的队列治理与交互工作台之前，我们先站在整个**开发与分布式训练平台**的高度，明确其**核心建设目标**、**主流开源方案选型**以及**全平台核心功能与子模块矩阵**：
 
@@ -43,7 +44,7 @@ last_update:
 
 | 平台能力层级 | 主流开源方案与核心特性 | 平台集成策略与选型定位 |
 | :---: | :--- | :--- |
-| **一体式开源机器学习平台** | • **[`Kubeflow`](https://github.com/kubeflow/kubeflow) / [`ClearML`](https://github.com/clearml/clearml) / [`OpenPAI`](https://github.com/microsoft/pai) / [`Cube Studio`](https://github.com/tencentmusic/cube-studio)**：功能模块齐全，但重度绑定[`Istio`](https://github.com/istio/istio)网格或自有单集群权限体系，难以深度定制多集群正交队列与双轨`RDMA`注入 | **不整包直装外壳**，仅按需剥离复用其底层声明式云原生算子（详见第`37`篇路线对比） |
+| **一体式开源机器学习平台** | • **[`Kubeflow`](https://github.com/kubeflow/kubeflow) / [`ClearML`](https://github.com/clearml/clearml) / [`OpenPAI`](https://github.com/microsoft/pai) / [`Cube Studio`](https://github.com/tencentmusic/cube-studio)**：功能模块齐全，但重度绑定[`Istio`](https://github.com/istio/istio)网格或自有单集群权限体系，难以深度定制多集群正交队列与双轨`RDMA`注入 | **不整包直装外壳**，仅按需剥离复用其底层声明式云原生算子（详见[LLMOps平台全景与全局架构设计](/ai/thousand-gpu-cluster/llmops-panorama-and-distributed-task-execution-lifecycle)路线对比） |
 | **交互式云端开发工作台** | • **[`JupyterHub`](https://github.com/jupyterhub/jupyterhub)**（[`Z2JH`](https://github.com/jupyterhub/zero-to-jupyterhub-k8s)）：精于网页`Notebook`多租户托管，但原生不支持四层`SSH`直连<br/>• **[`Coder`](https://github.com/coder/coder)**：基于[`Terraform`](https://github.com/hashicorp/terraform)编排开发环境，偏通用云主机开发管理<br/>• **[`code-server`](https://github.com/coder/code-server)**：将`VS Code`轻量浏览器化运行于容器内，易与现有鉴权网关联动 | 容器内集成**[`JupyterLab`](https://github.com/jupyterlab/jupyterlab) + `code-server` + 用户态`sshd`**，上层自研`devbox`七/四层双网关与无损判闲器 |
 | **云原生分布式训练编排** | • **[`Kubeflow Trainer v2`](https://github.com/kubeflow/trainer)**：分离管理员运行时蓝图与轻量`TrainJob`，专注同步分布式训练<br/>• **[`KubeRay`](https://github.com/kuberay-project/kuberay)**：原生承载异构`Actor`与强化学习后训练编排<br/>• **[`VolcanoJob`](https://github.com/volcano-sh/volcano)**：底层原生批任务原语，偏通用批调度而非深度学习高层抽象 | **双主力引擎并驱**（统一对接[`Volcano`](https://github.com/volcano-sh/volcano) `v1.15+`成组与`HyperNode`拓扑调度） |
 | **预训练、微调与对齐框架** | • **[`Megatron-LM`](https://github.com/NVIDIA/Megatron-LM) / [`DeepSpeed`](https://github.com/deepspeedai/DeepSpeed)**：前者压榨`5D`并行极限`MFU`，后者以`ZeRO`显存切分降低多机训练门槛<br/>• **[`LLaMA-Factory`](https://github.com/hiyouga/LlamaFactory)**：零代码覆盖百款主流大模型高效微调与配置模板<br/>• **[`verl`](https://github.com/verl-project/verl) / [`OpenRLHF`](https://github.com/OpenRLHF/OpenRLHF)**：面向大规模强化学习后训练，其中`verl`以混合引擎架构实现高吞吐`GRPO/PPO` | 封装为**官方预置认证镜像与版本化启动模板（`template`）**，由平台提交前`5D`显存校验器统一护航 |
@@ -101,7 +102,7 @@ last_update:
 在平台软件研发实现上，资源队列的业务治理重点落在控制面`queue`、`devbox`与`training`三个模块的显式契约协作上：
 
 1. **准入开关与工作负载形态前置拦截**：前端创建个人开发机时，下拉队列列表通过`queue.ListQueues(Filter{AllowDevbox: true})`自动过滤掉所有整机训练队列；后端提交接口同样执行强校验，禁止通过`CLI`或接口绕过前端向整机训练队列强塞开发容器。
-2. **整机形状对齐与超额排队不阻塞**：面向整机训练队列提交跨节点作业（`NumNodes > 1`）时，控制面强制校验单节点卡数等于资源池物理整机卡数（如`8`卡），避免跨机任务留下碎卡；同时延续第`40`篇剥离动态算力`ResourceQuota`的准则，允许团队按队列`capability`有序超额入队排队，并在队列监控看板上实时区分**“整机空闲数”**与**“零散碎卡数”**（防止前端展示“剩余`8`张空闲卡”却因分散在`8`台机器而无法拉起单机`8`卡任务误导算法人员）。
+2. **整机形状对齐与超额排队不阻塞**：面向整机训练队列提交跨节点作业（`NumNodes > 1`）时，控制面强制校验单节点卡数等于资源池物理整机卡数（如`8`卡），避免跨机任务留下碎卡；同时延续前文[训推平台多租户与配额治理](/ai/thousand-gpu-cluster/multi-tenant-rbac-and-volcano-quota-governance)中剥离动态算力`ResourceQuota`的准则，允许团队按队列`capability`有序超额入队排队，并在队列监控看板上实时区分**“整机空闲数”**与**“零散碎卡数”**（防止前端展示“剩余`8`张空闲卡”却因分散在`8`台机器而无法拉起单机`8`卡任务误导算法人员）。
 3. **跨队列借还与个人开发机绝对私密**：同部门虚拟团队可同时获授多条正交队列（如`llm-pretrain`整机队列 + `llm-dev`调试队列 + `cpu-dev`无卡队列），共享网盘目录权限保持一致，而个人开发机实例严格绑定创建人属主，同团队其他成员亦不可见、不可进入。
 
 ## 三大交互式工作台架构对比

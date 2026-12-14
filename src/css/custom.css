@@ -184,8 +184,57 @@ pre {
   transform: none;
 }
 
+.navbar__brand {
+  flex-shrink: 0;
+}
+
+.navbar__title {
+  overflow: visible;
+  text-overflow: clip;
+}
+
 /* These links use a stronger display than Infima, which would keep them in the
    top bar on small screens and squeeze the logo title down to nothing. */
+@media (max-width: 1360px) and (min-width: 997px) {
+  .navbar__brand {
+    margin-right: 0.75rem;
+  }
+
+  .navbar__item.navbar__link.navbar-column-link,
+  .dropdown > .navbar__link.navbar-column-link {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  .navbar-column-icon {
+    margin-right: 0.28rem;
+  }
+}
+
+@media (max-width: 1180px) and (min-width: 997px) {
+  .navbar__brand {
+    margin-right: 0.5rem;
+  }
+
+  .navbar__item.navbar__link.navbar-column-link,
+  .dropdown > .navbar__link.navbar-column-link {
+    padding-left: 0.38rem;
+    padding-right: 0.38rem;
+    font-size: 0.9rem;
+  }
+
+  .navbar__items--right .DocSearch-Button {
+    padding: 0 8px;
+  }
+
+  .navbar__items--right .DocSearch-Button-Placeholder,
+  .navbar__items--right .DocSearch-Button-Keys {
+    display: none;
+  }
+}
+
 @media (max-width: 996px) {
   .navbar__item.navbar__link.navbar-column-link,
   .dropdown > .navbar__link.navbar-column-link {

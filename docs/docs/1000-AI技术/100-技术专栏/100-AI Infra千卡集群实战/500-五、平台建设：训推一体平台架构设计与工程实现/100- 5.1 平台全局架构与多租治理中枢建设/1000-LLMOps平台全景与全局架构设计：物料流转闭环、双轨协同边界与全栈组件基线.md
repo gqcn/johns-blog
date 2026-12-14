@@ -27,6 +27,7 @@ keywords:
   - VictoriaMetrics监控
 description: "大模型时代语料、镜像与权重体量剧增，有盘训练与无盘推理状态迥异且应用发版与模型演进节奏错位，缺乏跨层协同边界极易陷入耦合泥潭。系统梳理LLMOps四大物料飞轮与DevOps双轨协同架构，绘出五平面全栈依赖蓝图并锁定生产组件版本基线。"
 toc_max_heading_level: 4
+date: "2026-12-07"
 last_update:
   date: "2026-12-09"
 ---

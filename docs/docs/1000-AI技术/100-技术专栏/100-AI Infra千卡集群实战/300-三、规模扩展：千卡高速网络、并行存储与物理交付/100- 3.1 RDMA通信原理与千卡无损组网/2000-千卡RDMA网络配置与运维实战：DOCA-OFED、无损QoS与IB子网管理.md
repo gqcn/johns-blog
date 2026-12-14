@@ -24,8 +24,9 @@ keywords:
   - SHARP网内计算
 description: "物理交换机与光纤上架连通后，驱动漂移、多网卡错轨串扰、端网QoS失配及子网管理缺位仍会导致千卡通信丢包降速。基于Ubuntu 26.04贯通DOCA-OFED部署、四平面编址、链路验收、RoCEv2无损对齐及IB子网运维。"
 toc_max_heading_level: 3
+date: "2026-11-30"
 last_update:
-  date: "2026-12-10"
+  date: "2026-12-11"
 ---
 
 ## 物理交付后的五阶段软件交付全景

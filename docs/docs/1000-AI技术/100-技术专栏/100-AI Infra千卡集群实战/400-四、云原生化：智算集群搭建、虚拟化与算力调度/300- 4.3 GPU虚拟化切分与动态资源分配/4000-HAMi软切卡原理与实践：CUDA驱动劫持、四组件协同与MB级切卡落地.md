@@ -21,8 +21,9 @@ keywords:
   - Ubuntu 26.04 LTS
 description: "海量L40S/L4通用PCIe加速卡与国产NPU缺乏硬件MIG拆卡能力，软共享又难以兼顾MB级显存硬隔离与系统内核安全。剖析CNCF HAMi四组件协同与LD_PRELOAD劫持CUDA驱动机理，基于Ubuntu 26.04落地软切卡。"
 toc_max_heading_level: 3
+date: "2026-12-03"
 last_update:
-  date: "2026-12-10"
+  date: "2026-12-11"
 ---
 
 ## PCIe与国产卡盲区：为何选择HAMi

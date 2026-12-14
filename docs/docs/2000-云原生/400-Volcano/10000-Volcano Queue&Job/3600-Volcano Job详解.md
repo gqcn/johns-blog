@@ -26,6 +26,7 @@ keywords:
     "网络隔离"
   ]
 description: "原生Kubernetes Job缺乏成组调度与多角色编排，难以承载复杂分布式训练。详解Volcano Job基本结构、PodGroup状态流转、Gang批量调度、重试策略、插件默认NetworkPolicy隔离与任务依赖关系。"
+date: "2025-06-28"
 last_update:
   date: "2026-12-11"
 ---

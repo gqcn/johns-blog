@@ -20,8 +20,9 @@ keywords:
   - Ubuntu 26.04实战
 description: "多副本推理若采用传统轮询转发会让前缀KV缓存命中率归零，所有简单请求无脑打向百亿旗舰模型更会导致算力成本翻倍。拆解KV缓存感知软亲和打分路由与ExtProc混合模型语义路由，落地Ubuntu 26.04实战与参考代码。"
 toc_max_heading_level: 3
+date: "2026-12-04"
 last_update:
-  date: "2026-12-10"
+  date: "2026-12-11"
 ---
 
 ## 盲目轮询痛点与双层智能路由

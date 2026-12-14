@@ -6,6 +6,7 @@ import {
   Code,
   FileText,
   GitBranch,
+  History,
   Layers,
   LayoutGrid,
   Mountain,
@@ -27,6 +28,7 @@ const icons = {
   more: LayoutGrid,
   about: User,
   blog: FileText,
+  updates: History,
   source: GitBranch,
 } satisfies Record<string, LucideIcon>;
 
@@ -41,6 +43,7 @@ const iconByPath: Record<string, SectionIconName> = {
   '/life': 'life',
   '/aboutme': 'about',
   '/blog': 'blog',
+  '/updates': 'updates',
 };
 
 export function sectionIconForPath(

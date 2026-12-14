@@ -2,10 +2,7 @@ import React from 'react';
 import Head from '@docusaurus/Head';
 import OriginalMetadata from '@theme-original/BlogPostPage/Metadata';
 import {useBlogPost} from '@docusaurus/plugin-content-blog/client';
-import {
-  resolveDocDates,
-  useArticleGitDate,
-} from '@site/src/components/ArticleDate';
+import {resolveDocDates} from '@site/src/components/ArticleDate';
 
 const SITE_URL = 'https://johng.cn';
 
@@ -17,8 +14,7 @@ function normalizePermalink(permalink: string): string {
 
 export default function BlogPostPageMetadataWrapper(): JSX.Element {
   const {metadata} = useBlogPost();
-  const git = useArticleGitDate(metadata.source);
-  const dates = resolveDocDates(git, metadata.frontMatter);
+  const dates = resolveDocDates(metadata.frontMatter, metadata.date);
   const permalink = normalizePermalink(metadata.permalink);
   const markdownUrl = `${SITE_URL}${permalink}.md`;
 

@@ -16,7 +16,6 @@ import type {Props} from '@theme/DocItem/Layout';
 import StructuredData from '@site/src/components/StructuredData';
 import {
   resolveDocDates,
-  useArticleGitDate,
   useIsCategoryListPage,
 } from '@site/src/components/ArticleDate';
 import {
@@ -69,7 +68,6 @@ function extractArticleSection(source: string): string {
 
 function DocSeoHead(): JSX.Element {
   const {metadata, frontMatter} = useDoc();
-  const git = useArticleGitDate(metadata.source);
   const isCategoryList = useIsCategoryListPage(metadata.source);
 
   const isHidden = metadata.source.startsWith('@site/docs/hidden/');
@@ -84,7 +82,7 @@ function DocSeoHead(): JSX.Element {
   const permalink = normalizePermalink(metadata.permalink);
   const canonicalUrl = `${SITE_URL}${permalink}`;
   const markdownUrl = `${canonicalUrl}.md`;
-  const dates = resolveDocDates(git, frontMatter);
+  const dates = resolveDocDates(frontMatter);
   const section = extractArticleSection(metadata.source);
   const keywords = normalizeKeywords(frontMatter.keywords);
   const isThousandGpu =

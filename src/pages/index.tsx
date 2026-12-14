@@ -205,6 +205,16 @@ function getCategoryToneClass(tone: HomepageArticleItem['tone']): string {
   }
 }
 
+function splitColonTitle(raw: string): {lead: string; rest?: string} {
+  const idx = raw.search(/[：:]/);
+  if (idx <= 0) {
+    return {lead: raw};
+  }
+  const lead = raw.slice(0, idx).trim();
+  const rest = raw.slice(idx + 1).trim();
+  return rest ? {lead, rest} : {lead: raw};
+}
+
 export default function Home(): JSX.Element {
   const pluginData = usePluginData('ai-ready') as AiReadyGlobalData | undefined;
   const homepage = pluginData?.homepage ?? EMPTY_HOMEPAGE;
@@ -219,10 +229,13 @@ export default function Home(): JSX.Element {
 
   const wechatQrUrl = useBaseUrl('/img/wechat-qrcode.jpg');
   const mountainImgUrl = useBaseUrl('/img/moutain1.png');
+  const goframeImgUrl = useBaseUrl('/img/goframe.svg');
+  const linaproImgUrl = useBaseUrl('/img/linapro.svg');
   const feedXmlUrl = useBaseUrl('/feed.xml');
   const llmsTxtUrl = useBaseUrl('/llms.txt');
 
-  const chapterRemainder = column.chapters.length % 3;
+  const columnHeading = splitColonTitle(column.title);
+  const firstChapterHref = column.chapters[0]?.href;
   const progressPct =
     column.totalCount > 0
       ? Math.round((column.liveCount / column.totalCount) * 100)
@@ -306,8 +319,10 @@ export default function Home(): JSX.Element {
                 </div>
                 <div className={styles.heroMetaItem}>
                   <span className={styles.heroMetaKey}>沉淀</span>
-                  <span className={styles.heroMetaVal}>
-                    {stats.docCount} 篇文章 · {stats.blogCount} 篇随笔
+                  <span className={clsx(styles.heroMetaVal, styles.heroMetaLinks)}>
+                    <Link to="/updates">{stats.docCount} 篇文章</Link>
+                    <span className={styles.heroMetaDot}>·</span>
+                    <Link to="/blog">{stats.blogCount} 篇随笔</Link>
                   </span>
                 </div>
                 <div className={styles.heroMetaItem}>
@@ -333,7 +348,59 @@ export default function Home(): JSX.Element {
               </div>
             </div>
 
-            <aside className={styles.heroWechatPane} aria-label="微信公众号二维码">
+            <aside className={styles.heroAside} aria-label="开源项目与微信公众号">
+              <div className={styles.heroProjects} aria-label="开源项目">
+                <a
+                  href="https://goframe.org"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.heroProjectCard}>
+                  <img
+                    src={goframeImgUrl}
+                    alt="GoFrame"
+                    className={styles.heroProjectIcon}
+                    width={32}
+                    height={32}
+                  />
+                  <div className={styles.heroProjectBody}>
+                    <div className={styles.heroProjectHead}>
+                      <span className={styles.heroProjectName}>GoFrame</span>
+                      <span className={styles.heroProjectArrow} aria-hidden="true">
+                        ↗
+                      </span>
+                    </div>
+                    <div className={styles.heroProjectDesc}>
+                      开源框架 · goframe.org
+                    </div>
+                  </div>
+                </a>
+
+                <a
+                  href="https://linapro.ai"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.heroProjectCard}>
+                  <img
+                    src={linaproImgUrl}
+                    alt="LinaPro"
+                    className={styles.heroProjectIcon}
+                    width={32}
+                    height={32}
+                  />
+                  <div className={styles.heroProjectBody}>
+                    <div className={styles.heroProjectHead}>
+                      <span className={styles.heroProjectName}>LinaPro</span>
+                      <span className={styles.heroProjectArrow} aria-hidden="true">
+                        ↗
+                      </span>
+                    </div>
+                    <div className={styles.heroProjectDesc}>
+                      开源项目 · linapro.ai
+                    </div>
+                  </div>
+                </a>
+              </div>
+
               <div className={styles.heroWechatCard}>
                 <img
                   src={wechatQrUrl}
@@ -360,103 +427,135 @@ export default function Home(): JSX.Element {
         <section className={styles.columnSection}>
           <div className={styles.inner}>
             <div className={styles.columnSpotlight}>
-              <div className={styles.columnTop}>
-                <div className={styles.columnTopCopy}>
+              <div className={styles.columnOverview}>
+                <div className={styles.columnOverviewHead}>
                   <div className={styles.columnBadge}>
                     <span className={styles.columnBadgeDot} />
-                    体系化长篇技术专栏 · 已更新 {column.liveCount} /{' '}
-                    {column.totalCount} 篇 · 附交互式知识图谱
+                    体系化长篇技术专栏 · 附交互式知识图谱
                   </div>
-                  <h2 className={styles.columnTitle}>《{column.title}》</h2>
-                  <p className={styles.columnSubtitle}>{column.subtitle}</p>
+                  <h2 className={styles.columnTitle}>
+                    《{columnHeading.lead}》
+                  </h2>
+                  {columnHeading.rest && (
+                    <p className={styles.columnTagline}>{columnHeading.rest}</p>
+                  )}
+                  {column.subtitle && (
+                    <p className={styles.columnSubtitle}>{column.subtitle}</p>
+                  )}
                 </div>
-                <div className={styles.columnActions}>
-                  <Link to={column.href} className={styles.btnColumnLight}>
-                    <span>打开交互式知识图谱</span>
-                    <span aria-hidden="true">→</span>
-                  </Link>
+
+                <div className={styles.columnOverviewFoot}>
+                  <div className={styles.columnProgress}>
+                    <div className={styles.columnProgressHead}>
+                      <span>全栈 {column.chapters.length} 大章节</span>
+                      <span className={styles.columnProgressVal}>
+                        已更新 {column.liveCount} / {column.totalCount} 篇 ·{' '}
+                        {progressPct}%
+                      </span>
+                    </div>
+                    <div
+                      className={styles.progressTrack}
+                      role="progressbar"
+                      aria-label="专栏连载进度"
+                      aria-valuenow={progressPct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}>
+                      <div
+                        className={styles.progressFill}
+                        style={{width: `${progressPct}%`}}
+                      />
+                    </div>
+                  </div>
+
+                  <div className={styles.columnActions}>
+                    <Link to={column.href} className={styles.btnColumnLight}>
+                      <span>打开交互式知识图谱</span>
+                      <span aria-hidden="true">→</span>
+                    </Link>
+                    {firstChapterHref && firstChapterHref !== column.href && (
+                      <Link
+                        to={firstChapterHref}
+                        className={styles.btnColumnGhost}>
+                        <span>从第一章开始</span>
+                      </Link>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              <div className={styles.columnRoadmap}>
-                {column.chapters.map((chapter) => (
-                  <Link
-                    key={chapter.id}
-                    to={chapter.href}
-                    className={styles.roadmapStep}>
-                    <div>
-                      <div className={styles.roadmapNum}>
-                        <span>{chapter.code}</span>
+              <div
+                className={styles.columnRoadmap}
+                role="list"
+                aria-label="专栏章节目录">
+                {column.chapters.map((chapter) => {
+                  const titleParts = splitColonTitle(chapter.title);
+                  const isPlanned = chapter.status === 'plan';
+                  return (
+                    <Link
+                      key={chapter.id}
+                      to={chapter.href}
+                      role="listitem"
+                      title={chapter.summary || chapter.title}
+                      className={clsx(
+                        styles.roadmapRow,
+                        isPlanned && styles.roadmapRowPlan,
+                      )}>
+                      <span className={styles.roadmapIndex}>
+                        {String(chapter.index).padStart(2, '0')}
+                      </span>
+                      <span className={styles.roadmapMain}>
+                        <span className={styles.roadmapTitle}>
+                          <span className={styles.roadmapLead}>
+                            {titleParts.lead}
+                          </span>
+                          {titleParts.rest && (
+                            <>
+                              <span
+                                className={styles.roadmapColon}
+                                aria-hidden="true">
+                                ：
+                              </span>
+                              <span className={styles.roadmapRest}>
+                                {titleParts.rest}
+                              </span>
+                            </>
+                          )}
+                        </span>
+                        {chapter.draft && (
+                          <>
+                            {' '}
+                            <DraftBadge
+                              tone="onDark"
+                              className={styles.roadmapDraft}
+                            />
+                          </>
+                        )}
+                      </span>
+                      <span className={styles.roadmapMeta}>
                         {chapter.status === 'done' && (
                           <span className={styles.roadmapLive}>
-                            已上线 · {chapter.liveCount}/{chapter.totalCount}
+                            已上线 {chapter.liveCount}/{chapter.totalCount}
                           </span>
                         )}
                         {chapter.status === 'wip' && (
                           <span className={styles.roadmapWip}>
-                            连载中 · {chapter.liveCount}/{chapter.totalCount}
+                            连载中 {chapter.liveCount}/{chapter.totalCount}
                           </span>
                         )}
                         {chapter.status === 'plan' && (
                           <span className={styles.roadmapPlan}>
-                            连载规划 · {chapter.totalCount} 篇
+                            规划 {chapter.totalCount} 篇
                           </span>
                         )}
-                      </div>
-                      <div className={styles.roadmapName}>
-                        <span className={styles.roadmapTitle}>
-                          {chapter.title}
-                          {chapter.draft && <DraftBadge tone="onDark" />}
-                        </span>
-                        <span className={styles.roadmapArrow} aria-hidden="true">
+                        <span
+                          className={styles.roadmapArrow}
+                          aria-hidden="true">
                           →
                         </span>
-                      </div>
-                      <p className={styles.roadmapDesc}>{chapter.summary}</p>
-                    </div>
-                  </Link>
-                ))}
-
-                {chapterRemainder !== 0 && (
-                  <Link
-                    to={column.href}
-                    className={clsx(
-                      styles.roadmapStep,
-                      chapterRemainder === 1
-                        ? styles.roadmapStepSpan2
-                        : styles.roadmapStepSpan1,
-                    )}>
-                    <div>
-                      <div className={styles.roadmapNum}>
-                        <span>FULL KNOWLEDGE GRAPH</span>
-                        <span className={styles.roadmapWip}>
-                          总进度 {column.liveCount}/{column.totalCount} ({progressPct}%)
-                        </span>
-                      </div>
-                      <div className={styles.roadmapName}>
-                        <span>查看完整 {column.chapters.length} 章全栈知识图谱</span>
-                        <span className={styles.roadmapArrow} aria-hidden="true">
-                          →
-                        </span>
-                      </div>
-                      <div
-                        className={styles.progressTrack}
-                        role="progressbar"
-                        aria-valuenow={progressPct}
-                        aria-valuemin={0}
-                        aria-valuemax={100}>
-                        <div
-                          className={styles.progressFill}
-                          style={{width: `${progressPct}%`}}
-                        />
-                      </div>
-                      <p className={styles.roadmapDesc}>
-                        覆盖 {column.chapters.length} 大章节、共规划{' '}
-                        {column.totalCount} 篇深度专题，点击进入交互式思维导图浏览全局脉络与核心重点。
-                      </p>
-                    </div>
-                  </Link>
-                )}
+                      </span>
+                    </Link>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -508,8 +607,8 @@ export default function Home(): JSX.Element {
                 ))}
               </div>
 
-              <Link to="/ai" className={styles.panelFooterLink}>
-                <span>浏览全部技术文档 ({stats.docCount} 篇)</span>
+              <Link to="/updates" className={styles.panelFooterLink}>
+                <span>查看全部更新 ({stats.docCount} 篇)</span>
                 <span aria-hidden="true">→</span>
               </Link>
             </div>

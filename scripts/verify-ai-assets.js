@@ -316,6 +316,20 @@ function main() {
 
     if (!doc.isCategoryIndex) {
       assert(
+        typeof doc.publishedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(doc.publishedAt),
+        `Missing or invalid frontmatter date (publishedAt) on ${doc.slug}: ${doc.publishedAt}`,
+      );
+      assert(
+        typeof doc.updatedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(doc.updatedAt),
+        `Missing or invalid frontmatter last_update.date (updatedAt) on ${doc.slug}: ${doc.updatedAt}`,
+      );
+      if (doc.publishedAt && doc.updatedAt) {
+        assert(
+          doc.publishedAt <= doc.updatedAt,
+          `Invalid frontmatter dates (publishedAt > updatedAt) on ${doc.slug}: ${doc.publishedAt} > ${doc.updatedAt}`,
+        );
+      }
+      assert(
         html.includes('data-copy-markdown-widget'),
         `Missing CopyMarkdownButton widget on ${doc.slug}`,
       );
@@ -367,7 +381,18 @@ function main() {
     }
   }
 
-  // 6. Sitemap lastmod sanity check
+  // 6. Feed ordering & Sitemap lastmod sanity check
+  for (let i = 1; i < feedJson.items.length; i += 1) {
+    const prev = feedJson.items[i - 1];
+    const curr = feedJson.items[i];
+    const prevDate = (prev.date_modified || prev.date_published || '').slice(0, 10);
+    const currDate = (curr.date_modified || curr.date_published || '').slice(0, 10);
+    if (prevDate && currDate && prevDate < currDate) {
+      fail(`feed.json not sorted descending by frontmatter date at index ${i}: ${prev.url} (${prevDate}) < ${curr.url} (${currDate})`);
+      break;
+    }
+  }
+
   const sitemapLastmods = [...sitemapXml.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map(
     (m) => m[1],
   );

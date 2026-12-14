@@ -23,8 +23,9 @@ keywords:
     "DevOps",
     "apt源配置"
   ]
+date: "2026-05-18"
 last_update:
-  date: "2026-09-18"
+  date: "2026-05-18"
 ---
 
 ## 问题背景

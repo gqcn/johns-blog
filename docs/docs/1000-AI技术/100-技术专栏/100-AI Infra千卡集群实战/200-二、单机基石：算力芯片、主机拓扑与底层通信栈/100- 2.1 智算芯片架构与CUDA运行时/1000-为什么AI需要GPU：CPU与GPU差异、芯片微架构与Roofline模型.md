@@ -27,8 +27,9 @@ keywords:
   - 算子融合
 description: "通用服务器配齐百核CPU仍算不动大模型、监控显示GPU利用率100%却算力空转，根源在于对芯片微架构的认知盲区。从算子与矩阵运算特征对比CPU与GPU设计哲学，拆解SM、Tensor Core与存储层级，建立Roofline瓶颈定界方法。"
 toc_max_heading_level: 3
+date: "2026-11-27"
 last_update:
-  date: "2026-12-10"
+  date: "2026-12-11"
 ---
 
 ## 大模型计算为何让通用CPU力不从心
