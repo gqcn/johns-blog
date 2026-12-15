@@ -299,7 +299,7 @@ ibv_devinfo -d mlx5_0
 | <span style={{whiteSpace: 'nowrap'}}><strong>`ibv_devinfo`关键字段</strong></span> | 原生`InfiniBand`健康基线 | `RoCEv2`健康基线 | 异常定界与处置 |
 | :---: | :--- | :--- | :--- |
 | **`transport`** | `InfiniBand (0)` | **`InfiniBand (0)`（正常）** | 两者共用`IB Verbs`传输层，故`RoCE`恒显示此值 |
-| **`link_layer`** | **`InfiniBand`** | **`Ethernet`** | 区分`IB`与`RoCE`的唯一铁证；不符须用`mlxconfig`切换 |
+| **`link_layer`** | **`InfiniBand`** | **`Ethernet`** | 直接判定`IB`与`RoCE`模式的关键字段；不符须用`mlxconfig`切换 |
 | **`state`** | **`PORT_ACTIVE (4)`** | **`PORT_ACTIVE (4)`** | `PORT_DOWN`查光路；`IB`卡在`PORT_INIT`说明`SM`未启动 |
 | **`active_mtu`** | `4096 (5)` | **`4096 (5)`** | 若`RoCE`退化为`1024 (3)`，说明宿主机网口未开巨型帧（须设`4200`） |
 | <span style={{whiteSpace: 'nowrap'}}><strong>`sm_lid` / `port_lid`</strong></span> | 均大于`0` | 恒为`0`（靠`IP / GID`寻址） | `IB`下`port_lid: 65535`表示未从`SM`分配到地址 |
@@ -461,7 +461,7 @@ ethtool -S rail0 | grep -E "prio3_pause|cnp|out_of_buffer|rx_discards_phy"
 
 | 硬件计数器变化特征 | 运行健康定界 | 根因定位与排查动作 |
 | :--- | :---: | :--- |
-| **`np_cnp_sent` / `rp_cnp_handled`温和增长，`prio3_pause`极少或偶发** | **黄金健康态** | `ECN / DCQCN`灵敏触发提前软降速，极少撞上`PFC`硬刹车 |
+| **`np_cnp_sent` / `rp_cnp_handled`温和增长，`prio3_pause`极少或偶发** | **健康稳态** | `ECN / DCQCN`灵敏触发提前软降速，极少撞上`PFC`硬刹车 |
 | **`prio3_pause`暴涨但`cnp`恒为`0`** | **严重配置失配** | 交换机`ECN`水线未启或网卡`roce_np/rp`未开，全网靠`PFC`硬顶，随时诱发死锁 |
 | **`rx_out_of_buffer`或`rx_discards_phy`持续大于`0`** | **真实物理丢包** | 网卡`PCIe`侧收包拥堵（排查`BIOS IOMMU / ACS`或跨`NUMA`），或联调网络团队查交换机`Headroom`不足 |
 
@@ -476,7 +476,7 @@ ethtool -S rail0 | grep -E "prio3_pause|cnp|out_of_buffer|rx_discards_phy"
 原生`InfiniBand`交换机自身不运行分布式路由协议，全网必须依靠集中式子网管理器（`SM`）来扫描拓扑、分配`LID`地址并下发转发表：若缺失活跃`SM`，全网网卡都会卡在`PORT_INIT`状态无法通信；反之，若在多台算力节点上随意启动未设优先级的`OpenSM`，又会引发频繁主控权抢占（`SM Handover`）导致训练断流。因此**严禁在普通算力计算节点上安装运行`opensm`**，必须按集群规模二选一部署在专用管理节点：
 
 - **开源轻量级`OpenSM`（主备两台专用管理节点）**：主节点设最高优先级`15`，备节点设`10`，适合几百卡规模的单租户自用集群；
-- **企业级平台`NVIDIA UFM`（`Unified Fabric Manager`）**：千卡至万卡集群工业界标配，底层内置增强型高可用`SM`与`SHARP`管理引擎，上层提供亚健康光模块预警、拥塞热力图及供`Kubernetes`动态编排`PKey`分区的标准`REST API`。
+- **企业级平台`NVIDIA UFM`（`Unified Fabric Manager`）**：适用于千卡至万卡级集群的多租户运维场景，底层内置增强型高可用`SM`与`SHARP`管理引擎，上层提供亚健康光模块预警、拥塞热力图及供`Kubernetes`动态编排`PKey`分区的标准`REST API`。
 
 采用开源`OpenSM`方案时，需在两台专用`Ubuntu 26.04 LTS`管理节点生成`/etc/opensm/opensm.conf`并重点调优以下四项核心参数：
 
@@ -518,7 +518,7 @@ TenantA_Train=0x0001, ipoib, sl=0, rate=10, mtu=5, defmember=full :
     0xb8e9240300459bd6=full;
 ```
 
-配置完成后启动`opensm`自动向全网下发转发表与分区表，并搭配三款核心诊断工具完成日常运维巡检——用`sminfo`确认当前活跃主控`SM`身份，用`perfquery -x`读取端口`64`位扩展误码与流量计数，并用官方全网体检利器`ibdiagnet`一键扫描全子网物理拓扑、路由环路、`PKey`一致性及光信号健康度：
+配置完成后启动`opensm`自动向全网下发转发表与分区表，并搭配三款核心诊断工具完成日常运维巡检——用`sminfo`确认当前活跃主控`SM`身份，用`perfquery -x`读取端口`64`位扩展误码与流量计数，并用官方全网诊断工具`ibdiagnet`扫描全子网物理拓扑、路由环路、`PKey`一致性及光信号健康度：
 
 ```bash
 # 1. 在管理节点启用 OpenSM 服务，并在集群任意节点核验活跃 Master SM 身份与本卡获配的 PKey 表
@@ -554,7 +554,7 @@ mpirun -np 16 -N 8 \
 观察初始化日志，若出现`NCCL INFO CollNet : Using SHARP plugin`与`Tree/CollNet`通道建连成功提示，且大包`busbw`相比未开启显著跃升，即标志着交换机网内硬件归约已生效。
 
 :::warning SHARP多租户生产使用边界
-每台`IB`交换机硬件内部可并发维护的`SHARP`归约树（`SHARP Trees`）槽位数量存在硬上限。因此在碎卡小任务密集的开发测试池中不建议全局默认强开`NCCL_COLLNET_ENABLE=1`，而应由上层训推平台定向分配给百卡、千卡级旗舰预训练主力大作业独占使用。
+每台`IB`交换机硬件内部可并发维护的`SHARP`归约树（`SHARP Trees`）槽位数量存在硬上限。因此在碎卡小任务密集的开发测试池中不建议全局默认强开`NCCL_COLLNET_ENABLE=1`，而应由上层训推平台定向分配给百卡、千卡级大规模预训练作业按需独占使用。
 :::
 
 ## 总结

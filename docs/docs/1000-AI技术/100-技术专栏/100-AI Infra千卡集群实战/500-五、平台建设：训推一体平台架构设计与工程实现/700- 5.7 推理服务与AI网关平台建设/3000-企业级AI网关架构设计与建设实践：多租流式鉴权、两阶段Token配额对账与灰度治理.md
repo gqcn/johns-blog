@@ -56,13 +56,13 @@ last_update:
 | **底层技术底座** | `C++` [`Envoy Proxy`](https://github.com/envoyproxy/envoy) + [`Kubernetes Gateway API`](https://gateway-api.sigs.k8s.io/) + `Go` [`ExtProc`](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/ext_proc_filter) | `Envoy` + [`Istio`](https://github.com/istio/istio)控制面 + `Wasm`插件链 | `Python` [`FastAPI`](https://github.com/fastapi/fastapi)异步代理服务 | 纯`Go`编译型高性能轻量网关 |
 | **流式并发与延迟开销** | **极低（亚毫秒级内存流式转发，万级长连接稳健）** | **低**（丰富现成`AI Wasm`插件开箱即用） | 中高（高并发`SSE`受`Python GIL`与序列化拖累明显） | **极低**（微秒级转发开销，极易嵌入`Go`技术栈） |
 | **云原生声明式契合度** | **极高（原生`AIGatewayRoute`标准`CRD`生态）** | 高（兼容`Ingress`与`Gateway API`） | 偏弱（依赖独立配置文件与关系库） | 中等（适合作为`SDK`或大仓内嵌模块二次开发） |
-| **平台适用场景定位** | **千卡云原生智算平台南北向主力数据面网关** | **偏好`Wasm`快速拼装内容安全与搜索插件的团队** | **百模型快速协议适配与早期内部研发原型验证** | **大仓`Go`控制面内嵌轻量计费代理或自定义网关底座** |
+| **平台适用场景定位** | **高并发云原生智算平台的南北向数据面转发网关** | **偏好`Wasm`快速拼装内容安全与搜索插件的团队** | **百模型快速协议适配与早期内部研发原型验证** | **大仓`Go`控制面内嵌轻量计费代理或自定义网关底座** |
 
-在大仓（`Monorepo`）平台工程实践中，推荐采用**[`Envoy AI Gateway`](https://github.com/theagentrouter/agent-router)承载高并发数据面流量转发与声明式`TPM`限流，同时在基于`Go 1.24+`构建的大仓`apps/backend/internal/service/aigateway`模块中依托`MySQL 8.4 LTS`持久化维护虚拟密钥、租户预算账本与两阶段对账服务**的组合架构。
+在大仓（`Monorepo`）平台工程实践中，若需兼顾云原生声明式流量治理与细粒度预算对账，可采用**[`Envoy AI Gateway`](https://github.com/theagentrouter/agent-router)承载高并发数据面流量转发与声明式`TPM`限流，同时在基于`Go 1.24+`构建的大仓`apps/backend/internal/service/aigateway`模块中依托`MySQL`持久化维护虚拟密钥、租户预算账本与两阶段对账服务**的组合架构。
 
 ### AI网关平台建设目标与核心功能矩阵
 
-作为全公司内外部应用调用大模型能力的唯一南北向总咽喉，**企业级`AI`网关平台**的核心建设目标是：**以亚毫秒级代理开销统一收口自建推理池与外部商业模型`API`，落实多租户`Token`级精准限流防超刷、最大化`KV Cache`前缀命中率与大小模型分级降本，并闭合内容安全审计与线上真实`Badcase`数据回流飞轮**。
+作为企业内外部应用调用大模型能力的统一南北向流量入口，**企业级`AI`网关平台**的核心建设目标是：**以亚毫秒级代理开销统一收口自建推理池与外部商业模型`API`，落实多租户`Token`级精准限流防超刷、提升`KV Cache`前缀命中率与大小模型分级降本，并闭合内容安全审计与线上真实`Badcase`数据回流飞轮**。
 
 完整的企业级`AI`网关平台由**六大一级核心功能模块**与**十六个二级子模块**构成（本篇重点建设前三大基础治理模块）：
 
@@ -85,7 +85,7 @@ last_update:
 
 ## 两阶段流式计费与容错治理要点
 
-![两阶段Token流式对账闭环与三大容错灰度铁律：预冻防穿仓、零缓冲SSE透传与尾帧实结退差、三项计量深坑及首包前重试与断连取消](<assets/企业级AI网关架构设计与建设实践：多租流式鉴权、两阶段Token配额对账与灰度治理/image-2.webp>)
+![两阶段Token流式对账闭环与三项容错灰度原则：预冻防穿仓、零缓冲SSE透传与尾帧实结退差、三项计量细节及首包前重试与断连取消](<assets/企业级AI网关架构设计与建设实践：多租流式鉴权、两阶段Token配额对账与灰度治理/image-2.webp>)
 
 要让`AI`网关在高并发`SSE`长连接场景下做到“账目分毫不差、异常秒级止损、升级平滑无感”，平台建设时必须攻克以下三项核心工程机制。
 
@@ -99,7 +99,7 @@ sequenceDiagram
     autonumber
     participant App as 业务调用方<br/>Bearer sk-plat-xxx
     participant GW as AI 网关<br/>流式代理层
-    participant Quota as 内存原子配额与<br/>MySQL 8.4 账本
+    participant Quota as 内存原子配额与<br/>MySQL 账本
     participant Pod as 无状态推理引擎<br/>vLLM / SGLang
 
     App->>GW: POST /v1/chat/completions<br/>stream=true, max_tokens=2048
@@ -126,10 +126,10 @@ sequenceDiagram
 
 ### 首包前安全重试与客户端断连级联取消
 
-在流式传输容错与灰度治理上，网关代理层必须恪守三条铁律：
-- **重试与跨池降级严格限定在“首字节发出之前（`Before First SSE Chunk`）”**：若主推理池返回`502 / 503`或首包连接超时，网关可透明重试或切流至备用池；一旦状态码`200`且首个`SSE`数据块已刷向客户端，严禁任何静默重试，遇错直接附加标准错误事件闭合流并按已吐出`Chunk`数兜底结算。
+在流式传输容错与灰度治理上，网关代理层通常需要严格遵循以下三项核心原则：
+- **重试与跨池降级严格限定在“首字节发出之前（`Before First SSE Chunk`）”**：若主用推理池返回`502 / 503`或首包连接超时，网关可透明重试或切流至备用池；一旦状态码`200`且首个`SSE`数据块已刷向客户端，严禁任何静默重试，遇错直接附加标准错误事件闭合流并按已吐出`Chunk`数兜底结算。
 - **客户端断连毫秒级向上游透传取消（`Context Cancellation Propagation`）**：网关监听下游`r.Context().Done()`信号——只要业务方主动断开`TCP/HTTP`连接，立即中断发往推理`Pod`的上游`HTTP`请求，触发`vLLM / SGLang`在下一个`Step`当场释放该序列占用的全部`KV Block`与解码算力。
-- **基于虚拟模型名的平滑金丝雀灰度**：业务代码永远绑定逻辑模型标识（如`qwen-enterprise-chat`），平台管理员在网关路由层按权重（如`90%`指向`v1`推理池、`10%`指向新微调准入的`v2`推理池，或按特定测试团队`Header`定向引流）热更新流量比例，全程客户端零改码。
+- **基于虚拟模型名的平滑金丝雀灰度**：业务代码统一绑定逻辑模型标识（如`qwen-enterprise-chat`），平台管理员在网关路由层按权重（如`90%`指向`v1`推理池、`10%`指向新微调准入的`v2`推理池，或按特定测试团队`Header`定向引流）热更新流量比例，全程客户端零改码。
 
 ## 网关部署与流式计量参考实现
 
@@ -327,7 +327,7 @@ func ProxySSEWithTwoPhaseQuota(
 
 1. **构建三层解耦网关体系并选准高性能底座**：用传统边缘网关管`TLS`与`WAF`，用[`Envoy AI Gateway`](https://github.com/theagentrouter/agent-router)（或大仓`Go`代理层）专攻虚拟`API Key`、`TPM`流控与跨池灰度，避免在长连接`SSE`数据面引入高延迟解释型瓶颈。
 2. **以“前置预冻 + 尾帧实结”堵死流式超刷漏洞**：网关统一注入`include_usage`参数，请求准入前冻结预估上限额度，正常流毕按真实`prompt / cached / completion`精细冲正，异常断流按已吐块数兜底结算。
-3. **严守首包前重试边界与断连级联取消铁律**：禁止在首字节发出后静默重试以防半截报文拼接污染，并将客户端断连信号毫秒级透传至下游推理引擎释放`KV Cache`与解码算力。
+3. **严守首包前重试边界与断连级联取消原则**：禁止在首字节发出后静默重试以防半截报文拼接污染，并将客户端断连信号毫秒级透传至下游推理引擎释放`KV Cache`与解码算力。
 
 ## 参考资料
 

@@ -94,9 +94,9 @@ flowchart TB
 
 | 评测维度 | 主流开源工具与核心特性 | 优势与局限 | 平台集成适用定位 |
 | :---: | :--- | :--- | :--- |
-| **客观与综合能力评测** | • **[`lm-evaluation-harness`](https://github.com/EleutherAI/lm-evaluation-harness)**：覆盖数百项推理、数学、代码基准，原生支持`vLLM`与`OpenAI`远程接口<br/>• **[`EvalScope`](https://github.com/modelscope/evalscope)** / **[`OpenCompass`](https://github.com/open-compass/opencompass)**：中文与多模态企业基准丰富，支持主观`LLM-as-a-Judge`与竞技场盲测 | 社区事实标准尺子，扩展自定义业务数据集便捷；公开题库需配合企业私域加密盲测集防范刷榜污染 | **训练流水线产出准入、量化压缩精度损耗核验与多版本横向能力对比主力引擎** |
+| **客观与综合能力评测** | • **[`lm-evaluation-harness`](https://github.com/EleutherAI/lm-evaluation-harness)**：覆盖数百项推理、数学、代码基准，原生支持`vLLM`与`OpenAI`远程接口<br/>• **[`EvalScope`](https://github.com/modelscope/evalscope)** / **[`OpenCompass`](https://github.com/open-compass/opencompass)**：中文与多模态企业基准丰富，支持主观`LLM-as-a-Judge`与竞技场盲测 | 社区事实标准尺子，扩展自定义业务数据集便捷；公开题库需配合企业私域加密盲测集防范刷榜污染 | **适用于训练流水线产出准入、量化压缩精度损耗核验与多版本横向能力对比的常用评测引擎** |
 | **内容安全与红队扫描** | • **[`NVIDIA Garak`](https://github.com/NVIDIA/garak)**：大模型漏洞与红队扫描器，内置越狱诱导、提示词注入、毒性输出与幻觉探针库<br/>• **[`Microsoft PyRIT`](https://github.com/Azure/PyRIT)**：支持多轮自适应红队攻击编排与风险打分 | 自动化探针覆盖面广，易于封装为无状态批作业；需叠加企业行业合规敏感词与专属拒答集 | **模型晋升`Released`前的安全合规一票否决门禁与定期红队回归巡检** |
-| **高并发流式性能压测** | • **[`vllm bench serve`](https://docs.vllm.ai/en/latest/cli/bench/serve/)**：[`vLLM`](https://github.com/vllm-project/vllm)原生内置，直接支持`--goodput ttft:X tpot:Y`双门槛测算与变长分布<br/>• **[`NVIDIA AIPerf`](https://github.com/ai-dynamo/aiperf)**（`GenAI-Perf`演进版）：多进程架构消除客户端`Python GIL`瓶颈，支持泊松到达率与多轮前缀缓存仿真 | `vllm bench serve`轻量开箱即用（超`500 QPS`需留意单进程客户端瓶颈）；`AIPerf`高压并发压榨力极强、统计严谨 | **`vllm bench serve`用于日常上线前单池阶梯扫描；`AIPerf`用于千卡全集群网关极限压测** |
+| **高并发流式性能压测** | • **[`vllm bench serve`](https://docs.vllm.ai/en/latest/cli/bench/serve/)**：[`vLLM`](https://github.com/vllm-project/vllm)原生内置，直接支持`--goodput ttft:X tpot:Y`双门槛测算与变长分布<br/>• **[`NVIDIA AIPerf`](https://github.com/ai-dynamo/aiperf)**（`GenAI-Perf`演进版）：多进程架构消除客户端`Python GIL`瓶颈，支持泊松到达率与多轮前缀缓存仿真 | `vllm bench serve`轻量开箱即用（超`500 QPS`需留意单进程客户端瓶颈）；`AIPerf`高并发施压能力强、统计严谨 | **`vllm bench serve`用于日常上线前单池阶梯扫描；`AIPerf`用于大规模集群网关高并发压测** |
 
 基于上述引擎底座，`apps/backend/internal/service/eval`模块在平台内收敛为**五大核心功能子模块**：
 
@@ -108,9 +108,9 @@ flowchart TB
 | **流式`Goodput`压测器**<br/>（`eval/benchmark`） | 自动按递增到达率（`QPS`）扫描目标推理服务，采集`P50 / P90 / P99`四维流式时延并自动计算帕累托最优承载拐点 | 输出单副本安全承载容量建议，反哺`inference`模块弹性扩缩阈值配置 |
 | **准入裁决与防注水巡检**<br/>（`eval/gatekeeper`） | 汇总能力、安全与性能三维证据签发准入凭证；定时向内外部模型通道投递固定随机种子探针检测静默缩水 | 回调`asset`模块驱动版本晋升`Released`；异常时联动告警熔断网关路由 |
 
-## 流式时延分解与Goodput黄金准则
+## 流式时延分解与Goodput评估准则
 
-![SSE流式四维时延分解与Goodput帕累托黄金准则：TTFT、TPOT、ITL与E2EL时间轴公式定义、生产SLO基线及帕累托拐点容量规划标尺](<assets/模型评测与服务压测平台建设：三维门禁、防注水盲测与Goodput拐点标定/image-2.webp>)
+![SSE流式四维时延分解与Goodput帕累托评估准则：TTFT、TPOT、ITL与E2EL时间轴公式定义、生产SLO基线及帕累托拐点容量规划标尺](<assets/模型评测与服务压测平台建设：三维门禁、防注水盲测与Goodput拐点标定/image-2.webp>)
 
 针对自回归`SSE`流式生成过程，评测压测模块必须摒弃粗糙的平均响应时间，以分位数（`P50 / P90 / P99`）统一采集以下正交性能指标：
 
@@ -147,7 +147,7 @@ flowchart TB
 | **`TTFT`（首字延迟）** | 反映网关转发、引擎等待队列积压与`Prefill`计算耗时；决定用户发出问题后“盯着空白屏幕干等”的焦灼感 | 常规对话`<= 800ms`；代码实时补全`<= 250ms`；长文档`RAG <= 2.5s` |
 | **`TPOT`（每输出词耗时）** | 剔除`TTFT`后每个输出`Token`的平均生成间隔；决定整体阅读输出速度（人类流畅阅读速度约合`TPOT <= 50ms`，即`>= 20 tok/s`） | 交互对话`<= 40ms`（`>= 25 tok/s`）；高速`Agent`工具编排`<= 20ms` |
 | **`ITL`（词间逐跳延迟）** | 相邻两个输出`Token`之间的瞬时时间差分布；**`P99 ITL`突刺是暴露长提示词穿插干扰或`KV Cache`换出重计算的最灵敏探针** | `P99 ITL <= 120ms`（避免流式界面明显卡顿） |
-| **`Goodput`（有效达标吞吐）** | **唯一核心容量准绳**：单位时间内**同时严格满足预设`TTFT`与`TPOT`双`SLO`门槛**的有效完成请求数（或有效`Token/s`） | 作为核定单副本最大承载并发与弹性扩容水位线的唯一依据 |
+| **`Goodput`（有效达标吞吐）** | **核心容量评估指标**：单位时间内**同时满足预设`TTFT`与`TPOT`双`SLO`门槛**的有效完成请求数（或有效`Token/s`） | 作为核定单副本安全承载并发与弹性扩容水位线的核心定量依据 |
 
 如下图所示，单卡吞吐（`tokens/s/gpu`）与单用户吐词速率（`tokens/s/user`，即`1/TPOT`）天然构成一条帕累托前沿（`Pareto Frontier`）曲线——随着并发增大，吞吐提升伴随单用户速度下滑；一旦越过曲线右侧的**并发拐点（`Knee Point`）**，排队延迟呈指数级爆炸，`Goodput`有效吞吐会断崖式跌落至零：
 
@@ -308,7 +308,7 @@ func AdjudicateAndRelease(ctx context.Context, rep EvalReport, p GatePolicy, pro
 建设独立的模型评测与安全准入平台，是从源头阻断退化或带病模型流入线上生产推理的客观标尺：
 
 1. **确立独立于训练与推理之外的第三方裁判地位**：将能力基准、私域黄金盲测、安全红队对抗与流式服务压测统一收口至大仓`eval`模块，唯有三维门禁全量通过方可回调`asset`模块晋升`Released`状态。
-2. **告别单一裸吞吐均值，确立`Goodput`唯一容量准绳**：同时监控`TTFT`、`TPOT`与`P99 ITL`分位数，通过阶梯请求率扫描定位帕累托曲线拐点，为下游推理服务弹性扩缩提供定量依据。
+2. **告别单一裸吞吐均值，以`Goodput`作为核心容量准绳**：同时监控`TTFT`、`TPOT`与`P99 ITL`分位数，通过阶梯请求率扫描定位帕累托曲线拐点，为下游推理服务弹性扩缩提供定量依据。
 3. **常态化执行私域轮换盲测与在线指纹巡检**：用近似线上`ISL / OSL`变长分布压测替代固定短串，并将私域加密金标与固定种子指纹回归固化为每次引擎/量化变更与外部`API`路由的必过防线。
 
 ## 参考资料

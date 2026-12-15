@@ -8,6 +8,8 @@ keywords:
   - KubeRay实践
   - Ray Data流式处理
   - Data-Juicer配方
+  - 自定义UDF算子
+  - BYOC脚本扩展
   - CPU与GPU异构混跑
   - 流式反压机制
   - MinHash-LSH去重
@@ -18,11 +20,11 @@ keywords:
   - 分片断点续跑
   - Megatron预分词
   - Ubuntu 26.04实战
-description: "整机GPU混跑正则分词与模型打分易致算力空转，单机脚本处理TB级语料更会频发内存溢出。基于KubeRay与Data-Juicer设计CPU与潮汐GPU异构反压管线、分布式去重与在线合成蒸馏，并落地Ubuntu 26.04实践。"
+description: "整机GPU混跑正则分词与模型打分易致算力空转，单机脚本洗数更频发内存溢出。基于KubeRay与Data-Juicer设计CPU与潮汐GPU异构反压管线、分布式去重与合成蒸馏，并落地自定义UDF算子及Ray Data脚本实践。"
 toc_max_heading_level: 3
 date: "2026-12-06"
 last_update:
-  date: "2026-12-11"
+  date: "2026-12-14"
 ---
 
 ## 海量语料处理的算力与内存瓶颈
@@ -77,7 +79,7 @@ flowchart TB
 
 这套异构流式架构蕴含四项关键性能优化设计：
 
-1. **“先粗筛去重、后上卡精评”漏斗铁律**：控制面配方编译器会自动重排或提示用户将低开销规则过滤（特殊字符比、短文本剔除、`FastText`语种识别）与`MinHash`去重前置到纯`CPU`阶段，先滤除`50% ~ 70%`的低质与重复冗余网页，仅让高潜净料流入昂贵的`GPU Actor`执行精排打分或视觉解析，直接节省过半`GPU`卡时。
+1. **“先粗筛去重、后上卡精评”漏斗原则**：控制面配方编译器会自动重排或提示用户将低开销规则过滤（特殊字符比、短文本剔除、`FastText`语种识别）与`MinHash`去重前置到纯`CPU`阶段，先滤除`50% ~ 70%`的低质与重复冗余网页，仅让高潜净料流入昂贵的`GPU Actor`执行精排打分或视觉解析，直接节省过半`GPU`卡时。
 2. **`Task`与常驻`Actor Pool`分工解耦**：纯`CPU`无状态算子编译为轻量级`Ray Task`并开启**连续算子融合（`Operator Fusion`）**，在单核内存内一次遍历完成十余项正则清洗；而需要加载数`GB`模型权重的打分器或`MinerU`解析器则封装为有状态**`Ray Actor Pool`**——模型权重仅在`Actor`初始化时加载一次常驻显存，持续拉取上游凑齐的`Arrow`微批次（如`batch_size: 256`）跑满`Tensor Core`吞吐。
 3. **自适应分片切分与流式内存水位反压**：针对输入桶中“少量百`GB`巨型压缩包与海量`KB`级碎文件并存”的问题，启用自适应块切分（将单块控制在`64 ~ 128 MiB`），同时限制`Ray Object Store`最大在途内存占比；一旦下游`GPU Actor`消费变慢，上游`S3`读取`Task`自动暂停拉取，从根源上杜绝宿主机内存堆积`OOM`。
 4. **分布式`MinHash-LSH`桶路由去重原理**：单机哈希表装不下十亿文档指纹。`Data-Juicer`的`ray_document_deduplicator`先在各`CPU`节点并行提取文本`N-gram`生成`128`个`MinHash`签名并切分为`b`个波段（`Band`，如`16 Bands × 8 Rows`），以`(band_id, band_hash)`作为归约键将潜在相似文档哈希路由至同一归约分片，最后通过分布式并查集（`Union-Find`）裁剪近似重复连通图，在纯`CPU`池上即可数小时洗完数`TB`语料。
@@ -89,6 +91,8 @@ flowchart TB
 | **跨库全局模糊去重** | 通用`CPU Shuffle` | `ray_document_deduplicator`（`MinHash-LSH`） | `Jaccard`阈值常取`0.7 ~ 0.8`；确保节点`/tmp`或本地`NVMe`溢出盘空间充足 |
 | **模型精排与隐私脱敏** | `GPU Actor` + `CPU` | 领域质量分类器、安全毒性模型、`presidio_pii` | 固定推理`batch_size`压满算力；`PII`支持正则预筛缩小`NER`扫描范围 |
 | **预分词与训练打包** | 通用`CPU Task` | `HuggingFace Tokenizer` → `Parquet`或`Megatron .bin/.idx` | 拼接文档注入`<eos>`分隔符，输出固定`1 ~ 2 GB`分片消除训练期小文件风暴 |
+
+上述各阶段清洗与封装完成后，输出分片严格对齐上一篇定义的训练交付规范——预训练阶段按需落盘均匀`Parquet`或预编译`Megatron .bin/.idx`，多模态语料打包为`WebDataset .tar`，后训练对齐阶段落盘`messages`或`prompt / chosen / rejected`列式`Parquet`，并统一生成包含分片`SHA-256`与门禁凭证的`manifest.json`交接下游资产平台。
 
 ## 后训练在线合成蒸馏与拒采样设计
 
@@ -245,19 +249,21 @@ spec:
                     nvidia.com/gpu: "2"
 ```
 
-配套挂载进容器的声明式`Data-Juicer`配方配置（`recipe.yaml`）遵循“先`CPU`粗筛去重、后`GPU`质量过滤与隐私脱敏”顺序：
+配套挂载进容器的声明式[`Data-Juicer`](https://github.com/datajuicer/data-juicer)配方配置（`recipe.yaml`）遵循“先`CPU`粗筛去重、后`GPU`质量过滤与隐私脱敏”顺序，并可通过`custom_operator_paths`或插件机制无缝混排内置算子与团队自定义算子：
 
 ```yaml
-# recipe.yaml —— 面向分布式 Ray 引擎的声明式语料提纯配方示例
+# recipe.yaml —— 面向分布式 Ray 引擎的声明式语料提纯配方示例（混排内置算子与 L2 自定义算子）
 project_name: "domain-pretrain-corpus-v1"
 executor_type: "ray"
 ray_address: "auto"
 dataset_path: "s3://ai-landing/raw-corpus/tech-docs-2026/"
 export_path: "s3://ai-assets-staging/datasets/domain-pretrain-v1/part.parquet"
 export_shard_size: 1073741824 # 按 1 GiB 自动切分输出 Parquet 分片，契合下游流式训练加载
+custom_operator_paths:
+  - "/etc/dj-custom-ops/python_ast_syntax_filter.py" # 仅临时/单任务挂载；跨团队复用建议打包为 Operator Plugin
 
 process:
-  # 阶段一：CPU 算子融合粗筛与格式规范化
+  # 阶段一：CPU 算子融合粗筛、格式规范化与领域自定义规则过滤
   - clean_html_mapper: {}
   - fix_unicode_mapper: {}
   - text_length_filter:
@@ -268,6 +274,8 @@ process:
   - character_repetition_filter:
       rep_len: 10
       max_ratio: 0.2
+  - python_ast_syntax_filter: # L2 自定义算子：剔除语法残缺的 Python 代码样本
+      min_ast_nodes: 8
 
   # 阶段二：跨节点分布式 MinHash-LSH 近似模糊去重（CPU Shuffle）
   - ray_document_deduplicator:
@@ -285,9 +293,64 @@ process:
       mask_token: "<REDACTED_PII>"
 ```
 
-### 分片级断点续跑与合成拒采样核心参考代码
+### 自定义业务算子开发与配方插件化接入
 
-为确保在潮汐可抢占队列运行合成蒸馏或增量清洗时具备**中断无损恢复能力**，启动脚本按确定性分片清单过滤已完成输入块，并在每批样本通过校验后幂等提交结果分片：
+通用内置算子虽然覆盖了常见清洗需求，但在代码语料治理、私域业务字段重组、专属正则校验等场景下，算法与数据团队仍需编写自定义算子（即上一篇确立的**`L2`插件化扩展**）。以代码预训练中高频使用的**`Python`代码`AST`语法有效性过滤**为例——单纯依赖文本长度或字符占比无法甄别被截断、缩进错乱或夹杂非代码噪声的坏样本，基于[`Data-Juicer`](https://github.com/datajuicer/data-juicer/blob/main/docs/DeveloperGuide.md)的`@OPERATORS.register_module`装饰器，仅需几十行`Python`代码即可将其封装为标准`Filter`算子并复用分布式`Ray`流式执行：
+
+```python
+# /etc/dj-custom-ops/python_ast_syntax_filter.py —— L2 自定义 Data-Juicer 领域过滤算子示例
+import ast
+import re
+from data_juicer.ops.base_op import OPERATORS, Filter
+from data_juicer.utils.constant import Fields
+
+_CODE_BLOCK_RE = re.compile(r"`{3}python\s*\n(.*?)`{3}", re.DOTALL)
+
+
+@OPERATORS.register_module("python_ast_syntax_filter")
+class PythonAstSyntaxFilter(Filter):
+    """校验文档内 Python 代码片段的 AST 语法完整性，剔除截断或非法代码样本。"""
+
+    _accelerator = "cpu"  # 纯 CPU 规则算子；若为私有 GPU 打分模型则声明为 "cuda"
+
+    def __init__(self, min_ast_nodes: int = 8, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.min_ast_nodes = min_ast_nodes
+
+    def compute_stats_single(self, sample, context=False):
+        stats = sample[Fields.stats]
+        if "python_ast_valid" in stats:
+            return sample
+
+        raw_text = sample.get(self.text_key, "") or ""
+        blocks = _CODE_BLOCK_RE.findall(raw_text) or [raw_text]
+        valid = False
+        for snippet in blocks:
+            try:
+                tree = ast.parse(snippet)
+                if sum(1 for _ in ast.walk(tree)) >= self.min_ast_nodes:
+                    valid = True
+                    break
+            except SyntaxError:
+                continue
+
+        stats["python_ast_valid"] = valid
+        return sample
+
+    def process_single(self, sample):
+        return bool(sample[Fields.stats]["python_ast_valid"])
+```
+
+在千卡分布式`Ray`集群上落地自定义算子时，需注意**分发方式与资源声明**两项工程细节：
+
+1. **按复用粒度选择`custom_operator_paths`或`Operator Plugins`**：单次实验可通过`ConfigMap`或共享网盘将单文件挂载至所有`Ray Worker`同一路径，并在`recipe.yaml`中指定`custom_operator_paths`加载；面向跨团队长期复用的生产算子，则建议采用[`Data-Juicer Operator Plugins`](https://github.com/datajuicer/data-juicer/blob/main/docs/OperatorPlugins.md)机制，在`pyproject.toml`中声明`[project.entry-points."data_juicer.ops"]`入口点并打包为版本化`Wheel`预装入`Harbor`基础数据镜像，`RayExecutor`启动时即可自动发现且无节点路径漂移风险。
+2. **`GPU`自定义算子的异构调度协同**：若自定义算子内部加载私有微调质量分类器或嵌入模型，除在算子类中声明`_accelerator = "cuda"`并采用批处理接口（`compute_stats_batched` / `process_batched`）压满显存外，还须在平台`dataops`算子注册表标注`RequiresGPU: true`，以便控制面自动为其拉起潮汐`GPU WorkerGroup`并隔离纯`CPU`粗筛阶段。
+
+### 自定义Ray Data脚本与分片断点续跑参考代码
+
+当业务逻辑超出单条记录算子的表达边界——例如多候选离线批推理蒸馏、调用私域代码单测沙箱或数学符号判题器、跨表多模态帧序关联等场景时，可启用**`L3`代码级逃生舱**：绕过`Data-Juicer`声明式配方，直接编写原生[`Ray Data`](https://docs.ray.io/en/latest/data/index.html)`Python`脚本（或搭配自定义依赖镜像`BYOC`）提交至同一`KubeRay + Volcano`潮汐异构集群运行。
+
+以下参考实现同时展示了**`L3`自定义`Ray Data`脚本接入**与**分片级幂等断点续跑**机制：启动脚本按确定性分片清单过滤已完成输入块，通过`ActorPoolStrategy`常驻消费潮汐`GPU`执行离线`vLLM`批采样与定制规则判题，每完成一片即原子写入`.done`标记，全量完成后再统一接入控制面质量合规门禁并交接至`asset`模块：
 
 ```python
 # /opt/platform-dataops/chunked_synth_pipeline_ref.py —— 分片幂等断点续跑与拒采样合成蒸馏参考示例
@@ -377,11 +440,14 @@ def run_incremental_shards(
 
 落地大规模语料清洗与合成蒸馏流水线，本质上是一场算力特征精细匹配与流式容错设计：
 
-1. **坚持异构解耦与漏斗前置裁剪**：利用`KubeRay + Data-Juicer`将高并发文本规则清洗与跨节点`MinHash-LSH`去重锁死在通用`CPU`池，先滤除过半废料后再通过`Apache Arrow`零拷贝流式反压管道送入常驻权重的`GPU Actor`池，彻底终结“昂贵显卡空等正则脚本”的资源错配。
-2. **用潮汐离线批推理加分片幂等机制支撑数据飞轮**：将后训练合成蒸馏与拒采样工作负载引导至夜间潮汐可抢占队列，配合`ActorPool`弹性伸缩与输入分片`.done`幂等断点标记，在零冲击线上实时推理的前提下低成本量产高纯度对齐语料。
+1. **坚持异构解耦与漏斗前置裁剪**：利用`KubeRay + Data-Juicer`将高并发文本规则清洗与跨节点`MinHash-LSH`去重锁死在通用`CPU`池，先滤除过半废料后再通过`Apache Arrow`零拷贝流式反压管道送入常驻权重的`GPU Actor`池，有效消除“昂贵显卡空等正则脚本”的资源错配。
+2. **以自定义插件与原生脚本补齐私域业务最后一公里**：针对通用内置算子无法覆盖的领域规则（如代码`AST`语法校验、私域模板清洗与专属打分模型），通过`Data-Juicer`的`custom_operator_paths`与`Operator Plugins`沉淀为可复用`L2`插件；针对跨表关联、复杂沙箱判题与合成蒸馏等非标逻辑，则直接通过`L3`原生`Ray Data`脚本在统一`KubeRay`底座上运行，兼顾业务灵活性与平台合规收口。
+3. **用潮汐离线批推理加分片幂等机制支撑数据飞轮**：将后训练合成蒸馏与拒采样工作负载引导至夜间潮汐可抢占队列，配合`ActorPool`弹性伸缩与输入分片`.done`幂等断点标记，在零冲击线上实时推理的前提下低成本量产高纯度对齐语料。
 
 ## 参考资料
 
 - [Ray Data Documentation: Streaming Execution & Heterogeneous CPU/GPU Pipelines](https://docs.ray.io/en/latest/data/data-internals.html)
 - [Data-Juicer Distributed Processing on Ray & Operator Zoo Reference](https://modelscope.github.io/data-juicer/)
+- [Data-Juicer Developer Guide: Build Your Own OPs & Custom Operator Paths](https://github.com/datajuicer/data-juicer/blob/main/docs/DeveloperGuide.md)
+- [Data-Juicer Operator Plugins: Out-of-Tree Entry Point Registration](https://github.com/datajuicer/data-juicer/blob/main/docs/OperatorPlugins.md)
 - [Distilabel Documentation: Using Offline vLLM for Synthetic Data & Rejection Sampling](https://distilabel.argilla.io/)

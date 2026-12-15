@@ -71,7 +71,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **`none`（默认共享模式）** | 不写死独占`cpuset`，仅通过`cpu.weight`与`cpu.max`限制时间片配额 | 零隔离，任意容器线程可在全机逻辑核间自由漂移 | 交互式`Jupyter`开发、离线批处理脚本、轻量微服务 |
 | **`static`（基础独占模式）** | 仅针对满足**`Guaranteed QoS`且申请正整数核**的容器，从共享池切走固定`cpuset.cpus` | 按拓扑优先配对，但申请奇数核时仍可能出现**两容器合住同一物理核** | 常规计算密集型容器（仍存半核邻居缓存污染隐患） |
-| **`static` + `full-pcpus-only`** | 强制按**完整物理核心（含全部兄弟超线程）**整颗划拨独占`cpuset.cpus`，拒绝半核切分 | **物理核级硬隔离**，`L1 / L2 Cache`与执行单元`100%`归单容器独享 | **千卡集群延迟敏感在线推理与多租户切卡训练标准配置** |
+| **`static` + `full-pcpus-only`** | 强制按**完整物理核心（含全部兄弟超线程）**整颗划拨独占`cpuset.cpus`，拒绝半核切分 | **物理核级硬隔离**，`L1 / L2 Cache`与执行单元`100%`归单容器独享 | **延迟敏感在线推理与多租户切卡训练常见配置** |
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 480, "nodeSpacing": 16, "rankSpacing": 30, "padding": 14, "subGraphTitleMargin": {"top": 12, "bottom": 18}}}}%%
@@ -88,11 +88,11 @@ flowchart TB
 
 在`Kubernetes v1.35`（`Ubuntu 26.04 LTS`）基线中，围绕智算负载常用的`CPU Manager`核心配置项与工程选型准则如下：
 
-| `Kubelet`配置参数 | 可选值与底层行为说明 | 千卡集群生产推荐值与设计依据 |
+| `Kubelet`配置参数 | 可选值与底层行为说明 | 典型生产配置参考与设计依据 |
 | :--- | :--- | :--- |
 | **`cpuManagerPolicy`** | `"none"`或`"static"` | 推理切分池与同步训练池设为**`"static"`**；纯开发池保持`"none"` |
 | **`cpuManagerReconcilePeriod`** | 默认`"10s"`，`Kubelet`周期性校验并同步容器`cgroups cpuset`账本 | 保持**`"10s"`**，兼顾异常恢复实时性与节点控制开销 |
-| **`full-pcpus-only`** | `cpuManagerPolicyOptions`子项，设为`"true"`时禁止切分半颗物理核 | **必开`"true"`**，彻底根除同一物理核上双超线程互抢一级缓存 |
+| **`full-pcpus-only`** | `cpuManagerPolicyOptions`子项，设为`"true"`时禁止切分半颗物理核 | **延迟敏感场景建议设为`"true"`**，避免同一物理核上双超线程互抢一级缓存 |
 | **`distribute-cpus-across-numa`** | `cpuManagerPolicyOptions`子项，跨多`NUMA`分配时均摊每个`NUMA`核数 | 整机`8`卡单容器`Pod`跨双路运行时建议设为**`"true"`**，防单侧偏斜 |
 | **`align-by-socket`** | `cpuManagerPolicyOptions`子项，按物理`Socket`边界而非子`NUMA`簇对齐 | 仅在开启`AMD NPS4 / Intel SNC`且需整插槽聚合缓存时按需启用 |
 | **`reservedSystemCPUs`** | 显式指定留给宿主机守护进程的逻辑核列表（优先级高于自动推算） | **显式绑死如`"0-3,64-67"`**，严防高负载训练抢死`kubelet`与`RDMA`驱动中断 |
@@ -178,7 +178,7 @@ sudo jq '.policyName, .defaultCPUSet' /var/lib/kubelet/cpu_manager_state 2>/dev/
 
 ### 部署带sidecar的Guaranteed容器并收敛并行线程数
 
-下面投递一个生产典型的“主推理容器 + 日志采集`sidecar`”`Pod`，演示如何通过**“主容器申请偶整数核（走独占池）+ `sidecar`申请相等小数核（保住整`Pod Guaranteed`同时走共享池）”**兼顾零干扰与零浪费，并在启动脚本中用`os.sched_getaffinity(0)`自动防线程爆炸：
+下面投递一个生产典型的“推理主容器 + 日志采集`sidecar`”`Pod`，演示如何通过**“主容器申请偶整数核（走独占池）+ `sidecar`申请相等小数核（保住整`Pod Guaranteed`同时走共享池）”**兼顾零干扰与零浪费，并在启动脚本中用`os.sched_getaffinity(0)`自动防线程爆炸：
 
 ```yaml
 # pod-cpu-pinning-verify.yaml —— 兼顾 sidecar 共存、整颗物理核独占与 OpenMP 线程自适应收敛
@@ -243,7 +243,7 @@ torchrun \
 
 算清纯`CPU`绑核的尾延迟收益账与资源弹性代价账后，千卡集群应告别“全集群一刀切”，按节点池业务属性分级落地：
 
-1. **延迟敏感在线推理池（强推开启`static + full-pcpus-only`）**：通过物理核硬隔离消除`7 ms`分词微抖动错失`GPU`组批窗口的隐患，将线上`TPOT / TTFT P99`尾延迟波动压缩至最低，并配合平台`Webhook`自动对齐`sidecar`的`Guaranteed QoS`与偶整数核规格。
+1. **延迟敏感在线推理池（建议开启`static + full-pcpus-only`）**：通过物理核硬隔离消除`7 ms`分词微抖动错失`GPU`组批窗口的隐患，有效收敛线上`TPOT / TTFT P99`尾延迟波动，并配合平台`Webhook`自动对齐`sidecar`的`Guaranteed QoS`与偶整数核规格。
 2. **多机同步预训练专池（`Kubelet`系统核隔离 + 启动器`Rank`级绑核）**：节点侧通过`reservedSystemCPUs`护住系统与`RDMA`驱动中断，容器内统一启用`torchrun --numa-binding=exclusive`并收敛`OMP_NUM_THREADS`，在百卡至千卡同步屏障前消除慢进程拖尾。
 3. **交互式开发与轻量批处理池（保持默认`none`共享模式）**：免除`Guaranteed`改造、`SMTAlignmentError`拒收与`15% ~ 30%`闲置核折损，让`Jupyter`调试、权重加载与`torch.compile`即时编译充分吃满整机突发用核弹性。
 

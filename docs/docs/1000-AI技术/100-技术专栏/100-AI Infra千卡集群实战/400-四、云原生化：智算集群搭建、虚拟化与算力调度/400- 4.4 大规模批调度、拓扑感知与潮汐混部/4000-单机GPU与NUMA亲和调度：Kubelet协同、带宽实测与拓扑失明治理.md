@@ -60,7 +60,7 @@ last_update:
 
 ## Kubelet四大Manager位掩码对齐原理
 
-![Kubelet Topology Manager联合CPU、Memory与Device Manager执行TopologyHint位掩码按位与仲裁闭环及restricted策略选型铁律](<assets/单机GPU与NUMA亲和调度：Kubelet协同、带宽实测与拓扑失明治理/image-2.webp>)
+![Kubelet Topology Manager联合CPU、Memory与Device Manager执行TopologyHint位掩码按位与仲裁闭环及restricted策略选型要点](<assets/单机GPU与NUMA亲和调度：Kubelet协同、带宽实测与拓扑失明治理/image-2.webp>)
 
 要让容器申请的`CPU`物理核、`DDR5`本地内存、`GPU`加速卡与`RDMA`网卡严丝合缝地收敛在同一个`NUMA`节点内，单靠某一个组件无法独立完成——因为`GPU`与`RDMA`归属设备插件管、`CPU`归属`CPU Manager`管、内存页归属`Memory Manager`管。为此，`Kubelet`设计了以**`Topology Manager`（拓扑管理器）**为仲裁中枢的四方协同准入（`Admit`）闭环：
 
@@ -76,12 +76,12 @@ flowchart TB
 
 在底层实现中，每个资源提供方（`HintProvider`）将满足容器资源需求的候选`NUMA`节点集合编码为二进制位掩码`TopologyHint{NUMANodeAffinity, Preferred}`（例如`01`代表仅用`NUMA 0`、`10`代表仅用`NUMA 1`、`11`代表横跨双`NUMA`，且所涉`NUMA`节点数最少的掩码标记为`Preferred: true`）。`Topology Manager`对四大组件上报的所有候选掩码做笛卡尔积**按位与（`Bitwise AND`）**合并，并根据所选策略裁决放行或当场拒收（`TopologyAffinityError`）：
 
-| 拓扑策略与参数 | 仲裁行为与准入边界 | 千卡集群选型铁律（极其关键！） |
+| 拓扑策略与参数 | 仲裁行为与准入边界 | 千卡集群选型建议与适用边界 |
 | :--- | :--- | :--- |
 | **`none` / `best-effort`** | `none`完全不做对齐；`best-effort`优先挑选`Preferred: true`的同`NUMA`组合，若单域凑不齐也妥协放行跨`NUMA` | 仅用于对跨路带宽无感的交互开发与轻量任务池，**严禁用于线上多卡`TP`推理与`GDR`通信池** |
-| **`single-numa-node`** | **绝对刚性单域锁死**：要求`CPU + 内存 + GPU + 网卡`必须`100%`出自**唯一同一个`NUMA`节点**，任何跨`NUMA`组合一律拒收 | 仅适用于**纯`1~4`卡切分专池**！**切勿在跑整机`8`卡任务的节点开启**——`8`张卡物理分居两个`Socket`，最优解天然需要`2`个`NUMA`节点，开此项会导致所有`8`卡作业`100%`被永久拒收！ |
+| **`single-numa-node`** | **严格单域约束**：要求`CPU + 内存 + GPU + 网卡`必须`100%`出自**同一个`NUMA`节点**，任何跨`NUMA`组合一律拒收 | 仅适用于**纯`1~4`卡切分专池**。**切勿在跑整机`8`卡任务的节点开启**——`8`张卡物理分居两个`Socket`，最小拓扑跨度天然需要`2`个`NUMA`节点，开启此项会导致所有`8`卡作业被准入拒收 |
 | **`restricted`（混跑均衡）** | 若某资源最小理论跨度只需`1`个`NUMA`（如申请`2`卡），则**强制要求单`NUMA`对齐否则拒收**；若申请`8`卡理论最少就需`2`个`NUMA`，则自动允许双`NUMA`对齐放行！ | **兼顾切分与整机的均衡策略**！既对`1~4`卡任务执行等同于`single-numa-node`的零跨路严防死守，又原生放行整机`8`卡大作业！ |
-| **`topologyManagerScope`** | `container`（逐容器独立对齐）对比`pod`（整`Pod`所有容器打包合并对齐） | **统一选`"pod"`**，确保主推理/训练容器与共享内存辅助容器落在同一`NUMA`域 |
+| **`topologyManagerScope`** | `container`（逐容器独立对齐）对比`pod`（整`Pod`所有容器打包合并对齐） | **通常建议选`"pod"`**，确保推理/训练主容器与共享内存辅助容器落在同一`NUMA`域 |
 | **`memoryManagerPolicy`** | `"None"`（不锁内存节点）对比`"Static"`（通过`cgroups cpuset.mems`硬锁本地`NUMA`物理内存页） | 切分推理与`KV`卸载池选**`"Static"`**，并务必跨双`Socket`对称配置`reservedMemory` |
 
 ## GPU NUMA对齐的隐形深坑与拓扑失明治理
@@ -210,7 +210,7 @@ spec:
 ```
 
 执行`kubectl apply -f pod-4d-numa-aligned-verify.yaml && kubectl logs numa-4d-aligned-verify`后，终端输出将给出清晰铁证：
-- **`Cpus_allowed_list: 2-9,66-73`**：`16`个独占逻辑核`100%`切自`NUMA 0`且完美避开预留核；
+- **`Cpus_allowed_list: 2-9,66-73`**：`16`个独占逻辑核`100%`切自`NUMA 0`且准确避开预留核；
 - **`Mems_allowed_list: 0`**：所有主机锁页内存与常规页分配被`cgroups`硬性钉死在`NUMA 0`本地`DDR5`通道；
 - **`nvidia-smi topo -m`**：容器可见的两张`GPU`与两张`mlx5`高速网卡互连关系为`NV# / PIX`，`NUMA Affinity`同为`0`，机箱内跨`Socket`绕行损耗彻底归零！
 

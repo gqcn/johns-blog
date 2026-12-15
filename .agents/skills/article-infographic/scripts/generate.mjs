@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
- * Generate a hand-drawn cartoon infographic via Gemini in an isolated background Chrome,
+ * Generate a hand-drawn infographic via Gemini in an isolated Chrome instance
+ * (default: headless mode via --headless=new so it never steals focus or pops up windows;
+ * pass --headed to open a visible isolated window for interactive login or CAPTCHA),
  * ensuring the highest model and highest Thinking level (e.g. Carbon + High), Create image
  * tool, and target aspect ratio (default 16:9) are selected and verified before sending.
  *
@@ -23,6 +25,8 @@
  *   --model <name>          Preferred model name or "auto" for highest (default: auto)
  *   --thinking <level>      Preferred thinking level or "highest" (default: highest)
  *   --port <num>            Preferred Chrome CDP port (default: 9333)
+ *   --headless              Run isolated Chrome in headless mode (default)
+ *   --headed                Run isolated Chrome with a visible window (for login/CAPTCHA/debug)
  *   --quality <1-100>       WebP quality (default: 90)
  *   --timeout <sec>         Generation timeout per attempt in seconds (default: 420)
  *   --max-retries <num>     Max on-page retry clicks on failure before closing tab (default: 10)
@@ -36,13 +40,14 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const SKILL_MD_PATH = path.resolve(__dirname, '..', 'SKILL.md');
 const CHROME_PROFILE_DIR = path.join(os.homedir(), 'Library', 'Application Support', 'johns-blog-gemini');
+const CHROME_LAUNCH_LOCK_DIR = path.join(os.tmpdir(), 'johns-blog-gemini-chrome.lock');
 const DOWNLOAD_LOCK_DIR = path.join(os.tmpdir(), 'johns-blog-gemini-download.lock');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -57,6 +62,7 @@ function parseArgs(argv) {
     model: 'auto',
     thinking: 'highest',
     port: 9333,
+    headless: true,
     quality: 90,
     timeout: 420,
     maxRetries: 10,
@@ -81,6 +87,8 @@ function parseArgs(argv) {
       case '--model': opts.model = next(); break;
       case '--thinking': opts.thinking = next(); break;
       case '--port': opts.port = Number(next()); break;
+      case '--headless': opts.headless = true; break;
+      case '--headed': opts.headless = false; break;
       case '--quality': opts.quality = Number(next()); break;
       case '--timeout': opts.timeout = Number(next()); break;
       case '--max-retries': opts.maxRetries = Number(next()); break;
@@ -247,14 +255,100 @@ function resolvePromptText(opts) {
   throw new Error('Either --outline-file or --prompt-file is required (unless --dry-run)');
 }
 
-function findRunningGeminiChromePort() {
+async function withDirLock(lockDir, fn, { staleMs = 90_000, timeoutMs = 90_000, label = 'lock' } = {}) {
+  const start = Date.now();
+  while (true) {
+    try {
+      fs.mkdirSync(lockDir);
+      break;
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+      try {
+        const stat = fs.statSync(lockDir);
+        if (Date.now() - stat.mtimeMs > staleMs) {
+          fs.rmSync(lockDir, { recursive: true, force: true });
+          continue;
+        }
+      } catch {
+        // ignore
+      }
+      if (Date.now() - start > timeoutMs) {
+        throw new Error(`Timed out waiting for ${label}`);
+      }
+      await sleep(300);
+    }
+  }
   try {
-    const out = execFileSync('ps', ['-ax', '-o', 'command='], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
-    for (const line of out.split('\n')) {
-      if (!line.includes('Google Chrome')) continue;
-      if (!line.includes(CHROME_PROFILE_DIR)) continue;
-      const m = line.match(/--remote-debugging-port=(\d+)/);
-      if (m) return Number(m[1]);
+    return await fn();
+  } finally {
+    fs.rmSync(lockDir, { recursive: true, force: true });
+  }
+}
+
+function resolveChromeBinary() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+  ].filter(Boolean);
+  const found = candidates.find((fp) => fs.existsSync(fp));
+  if (!found) {
+    throw new Error('Could not find Google Chrome or Chromium executable');
+  }
+  return found;
+}
+
+function detectChromeVersion(chromeBin) {
+  try {
+    const out = execFileSync(chromeBin, ['--version'], { encoding: 'utf8', timeout: 5000 }).trim();
+    const m = out.match(/(\d+)\.(\d+\.\d+\.\d+)/);
+    if (m) {
+      return { major: m[1], full: `${m[1]}.${m[2]}` };
+    }
+  } catch {
+    // ignore
+  }
+  return { major: '158', full: '158.0.0.0' };
+}
+
+function buildCleanUserAgent(major) {
+  const ver = String(major || '158').trim();
+  return `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${ver}.0.0.0 Safari/537.36`;
+}
+
+function formatInteractiveError(code, { headless = true, url = '' } = {}) {
+  const urlSuffix = url ? ` (${url})` : '';
+  if (code === 'LOGIN_REQUIRED') {
+    return headless
+      ? `LOGIN_REQUIRED: Gemini requires sign-in, which cannot be completed in headless mode${urlSuffix}. Run once with --headed --dry-run to open the isolated Chrome window and log in, then re-run in headless mode.`
+      : `LOGIN_REQUIRED: Please log in to Gemini in the isolated Chrome window${urlSuffix}, then re-run the command.`;
+  }
+  if (code === 'CAPTCHA_DETECTED') {
+    return headless
+      ? 'CAPTCHA_DETECTED: Verification challenge detected, which cannot be completed in headless mode. Run once with --headed --dry-run to complete verification in the isolated Chrome window, then re-run in headless mode.'
+      : 'CAPTCHA_DETECTED: Please complete verification in the isolated Chrome window, then re-run the command.';
+  }
+  return `${code}${urlSuffix}`;
+}
+
+function findRunningGeminiChrome() {
+  try {
+    const out = execFileSync('ps', ['-ax', '-o', 'pid=,command='], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
+    for (const rawLine of out.split('\n')) {
+      const m = rawLine.trim().match(/^(\d+)\s+(.+)$/);
+      if (!m) continue;
+      const pid = Number(m[1]);
+      const cmd = m[2];
+      if (!cmd.includes(CHROME_PROFILE_DIR)) continue;
+      if (cmd.includes('--type=') || cmd.includes('crashpad_handler') || cmd.includes('Google Chrome Helper')) continue;
+      if (!/(?:Google Chrome|Chromium)/.test(cmd)) continue;
+      const portMatch = cmd.match(/--remote-debugging-port=(\d+)/);
+      const headless = /(?:^|\s)--headless(?:=\S+)?(?:\s|$)/.test(cmd);
+      return {
+        pid,
+        port: portMatch ? Number(portMatch[1]) : null,
+        headless,
+      };
     }
   } catch {
     // ignore
@@ -262,13 +356,32 @@ function findRunningGeminiChromePort() {
   return null;
 }
 
-async function isCdpAlive(port) {
+function findRunningGeminiChromePort() {
+  return findRunningGeminiChrome()?.port ?? null;
+}
+
+function isPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
-    const res = await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(1500) });
-    return res.ok;
+    process.kill(pid, 0);
+    return true;
   } catch {
     return false;
   }
+}
+
+async function fetchCdpVersion(port) {
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(1500) });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+async function isCdpAlive(port) {
+  return Boolean(await fetchCdpVersion(port));
 }
 
 function isPortFree(port) {
@@ -287,36 +400,159 @@ async function findFreePort(startPort) {
   throw new Error(`No free port found near ${startPort}`);
 }
 
-async function ensureBackgroundChrome(preferredPort) {
-  const existingPort = findRunningGeminiChromePort();
-  if (existingPort && await isCdpAlive(existingPort)) {
-    console.log(`[chrome] Reusing isolated Gemini Chrome on port ${existingPort}`);
-    return existingPort;
+async function sendBrowserCdpCommand(port, method, params = {}) {
+  const version = await fetchCdpVersion(port);
+  const wsUrl = version?.webSocketDebuggerUrl;
+  if (!wsUrl) return false;
+  const client = new CDPClient(wsUrl);
+  try {
+    await client.connect();
+    await client.send(method, params);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    client.close();
   }
+}
 
-  const port = (await isPortFree(preferredPort)) ? preferredPort : await findFreePort(preferredPort + 1);
-  console.log(`[chrome] Launching isolated background Chrome on port ${port} (profile: ${CHROME_PROFILE_DIR})`);
-  const res = spawnSync('open', [
-    '-g', '-n', '-a', 'Google Chrome', '--args',
-    `--user-data-dir=${CHROME_PROFILE_DIR}`,
-    `--remote-debugging-port=${port}`,
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--window-size=1280,900',
-    'https://gemini.google.com/app',
-  ], { encoding: 'utf8' });
-  if (res.status !== 0) {
-    throw new Error(`Failed to launch background Chrome: ${res.stderr || res.stdout}`);
+async function stopGeminiChrome(proc) {
+  if (!proc) return;
+  if (proc.port) {
+    await sendBrowserCdpCommand(proc.port, 'Browser.close').catch(() => false);
   }
-
   for (let i = 0; i < 40; i++) {
-    await sleep(500);
-    if (await isCdpAlive(port)) {
-      console.log(`[chrome] Background Chrome CDP ready on port ${port}`);
-      return port;
+    if (!isPidAlive(proc.pid) && !findRunningGeminiChrome()) {
+      await sleep(300);
+      return;
+    }
+    await sleep(200);
+  }
+  if (isPidAlive(proc.pid)) {
+    try {
+      process.kill(proc.pid, 'SIGTERM');
+    } catch {
+      // ignore
+    }
+    for (let i = 0; i < 25; i++) {
+      if (!isPidAlive(proc.pid) && !findRunningGeminiChrome()) {
+        await sleep(300);
+        return;
+      }
+      await sleep(200);
     }
   }
-  throw new Error(`Timed out waiting for Chrome CDP on port ${port}`);
+  if (isPidAlive(proc.pid)) {
+    throw new Error(`Failed to stop existing isolated Chrome process (pid=${proc.pid})`);
+  }
+}
+
+async function ensureGeminiChrome(preferredPort, { headless = true } = {}) {
+  return await withDirLock(CHROME_LAUNCH_LOCK_DIR, async () => {
+    const existing = findRunningGeminiChrome();
+    if (existing) {
+      const version = existing.port ? await fetchCdpVersion(existing.port) : null;
+      if (existing.headless === headless && version) {
+        console.log(`[chrome] Reusing isolated ${headless ? 'headless' : 'headed'} Gemini Chrome on port ${existing.port}`);
+        return { port: existing.port, headless, version };
+      }
+      const fromMode = existing.headless ? 'headless' : 'headed';
+      const toMode = headless ? 'headless' : 'headed';
+      console.log(`[chrome] Stopping isolated ${fromMode} Chrome (pid=${existing.pid}) to start ${toMode} mode...`);
+      await stopGeminiChrome(existing);
+    }
+
+    const port = (await isPortFree(preferredPort)) ? preferredPort : await findFreePort(preferredPort + 1);
+    if (headless) {
+      const chromeBin = resolveChromeBinary();
+      const verInfo = detectChromeVersion(chromeBin);
+      const cleanUa = buildCleanUserAgent(verInfo.major);
+      console.log(`[chrome] Launching isolated headless Chrome on port ${port} (profile: ${CHROME_PROFILE_DIR})`);
+      const child = spawn(chromeBin, [
+        '--headless=new',
+        `--user-data-dir=${CHROME_PROFILE_DIR}`,
+        `--remote-debugging-port=${port}`,
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--window-size=1280,900',
+        '--disable-blink-features=AutomationControlled',
+        '--disable-background-timer-throttling',
+        '--disable-backgrounding-occluded-windows',
+        '--disable-renderer-backgrounding',
+        `--user-agent=${cleanUa}`,
+        'about:blank',
+      ], {
+        detached: true,
+        stdio: 'ignore',
+      });
+      child.unref();
+    } else {
+      console.log(`[chrome] Launching isolated headed background Chrome on port ${port} (profile: ${CHROME_PROFILE_DIR})`);
+      const res = spawnSync('open', [
+        '-g', '-n', '-a', 'Google Chrome', '--args',
+        `--user-data-dir=${CHROME_PROFILE_DIR}`,
+        `--remote-debugging-port=${port}`,
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--window-size=1280,900',
+        'https://gemini.google.com/app',
+      ], { encoding: 'utf8' });
+      if (res.status !== 0) {
+        throw new Error(`Failed to launch headed background Chrome: ${res.stderr || res.stdout}`);
+      }
+    }
+
+    for (let i = 0; i < 40; i++) {
+      await sleep(500);
+      const version = await fetchCdpVersion(port);
+      if (version) {
+        console.log(`[chrome] Isolated ${headless ? 'headless' : 'headed'} Chrome CDP ready on port ${port}`);
+        return { port, headless, version };
+      }
+    }
+    throw new Error(`Timed out waiting for Chrome CDP on port ${port}`);
+  }, { staleMs: 60_000, timeoutMs: 60_000, label: 'Chrome launch lock' });
+}
+
+async function ensureBackgroundChrome(preferredPort, opts = {}) {
+  const { port } = await ensureGeminiChrome(preferredPort, opts);
+  return port;
+}
+
+async function applyHeadlessStealth(cdp, versionResp) {
+  const rawUa = versionResp?.['User-Agent'] || '';
+  const browserStr = versionResp?.Browser || '';
+  const fullMatch = browserStr.match(/Chrome\/([\d.]+)/) || rawUa.match(/Chrome\/([\d.]+)/);
+  const fullVersion = fullMatch ? fullMatch[1] : '158.0.0.0';
+  const major = fullVersion.split('.')[0] || '158';
+  const cleanUa = rawUa
+    ? rawUa.replace(/HeadlessChrome\//g, 'Chrome/')
+    : buildCleanUserAgent(major);
+
+  await cdp.send('Emulation.setUserAgentOverride', {
+    userAgent: cleanUa,
+    acceptLanguage: 'zh-CN,zh;q=0.9,en;q=0.8',
+    platform: 'MacIntel',
+    userAgentMetadata: {
+      brands: [
+        { brand: 'Google Chrome', version: major },
+        { brand: 'Chromium', version: major },
+        { brand: 'Not?A_Brand', version: '99' },
+      ],
+      fullVersionList: [
+        { brand: 'Google Chrome', version: fullVersion },
+        { brand: 'Chromium', version: fullVersion },
+        { brand: 'Not?A_Brand', version: '99.0.0.0' },
+      ],
+      fullVersion,
+      platform: 'macOS',
+      platformVersion: '15.0.0',
+      architecture: process.arch === 'arm64' ? 'arm' : 'x86',
+      model: '',
+      mobile: false,
+      bitness: '64',
+    },
+  });
 }
 
 class CDPClient {
@@ -400,8 +636,8 @@ class CDPClient {
   }
 }
 
-async function openNewGeminiTab(port) {
-  let res = await fetch(`http://127.0.0.1:${port}/json/new?https://gemini.google.com/app`, { method: 'PUT' });
+async function openNewGeminiTab(port, url = 'about:blank') {
+  let res = await fetch(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(url)}`, { method: 'PUT' });
   if (!res.ok) {
     res = await fetch(`http://127.0.0.1:${port}/json/new`, { method: 'PUT' });
   }
@@ -417,7 +653,7 @@ async function closeTab(port, tabId) {
   }
 }
 
-async function waitForGeminiReady(cdp) {
+async function waitForGeminiReady(cdp, { headless = true } = {}) {
   for (let i = 0; i < 60; i++) {
     await sleep(600);
     const state = await cdp.eval(`(() => {
@@ -441,10 +677,10 @@ async function waitForGeminiReady(cdp) {
       return { status: 'WAIT', url };
     })()`);
     if (state?.status === 'NEED_LOGIN') {
-      throw new Error(`LOGIN_REQUIRED: Please log in to Gemini in the isolated background Chrome window (${state.url})`);
+      throw new Error(formatInteractiveError('LOGIN_REQUIRED', { headless, url: state.url }));
     }
     if (state?.status === 'CAPTCHA') {
-      throw new Error('CAPTCHA_DETECTED: Please complete verification in the isolated background Chrome window');
+      throw new Error(formatInteractiveError('CAPTCHA_DETECTED', { headless, url: state.url }));
     }
     if (state?.status === 'READY') {
       await sleep(1000);
@@ -1225,16 +1461,16 @@ async function handleRedoDropdownIfOpened(cdp) {
   return { opened: true, selected: target.text || target.aria || 'menu-item' };
 }
 
-async function waitForRegenTransition(cdp, beforeText, maxWaitMs) {
+async function waitForRegenTransition(cdp, beforeText, maxWaitMs, { headless = true } = {}) {
   const deadline = Date.now() + maxWaitMs;
   while (Date.now() < deadline) {
     await sleep(250);
     const st = await inspectGenerationState(cdp);
     if (st?.needLogin) {
-      throw new Error('LOGIN_REQUIRED: Please log in to Gemini in the isolated background Chrome window');
+      throw new Error(formatInteractiveError('LOGIN_REQUIRED', { headless }));
     }
     if (st?.captcha) {
-      throw new Error('CAPTCHA_DETECTED: Please complete verification in the isolated background Chrome window');
+      throw new Error(formatInteractiveError('CAPTCHA_DETECTED', { headless }));
     }
     if (!st.hasStop && !st.creating && (st.dlCount > 0 || st.imgDims.length > 0)) {
       return { started: true, alreadyReady: true, signal: 'image_ready' };
@@ -1252,7 +1488,7 @@ async function waitForRegenTransition(cdp, beforeText, maxWaitMs) {
   return { started: false, alreadyReady: false, signal: 'no_transition' };
 }
 
-async function clickOnPageRetryButton(cdp, label) {
+async function clickOnPageRetryButton(cdp, label, { headless = true } = {}) {
   // Re-check before stopping or retrying in case the image finished hydrating
   const initialSt = await inspectGenerationState(cdp);
   if (initialSt && !initialSt.hasStop && !initialSt.creating && (initialSt.dlCount > 0 || initialSt.imgDims.length > 0)) {
@@ -1354,7 +1590,7 @@ async function clickOnPageRetryButton(cdp, label) {
       }
       if (updateBtn) {
         await cdp.clickXY(updateBtn.x, updateBtn.y);
-        const trans = await waitForRegenTransition(cdp, beforeText, 4000);
+        const trans = await waitForRegenTransition(cdp, beforeText, 4000, { headless });
         console.log(`[${label}] Re-submitted via user-query Edit -> ${updateBtn.text} -> ${trans.signal}`);
         return {
           clicked: true,
@@ -1377,7 +1613,7 @@ async function clickOnPageRetryButton(cdp, label) {
   // Primary click: synthetic mouse click at viewport coordinates
   await cdp.clickXY(targetBtn.x, targetBtn.y);
   let menuRes = await handleRedoDropdownIfOpened(cdp);
-  let trans = await waitForRegenTransition(cdp, beforeText, 3000);
+  let trans = await waitForRegenTransition(cdp, beforeText, 3000, { headless });
 
   // Fallback click: direct DOM .click() if coordinates click produced no state transition
   if (!trans.started) {
@@ -1391,7 +1627,7 @@ async function clickOnPageRetryButton(cdp, label) {
     if (domClicked) {
       const menuRes2 = await handleRedoDropdownIfOpened(cdp);
       if (menuRes2.opened) menuRes = menuRes2;
-      trans = await waitForRegenTransition(cdp, beforeText, 4000);
+      trans = await waitForRegenTransition(cdp, beforeText, 4000, { headless });
     }
   }
 
@@ -1409,7 +1645,7 @@ async function clickOnPageRetryButton(cdp, label) {
 async function waitForImageReady(
   cdp,
   timeoutSec,
-  { attemptLabel = 'initial', startedRegen = false, pollIntervalMs = 3000, settleMs = 2500, minErrorElapsedSec = 6, minNoImageElapsedSec = 18 } = {},
+  { attemptLabel = 'initial', startedRegen = false, headless = true, pollIntervalMs = 3000, settleMs = 2500, minErrorElapsedSec = 6, minNoImageElapsedSec = 18 } = {},
 ) {
   const start = Date.now();
   let sawInProgress = Boolean(startedRegen);
@@ -1421,10 +1657,10 @@ async function waitForImageReady(
     const st = await inspectGenerationState(cdp);
 
     if (st?.needLogin) {
-      throw new Error('LOGIN_REQUIRED: Please log in to Gemini in the isolated background Chrome window');
+      throw new Error(formatInteractiveError('LOGIN_REQUIRED', { headless }));
     }
     if (st?.captcha) {
-      throw new Error('CAPTCHA_DETECTED: Please complete verification in the isolated background Chrome window');
+      throw new Error(formatInteractiveError('CAPTCHA_DETECTED', { headless }));
     }
 
     if (st.hasStop || st.creating) {
@@ -1491,11 +1727,11 @@ async function waitForImageReady(
 
 async function waitForImageWithRetries(
   cdp,
-  { timeout = 420, maxRetries = 10, retryInterval = 5, pollIntervalMs = 3000, settleMs = 2500, minErrorElapsedSec = 6, minNoImageElapsedSec = 18, clickRetryFn = clickOnPageRetryButton } = {},
+  { timeout = 420, maxRetries = 10, retryInterval = 5, headless = true, pollIntervalMs = 3000, settleMs = 2500, minErrorElapsedSec = 6, minNoImageElapsedSec = 18, clickRetryFn = clickOnPageRetryButton } = {},
 ) {
   let lastError = null;
   let rootError = null;
-  const waitOpts = { pollIntervalMs, settleMs, minErrorElapsedSec, minNoImageElapsedSec };
+  const waitOpts = { headless, pollIntervalMs, settleMs, minErrorElapsedSec, minNoImageElapsedSec };
 
   try {
     const st = await waitForImageReady(cdp, timeout, { ...waitOpts, attemptLabel: 'initial', startedRegen: false });
@@ -1519,10 +1755,10 @@ async function waitForImageWithRetries(
     // Re-check state after interval in case image arrived late or CAPTCHA/login appeared
     const preCheck = await inspectGenerationState(cdp);
     if (preCheck?.needLogin) {
-      throw new Error('LOGIN_REQUIRED: Please log in to Gemini in the isolated background Chrome window');
+      throw new Error(formatInteractiveError('LOGIN_REQUIRED', { headless }));
     }
     if (preCheck?.captcha) {
-      throw new Error('CAPTCHA_DETECTED: Please complete verification in the isolated background Chrome window');
+      throw new Error(formatInteractiveError('CAPTCHA_DETECTED', { headless }));
     }
     if (!preCheck.hasStop && !preCheck.creating && (preCheck.dlCount > 0 || preCheck.imgDims.length > 0)) {
       console.log(`[${label}] Image became ready during wait interval; skipping retry click`);
@@ -1535,7 +1771,7 @@ async function waitForImageWithRetries(
       console.log(`[${label}] Generation is currently active on page; waiting for it to finish...`);
       clickRes = { clicked: false, started: true, alreadyReady: false };
     } else {
-      clickRes = await clickRetryFn(cdp, label);
+      clickRes = await clickRetryFn(cdp, label, { headless });
     }
 
     if (clickRes.alreadyReady) {
@@ -1579,49 +1815,34 @@ async function waitForImageWithRetries(
 }
 
 async function withDownloadLock(fn) {
-  const start = Date.now();
-  while (true) {
-    try {
-      fs.mkdirSync(DOWNLOAD_LOCK_DIR);
-      break;
-    } catch (err) {
-      if (err.code !== 'EEXIST') throw err;
-      // Clear stale lock older than 90s
-      try {
-        const stat = fs.statSync(DOWNLOAD_LOCK_DIR);
-        if (Date.now() - stat.mtimeMs > 90_000) {
-          fs.rmSync(DOWNLOAD_LOCK_DIR, { recursive: true, force: true });
-          continue;
-        }
-      } catch {
-        // ignore
-      }
-      if (Date.now() - start > 90_000) {
-        throw new Error('Timed out waiting for download lock');
-      }
-      await sleep(300);
-    }
-  }
-  try {
-    return await fn();
-  } finally {
-    fs.rmSync(DOWNLOAD_LOCK_DIR, { recursive: true, force: true });
-  }
+  return await withDirLock(DOWNLOAD_LOCK_DIR, fn, { staleMs: 90_000, timeoutMs: 90_000, label: 'download lock' });
 }
 
-async function downloadFullSizeImage(cdp, dlDir) {
+async function downloadFullSizeImage(cdp, dlDir, { port = null } = {}) {
   return await withDownloadLock(async () => {
+    const realDlDir = fs.realpathSync(dlDir);
+    let downloadBehaviorSet = false;
     try {
       await cdp.send('Browser.setDownloadBehavior', {
         behavior: 'allow',
-        downloadPath: dlDir,
+        downloadPath: realDlDir,
         eventsEnabled: true,
       });
+      downloadBehaviorSet = true;
     } catch {
-      await cdp.send('Page.setDownloadBehavior', {
-        behavior: 'allow',
-        downloadPath: dlDir,
-      });
+      if (port) {
+        downloadBehaviorSet = await sendBrowserCdpCommand(port, 'Browser.setDownloadBehavior', {
+          behavior: 'allow',
+          downloadPath: realDlDir,
+          eventsEnabled: true,
+        });
+      }
+      if (!downloadBehaviorSet) {
+        await cdp.send('Page.setDownloadBehavior', {
+          behavior: 'allow',
+          downloadPath: realDlDir,
+        });
+      }
     }
 
     // Wait briefly for generated image element or download button to hydrate before hovering/clicking download
@@ -1662,7 +1883,7 @@ async function downloadFullSizeImage(cdp, dlDir) {
       await sleep(800);
     }
 
-    const before = new Set(fs.readdirSync(dlDir));
+    const before = new Set(fs.readdirSync(realDlDir));
     const triggerDownloadClick = async (useMouseClick = false) => {
       const btnInfo = await cdp.eval(`(() => {
         const seen = new Set();
@@ -1727,7 +1948,7 @@ async function downloadFullSizeImage(cdp, dlDir) {
         }
       })()`);
       if (!extracted || extracted.error || !extracted.b64) return null;
-      const fp = path.join(dlDir, `gemini-fallback-${Date.now()}.png`);
+      const fp = path.join(realDlDir, `gemini-fallback-${Date.now()}.png`);
       const buf = Buffer.from(extracted.b64, 'base64');
       if (buf.length < 20_000) return null;
       fs.writeFileSync(fp, buf);
@@ -1747,7 +1968,7 @@ async function downloadFullSizeImage(cdp, dlDir) {
     let retriedClick = false;
     while (Date.now() - start < 75_000) {
       await sleep(600);
-      const all = fs.readdirSync(dlDir).filter((f) => !before.has(f) && !f.startsWith('.'));
+      const all = fs.readdirSync(realDlDir).filter((f) => !before.has(f) && !f.startsWith('.'));
       if (!retriedClick && all.length === 0 && Date.now() - start > 20_000) {
         retriedClick = true;
         if (imgRect) await cdp.hoverXY(imgRect.x, imgRect.y);
@@ -1757,7 +1978,7 @@ async function downloadFullSizeImage(cdp, dlDir) {
       }
       if (all.some((f) => f.endsWith('.crdownload') || f.endsWith('.tmp'))) continue;
       if (all.length > 0) {
-        const fp = path.join(dlDir, all.sort().at(-1));
+        const fp = path.join(realDlDir, all.sort().at(-1));
         const s1 = fs.statSync(fp).size;
         await sleep(500);
         const s2 = fs.statSync(fp).size;
@@ -1769,7 +1990,7 @@ async function downloadFullSizeImage(cdp, dlDir) {
     }
     const fallbackFp = await tryExtractFullResCanvasFallback();
     if (fallbackFp) return fallbackFp;
-    throw new Error(`Download did not complete in ${dlDir}. Contents: ${JSON.stringify(fs.readdirSync(dlDir))}`);
+    throw new Error(`Download did not complete in ${realDlDir}. Contents: ${JSON.stringify(fs.readdirSync(realDlDir))}`);
   });
 }
 
@@ -1808,7 +2029,7 @@ async function convertToWebp(srcFile, outWebp, quality = 90) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) {
-    console.log('Usage: node .agents/skills/article-infographic/scripts/generate.mjs [--style ppt|cartoon] --outline-file <file>|--prompt-file <file> --output <file.webp> [--aspect 16:9] [--model auto] [--thinking highest] [--max-retries 10] [--retry-interval 5] [--timeout 420] [--port 9333] [--keep-tab] [--allow-generic-labels] [--dry-run]');
+    console.log('Usage: node .agents/skills/article-infographic/scripts/generate.mjs [--style ppt|cartoon] --outline-file <file>|--prompt-file <file> --output <file.webp> [--aspect 16:9] [--model auto] [--thinking highest] [--max-retries 10] [--retry-interval 5] [--timeout 420] [--port 9333] [--headless|--headed] [--keep-tab] [--allow-generic-labels] [--dry-run]');
     return;
   }
   if (!opts.dryRun && !opts.output) {
@@ -1816,16 +2037,20 @@ async function main() {
   }
 
   const promptText = resolvePromptText(opts);
-  const port = await ensureBackgroundChrome(opts.port);
-  const tab = await openNewGeminiTab(port);
+  const { port, version } = await ensureGeminiChrome(opts.port, { headless: opts.headless });
+  const tab = await openNewGeminiTab(port, 'about:blank');
   const cdp = new CDPClient(tab.webSocketDebuggerUrl);
-  const dlDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gemini-infographic-'));
+  const dlDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gemini-infographic-')));
+  let preserveTabForUser = false;
 
   try {
     await cdp.connect();
     await cdp.send('Page.enable');
+    if (opts.headless) {
+      await applyHeadlessStealth(cdp, version);
+    }
     await cdp.send('Page.navigate', { url: 'https://gemini.google.com/app' });
-    await waitForGeminiReady(cdp);
+    await waitForGeminiReady(cdp, { headless: opts.headless });
 
     // 1. Lock highest model + highest thinking level BEFORE selecting tools
     const mode1 = await ensureHighestModelAndThinking(cdp, {
@@ -1867,7 +2092,7 @@ async function main() {
     }
 
     if (opts.dryRun) {
-      console.log(`DRY_RUN_OK style="${opts.style}" mode="${toolbar.modeAria}" aspect="${opts.aspect}" images=${toolbar.hasImages} maxRetries=${opts.maxRetries} retryInterval=${opts.retryInterval}s promptChars=${promptText.length} (initial="${mode1.aria}")`);
+      console.log(`DRY_RUN_OK style="${opts.style}" headless=${opts.headless} mode="${toolbar.modeAria}" aspect="${opts.aspect}" images=${toolbar.hasImages} maxRetries=${opts.maxRetries} retryInterval=${opts.retryInterval}s promptChars=${promptText.length} (initial="${mode1.aria}")`);
       return;
     }
 
@@ -1879,14 +2104,20 @@ async function main() {
       timeout: opts.timeout,
       maxRetries: opts.maxRetries,
       retryInterval: opts.retryInterval,
+      headless: opts.headless,
     });
-    const downloaded = await downloadFullSizeImage(cdp, dlDir);
+    const downloaded = await downloadFullSizeImage(cdp, dlDir, { port });
     const { absOut, dims, bytes } = await convertToWebp(downloaded, opts.output, opts.quality);
     const finalModeBtn = await getModeButtonState(cdp).catch(() => null);
-    console.log(`IMAGE_OK ${absOut} ${dims} ${(bytes / 1024).toFixed(1)}KB mode="${finalModeBtn?.aria || mode2.aria}" retries=${retriesUsed}`);
+    console.log(`IMAGE_OK ${absOut} ${dims} ${(bytes / 1024).toFixed(1)}KB headless=${opts.headless} mode="${finalModeBtn?.aria || mode2.aria}" retries=${retriesUsed}`);
+  } catch (err) {
+    if (!opts.headless && /^(?:LOGIN_REQUIRED|CAPTCHA_DETECTED)\b/.test(err?.message || '')) {
+      preserveTabForUser = true;
+    }
+    throw err;
   } finally {
     cdp.close();
-    if (!opts.keepTab) {
+    if (!opts.keepTab && !preserveTabForUser) {
       await closeTab(port, tab.id);
     }
     fs.rmSync(dlDir, { recursive: true, force: true });
@@ -1902,6 +2133,11 @@ export {
   extractUserContentFromPrompt,
   assertNoGenericLayoutLabels,
   resolvePromptText,
+  findRunningGeminiChrome,
+  ensureGeminiChrome,
+  ensureBackgroundChrome,
+  applyHeadlessStealth,
+  formatInteractiveError,
   inspectGenerationState,
   handleRedoDropdownIfOpened,
   clickOnPageRetryButton,

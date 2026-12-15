@@ -54,7 +54,7 @@ last_update:
 ![Kubeflow Trainer v2全栈能力分层架构：上层统一承接PyTorch、DeepSpeed与HuggingFace生态，中层内聚多节点同步训练、成组调度与数据初始化能力，底层运行于Kubernetes异构加速池之上](<../../../../600-训练微调/200-开发训练组件/200-Kubeflow Trainer/assets/4000-Kubeflow Trainer In HPC/image-1.webp>)
 
 - **架构特点**：将繁琐的[`Multus`](https://github.com/k8snetworkplumbingwg/multus-cni) `RDMA`网卡注解、共享内存挂载与[`torchrun`](https://docs.pytorch.org/docs/stable/elastic/run.html)寻址策略封装在集群级`ClusterTrainingRuntime`中，支持与`Volcano PodGroup`及网络拓扑策略原生联动；但本质上仍面向结构规整的`SPMD`同步步进任务，不擅长细粒度动态`Actor`远程编排。
-- **适用场景**：**企业级千卡预训练、继续预训练（`CPT`）、全参`SFT`与`LoRA`微调的主力标准引擎**。
+- **适用场景**：**规模化集群上的同步预训练、继续预训练（`CPT`）、全参`SFT`与`LoRA`微调等需要运行时蓝图与作业解耦的`SPMD`训练任务**。
 
 ### KubeRay分布式计算与异构编排架构
 
@@ -70,11 +70,11 @@ last_update:
 | 评估维度 | 原生[`VolcanoJob`](https://github.com/volcano-sh/volcano) | **[`Kubeflow Trainer v2`](https://github.com/kubeflow/trainer)** (`TrainJob`) | **[`KubeRay`](https://github.com/kuberay-project/kuberay)** (`RayJob`) |
 | :---: | :--- | :--- | :--- |
 | **核心计算模型** | 多角色静态批容器组 | **模板化`SPMD`同步锁步训练** | **动态分布式`Actor`与异构进程图** |
-| **职责分离体验** | 无内置运行时模板抽象 | **极佳（`ClusterTrainingRuntime` + `TrainJob`）** | 良好（`RayCluster`规格 + 提交器解耦） |
+| **职责分离体验** | 无内置运行时模板抽象 | **较完善（`ClusterTrainingRuntime` + `TrainJob`双层解耦）** | 良好（`RayCluster`规格 + 提交器解耦） |
 | **`Volcano`协同度** | 原生内置 | **原生支持`volcano PodGroupPolicy`与拓扑约束** | **支持`--batch-scheduler=volcano`成组调度** |
-| **平台主力定位** | **集群验收压测与原生自定义脚本** | **[`PyTorch`](https://github.com/pytorch/pytorch) / [`Megatron`](https://github.com/NVIDIA/Megatron-LM) / [`DeepSpeed`](https://github.com/deepspeedai/DeepSpeed)预训练与微调** | **[`verl`](https://github.com/verl-project/verl) / [`OpenRLHF`](https://github.com/OpenRLHF/OpenRLHF)强化学习后训练与数据流** |
+| **平台分工定位** | **集群验收压测与原生自定义脚本** | **[`PyTorch`](https://github.com/pytorch/pytorch) / [`Megatron`](https://github.com/NVIDIA/Megatron-LM) / [`DeepSpeed`](https://github.com/deepspeedai/DeepSpeed)预训练与微调** | **[`verl`](https://github.com/verl-project/verl) / [`OpenRLHF`](https://github.com/OpenRLHF/OpenRLHF)强化学习后训练与数据流** |
 
-生产级训推一体平台的最佳实践并非“三选一”，而是**在集群底座同时部署[`Kubeflow Trainer v2`](https://github.com/kubeflow/trainer)与[`KubeRay`](https://github.com/kuberay-project/kuberay)并统一对接[`Volcano`](https://github.com/volcano-sh/volcano)调度器**：前者承接`90%`常规同步预训练与微调，后者专攻强化学习后训练与异构计算。
+在同时承载大规模同步训练与强化学习后训练的平台中，通常无需在三者间“非此即彼”，一种常见的组合方式是**在集群底座并存[`Kubeflow Trainer v2`](https://github.com/kubeflow/trainer)与[`KubeRay`](https://github.com/kuberay-project/kuberay)并统一对接[`Volcano`](https://github.com/volcano-sh/volcano)调度器**：前者承接占比约`90%`的常规同步预训练与微调，后者负责强化学习后训练与异构计算；若团队仅需运行轻量批作业或底层压测，则直接使用原生`VolcanoJob`即可降低维护复杂度。
 
 ## 多机同步训练进程寻址与两阶段通信原理
 
@@ -388,7 +388,7 @@ spec:
     headGroupSpec:
       rayStartParams:
         dashboard-host: "0.0.0.0"
-        num-gpus: "0" # 铁律：Head 节点禁止占用 GPU，专职承担 GCS 与 Driver 编排
+        num-gpus: "0" # 规范：Head 节点禁止占用 GPU，专职承担 GCS 与 Driver 编排
       template:
         spec:
           schedulerName: volcano
@@ -454,7 +454,7 @@ kubectl get rayjob,raycluster,podgroup -n ws-llm
 
 ## 总结
 
-选准并落地云原生分布式训练底座组件，核心在于根据计算图通信形态“各司其职、统一调度”：
+选型并落地云原生分布式训练底座组件，核心在于根据计算图通信形态“各司其职、统一调度”：
 
 1. **双引擎并立覆盖全训练谱系**：以[`Kubeflow Trainer v2`](https://github.com/kubeflow/trainer)承接结构对称的[`PyTorch`](https://github.com/pytorch/pytorch) / [`Megatron`](https://github.com/NVIDIA/Megatron-LM) / [`DeepSpeed`](https://github.com/deepspeedai/DeepSpeed)同步预训练与微调，以[`KubeRay`](https://github.com/kuberay-project/kuberay)承接多角色异构的`RLHF / GRPO`后训练与分布式数据处理，彻底告别单一算子削足适履的窘境。
 2. **厘清两阶段双平面通信并用`ClusterTrainingRuntime`锁住复杂度**：理解`eth0`带内`Headless Service Rendezvous`签到与`RDMA`参数网`NCCL`对等直传的正交分工，严格遵守`node`命名契约，将`RDMA`多轨网卡、`/dev/shm`共享内存与`HyperNode`拓扑规则沉淀进集群级运行时蓝图，让上层`TrainJob`保持纯粹的业务语义。

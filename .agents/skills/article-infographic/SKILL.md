@@ -2,7 +2,7 @@
 name: article-infographic
 description: >
   为 johns-blog 的文档/博客文章生成信息图配图（支持「手绘PPT风格」与「手绘卡通风格」两种画风），写入文章 assets 并插入 Markdown。
-  在独立的后台 Chrome 中打开 Gemini 页面生成并下载，不操作用户正在使用的浏览器窗口。
+  默认在独立的无头 Chrome（--headless=new）中打开 Gemini 页面生成并下载，无可见窗口且不抢焦点，不打扰用户正在进行的页面工作（需要登录或验证时可通过 --headed 切回有头窗口）。
   生成配图前，若用户未明确指定画风，必须先询问用户选用「手绘PPT风格」还是「手绘卡通风格」。
   用户要求生成配图、文章配图、脑图、信息图、插图、手绘/卡通 infographic、手绘PPT，或使用 /article-infographic 时必须使用本 skill。
   写新文章或给现有文章补图时同样使用。
@@ -58,7 +58,7 @@ node .agents/skills/article-infographic/scripts/generate.mjs \
   --output <目标.webp>
 ```
 
-   也支持用 `--prompt-file <完整prompt.txt>` 传入完整提示词，用 `--max-retries <次数>` / `--retry-interval <秒>` 调整页面失败重试策略（默认间隔 `5` 秒点击页面重试按钮，最多重试 `10` 次），或先用 `--dry-run` 验证风格模板加载、大纲校验与页面模式、`Thinking level` 锁定状态。若大纲触发笼统标签拦截（`OUTLINE_GENERIC_LABEL_DETECTED`），应改写为具体语义标题后重试（仅在原文术语确实包含相关字样时才可用 `--allow-generic-labels` 跳过）。
+   也支持用 `--prompt-file <完整prompt.txt>` 传入完整提示词，用 `--max-retries <次数>` / `--retry-interval <秒>` 调整页面失败重试策略（默认间隔 `5` 秒点击页面重试按钮，最多重试 `10` 次），用 `--headed` 临时切换为有头窗口（供首次登录或人机验证），或先用 `--dry-run` 验证风格模板加载、大纲校验与页面模式、`Thinking level` 锁定状态。若大纲触发笼统标签拦截（`OUTLINE_GENERIC_LABEL_DETECTED`），应改写为具体语义标题后重试（仅在原文术语确实包含相关字样时才可用 `--allow-generic-labels` 跳过）。
 5. 目标资源路径规范：
    - 文档：与`.md`同级的`assets/<资源目录名>/`
    - 博客：`blog/assets/<文章名>/`
@@ -75,23 +75,26 @@ node .agents/skills/article-infographic/scripts/generate.mjs \
 
 ## 在 Gemini 页面生成
 
-优先直接运行 `scripts/generate.mjs`，不要在临时目录重复手写一次性 CDP 脚本。该脚本按以下约束操作独立的后台 Chrome 进程，用户正在使用的 Chrome 窗口、标签和焦点保持不动：
+优先直接运行 `scripts/generate.mjs`，不要在临时目录重复手写一次性 CDP 脚本。该脚本按以下约束操作独立的隔离 Chrome 进程，默认以**无头模式（`--headless=new`）**运行，无可见窗口、无 Dock 图标、不抢焦点，用户正在使用的 Chrome 窗口、标签和桌面工作完全不受影响：
 
 - 配置目录固定为`~/Library/Application Support/johns-blog-gemini`。不要把`--user-data-dir`指到`~/Library/Application Support/Google/Chrome`。日常 Chrome 运行时会锁住自己的配置，另一个进程无法复用其中的登录状态。
-- 后台启动，使新窗口不来到前台。`9333`被占用时换一个空闲端口，并且只连接这次启动的进程（若该配置目录的 Chrome 已在运行则复用其调试端口）：
+- 默认以无头模式直接拉起独立 Chrome 二进制（复用相同配置目录的已登录 Cookie，并通过启动 lock 保证并发安全；`9333` 被占用时自动换空闲端口；若当前存在同配置的有头实例，脚本会先通过 CDP `Browser.close` 优雅刷盘退出再切到无头模式）：
 
 ```bash
-open -g -n -a "Google Chrome" --args \
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+  --headless=new \
   --user-data-dir="$HOME/Library/Application Support/johns-blog-gemini" \
   --remote-debugging-port=9333 \
   --no-first-run \
   --no-default-browser-check \
   --window-size=1280,900 \
-  "https://gemini.google.com/app"
+  --disable-blink-features=AutomationControlled \
+  about:blank
 ```
 
+- 无头模式下脚本会自动去除 User-Agent 与 Client Hints（`Sec-CH-UA`）中的 `HeadlessChrome` 标识，并以标准桌面 Chrome 特征访问 Gemini。
 - 只通过该进程的远程调试端口操作页面、点击和下载。不要`activate` Google Chrome，不要向日常窗口新增标签，不要把按键发给日常窗口。
-- 该配置尚未登录 Gemini，或页面出现验证码时，脚本会以 `LOGIN_REQUIRED` / `CAPTCHA_DETECTED` 退出；此时停下来请用户在这个后台窗口里完成。登录保存在该配置目录中，之后沿用。不要自动识别或绕过验证码。
+- 若该配置尚未登录 Gemini，或页面出现验证码，脚本会以 `LOGIN_REQUIRED` / `CAPTCHA_DETECTED` 退出。此时可传入 `--headed --dry-run`（自动退出无头进程并打开独立的可见后台窗口，且报错时保留登录/验证标签页）让用户在窗口中完成登录或验证；完成后直接按默认命令运行，脚本会自动优雅关闭有头窗口并切回无头模式继续沿用登录态。不要自动识别或绕过验证码。
 - 模型与推理等级强校验（维护脚本时必须保持）：
   - Gemini 模式选择菜单渲染在 `bard-mode-switcher` 的 Popover 中，**不在** `.cdk-overlay-container` 内，查询菜单项时不可限定 `.cdk-overlay-container`。
   - 切换模型（例如切到 `4 Carbon`）后，`Thinking level` 会重置为默认 `Low`；且 `Low / Medium / High` 位于二级折叠子菜单 `Thinking level`（`aria-haspopup="true"`）内，展开前尺寸为 `0×0`。必须先悬停并点击 `Thinking level` 展开子菜单，再点击最高档（如 `High` / `Extra thorough`）。

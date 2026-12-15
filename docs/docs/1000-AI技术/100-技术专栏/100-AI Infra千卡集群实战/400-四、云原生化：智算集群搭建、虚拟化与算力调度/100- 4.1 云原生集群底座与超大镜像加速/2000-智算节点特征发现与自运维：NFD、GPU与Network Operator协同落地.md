@@ -28,7 +28,7 @@ last_update:
 
 ## 异构硬件声明式自运维诉求
 
-![原生Kubernetes异构硬件失明痛点、人肉打标三大失控陷阱与NFD加GPU及Network Operator黄金铁三角声明式自运维闭环](<assets/智算节点特征发现与自运维：NFD、GPU与Network Operator协同落地/image.webp>)
+![原生Kubernetes异构硬件失明痛点、人肉打标三大失控陷阱与NFD加GPU及Network Operator三组件协同声明式自运维闭环](<assets/智算节点特征发现与自运维：NFD、GPU与Network Operator协同落地/image.webp>)
 
 在前面的文章中完成千卡`Kubernetes`集群搭建与控制面调优后，输入`kubectl get nodes`已经能看到`128`台计算节点全部处于`Ready`状态。但如果你此时执行`kubectl describe node`查看节点的可用资源账本（`Allocatable`），会发现上面只有干巴巴的`cpu`、`memory`和`pods`——**原生的`Kubernetes`对机箱里价值数亿元的`1,024`张`GPU`、`NVSwitch`以及`1,024`张`400G RDMA`网卡完全“视而不见”**。
 
@@ -38,7 +38,7 @@ last_update:
 - **组件依赖缺少闭环门禁校验**：单独起一个`Device Plugin`默认假设底层驱动、`CDI`清单与`nvidia-peermem`模块早已完好无损；倘若某台节点重启后内核模块未能加载，独立插件缺少前置体检状态机，极易将故障机器误报入池；
 - **算力与高速网各自为政**：千卡分布式任务不仅要申请`GPU`，还必须成对申请`RDMA`网卡设备配额与`DCGM`健康监控，亟需一套声明式的自定义资源控制器（`Operator`）统一收口全栈组件生命周期。
 
-为此，云原生智算底座普遍构建**“`NFD / GFD`自动硬件发现 + `NVIDIA GPU Operator` + `NVIDIA Network Operator`”**黄金铁三角，将上千张加速卡与高速网卡彻底纳入声明式自运维轨道。
+为此，云原生智算底座普遍构建**“`NFD / GFD`自动硬件发现 + `NVIDIA GPU Operator` + `NVIDIA Network Operator`”**三组件协同体系，将上千张加速卡与高速网卡统一纳入声明式自运维轨道。
 
 ## NFD与GFD硬件特征发现
 
@@ -131,7 +131,7 @@ helm repo update
 部署`GPU Operator`时重点把握四项生产细节：
 1. 显式设置`driver.enabled=false`与`toolkit.enabled=false`，直接复用宿主机锁定的`R595 nvidia-open`驱动与已配置的`containerd CDI`环境；
 2. 显式开启`cdi.enabled=true`与`cdi.default=true`，让设备插件通过现代声明式`CDI`接口替代旧版`OCI Hook`完成物理分卡注入；
-3. **全局只保留唯一一套`NFD`实例**——在此处保持默认的`nfd.enabled=true`统一安装`NFD`，稍后安装`Network Operator`时则务必设`nfd.enabled=false`共享这套`NFD`，严防两套`NFD`互相覆盖抢锁；
+3. **全局只保留单一`NFD`实例**——在此处保持默认的`nfd.enabled=true`统一安装`NFD`，稍后安装`Network Operator`时则务必设`nfd.enabled=false`共享这套`NFD`，严防两套`NFD`互相覆盖抢锁；
 4. 开启`dcgmExporter.enabled=true`，预先为每个节点暴露`:9400/metrics`芯片级遥测端点。
 
 创建`gpu-operator-values.yaml`并执行声明式安装：
@@ -353,7 +353,7 @@ spec:
 让`Kubernetes`真正读懂并管好千卡异构重装硬件，关键在于理清“底层稳定”与“上层敏捷”的架构边界：
 
 1. **用`NFD + GFD`取代一切人肉节点打标**：通过`PCI 0x10de / 0x15b3`免驱动总线扫描与`NVML`精细探测自动维护硬件画像，并善用`NodeFeatureRule`构建`nvidia_peermem + ib_uverbs`复合就绪门禁，从调度入口自动屏蔽掉驱动残缺的亚健康节点。
-2. **千卡裸金属坚持“宿主机预装驱动 + 双`Operator`上层托管”**：在`Ubuntu 26.04 LTS`宿主机层锁定`nvidia-open`与`DOCA-OFED`消除多内核模块加载竞态，在`ClusterPolicy`与固定命名的`nic-cluster-policy`中关闭驱动容器、共享唯一`NFD`实例，统一托管`Validator`、`CDI`设备插件、`DCGM Exporter`与`RDMA`设备上报。
+2. **按业务场景选择驱动托管架构**：公有云弹性伸缩或无复杂`RDMA`耦合的轻量推理池可采用全容器化托管以简化驱动升级；配备`NVSwitch`与`RDMA`参数网的自建裸金属训推集群通常采用“宿主机预装驱动 + 双`Operator`上层托管”——在`Ubuntu 26.04 LTS`宿主机层锁定`nvidia-open`与`DOCA-OFED`消除多内核模块加载竞态，在`ClusterPolicy`与固定命名的`nic-cluster-policy`中关闭驱动容器、共享单一`NFD`实例，统一托管`Validator`、`CDI`设备插件、`DCGM Exporter`与`RDMA`设备上报。
 3. **以容器视角闭环四项运行基线**：节点入池验收不能只看`Allocatable`数字，务必实跑测试`Job`确认`GPU`数量、`NVSwitch`拓扑、`/dev/infiniband`字符设备、`memlock`配额与内存级`/dev/shm`五项指标全部就位。
 
 然而在刚才跑测试时我们只拉取了一个百`MB`级的精简`cuda-base`镜像。一旦算法团队真正提交打包了`PyTorch`、编译算子与推理引擎的**`30 GB+`巨无霸大模型镜像**，百台节点同时拉取立刻会引爆下一场灾难——冷启动拉取风暴。

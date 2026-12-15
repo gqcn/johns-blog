@@ -103,7 +103,7 @@ flowchart TB
 | **全局治理域** | **算力`SRE`工程师** | 多集群接入维护、节点污点与隔离排水、集群队列划分、硬件故障自愈处置及受控宿主机排障 | 仅在专用隔离命名空间获授短期`Node Shell`权限，禁止越权篡改租户业务资产 |
 | **全局治理域** | <span style={{whiteSpace: 'nowrap'}}><strong>审计 / <code>FinOps</code>只读员</strong></span> | 全局敏感操作差异（`Diff`）审计回溯、跨部门多池卡时与`Token`成本账单核验、低效算力周报查阅 | **严格零写权限**，贯彻企业合规“权限配置、系统运维与财务审计三权分立”准则 |
 | **工作空间域** | **团队负责人** | 管理本团队下属工作空间成员、分配子空间队列配额与网关`Token`限额、审批生产模型与推理上线 | 管理半径严格封闭在所属团队内，避免日常成员增删与额度微调全部堆积至全局管理员 |
-| **工作空间域** | **算法与数据工程师** | 在获授队列内编排语料提纯配方、使用`DevBox`交互开发、提交分布式训练与评测流水线、注册实验模型 | 同空间共享查阅训练配置/日志/`Loss`曲线；**停止/删除/重跑及进入容器终端限创建人本人，个人开发机绝对私密** |
+| **工作空间域** | **算法与数据工程师** | 在获授队列内编排语料提纯配方、使用`DevBox`交互开发、提交分布式训练与评测流水线、注册实验模型 | 同空间共享查阅训练配置/日志/`Loss`曲线；**停止/删除/重跑及进入容器终端限创建人本人，个人开发机仅本人可访问** |
 | **工作空间域** | <span style={{whiteSpace: 'nowrap'}}><strong>推理发布 / <code>MLOps</code></strong></span> | 部署生产无状态在线推理端点、配置`PD`分离配比与潮汐弹性护栏、执行多版本金丝雀灰度切流与回滚 | **与离线实验态严格隔离**，严禁挂载或读取训练共享网盘个人目录与原始敏感语料，守住生产`SLA` |
 | <span style={{whiteSpace: 'nowrap'}}><strong>工作空间域</strong></span> | **业务应用开发者** | 在`AI`网关消费台自助申请/轮换绑定应用的虚拟`API Key`、查阅获授模型白名单及`TPM`实时调用监控 | **零算力队列与容器操作权**，完全屏蔽底层集群概念，仅按虚拟密钥配额安全消费推理`API` |
 
@@ -137,7 +137,7 @@ flowchart TB
 
 ### 三水位守恒不变量与三层收敛配额模型
 
-剥离动态算力`ResourceQuota`后，大仓`queue`模块在`MySQL 8.4 LTS`单库行锁事务内强制维护严格的容量数学不变量：
+剥离动态算力`ResourceQuota`后，大仓`queue`模块在`MySQL`单库行锁事务内强制维护严格的容量数学不变量：
 - **单队列三水位单调性约束**：任意队列必须满足`0 <= guarantee（保底独占水位）<= deserved（公允应得水位）<= capability（最大弹性借用上限）`；当`guarantee == capability`时代表刚性封顶不向外借入，当`capability > deserved`时允许在相邻团队队列空闲时自动跨队列借卡提效。
 - **父子队列容量守恒与系统预留水位**：在同一层级树或物理资源池下，所有子队列的`guarantee`总和严禁超过父队列`guarantee`，所有子队列的`deserved`总和严禁超过父队列`deserved`（核算底层节点池可分配`CPU`与内存总额度时，自动扣除`10%`作为宿主机`kubeReserved / systemReserved`及系统守护进程安全余量）。
 
@@ -159,7 +159,7 @@ sequenceDiagram
     autonumber
     participant Admin as 平台管理员 / 团队负责人
     participant Mod as 大仓 queue<br/>配额服务模块
-    participant DB as MySQL 8.4 LTS<br/>配额表 + Outbox
+    participant DB as MySQL<br/>配额表 + Outbox
     participant Sync as master_only<br/>主副本调谐协程
     participant K8s as 目标数据面<br/>K8s APIServer
 

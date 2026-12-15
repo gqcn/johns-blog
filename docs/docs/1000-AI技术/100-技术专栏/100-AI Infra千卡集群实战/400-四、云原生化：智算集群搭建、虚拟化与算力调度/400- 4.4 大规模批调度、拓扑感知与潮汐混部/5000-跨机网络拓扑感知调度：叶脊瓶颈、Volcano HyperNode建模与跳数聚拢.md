@@ -42,7 +42,7 @@ last_update:
 
 结合我们在前面文章中建立的同轨胖树（`Rail-Optimized Fat-Tree`）模型，一个`4`机`32`卡作业“同域聚拢”与“跨单元散落”在底层物理链路上有着天壤之别：
 
-1. **最优同域聚拢（全部落在同一组`Leaf`交换机 / 同一`SU`可扩展单元内）**：任意两台节点的同轨网卡只需经过**`1`台`Leaf`交换机（`2`段光纤、`1`次芯片转发）**即可微秒级直达，全程不占用半点上行`Spine`骨干带宽，延迟稳定且绝对无阻塞。
+1. **理想同域聚拢（全部落在同一组`Leaf`交换机 / 同一`SU`可扩展单元内）**：任意两台节点的同轨网卡只需经过**`1`台`Leaf`交换机（`2`段光纤、`1`次芯片转发）**即可微秒级直达，全程不占用上行`Spine`骨干带宽，延迟稳定且单跳无收敛阻塞。
 2. **劣化跨区散落（`4`个`Pod`随机掉进`4`个不同`SU`远端机柜）**：每一次`AllReduce`梯度归约或`MoE AllToAll`专家分发都必须按`源节点 → 源Leaf → 核心Spine → 目的Leaf → 目的节点`多绕行一层骨干交换机（`3`次芯片转发叠加长距离光缆时延）；更致命的是，海量跨`SU`大象流汇聚在`Spine`上行口极易撞上其他千卡作业，诱发`RoCEv2 ECMP`（等价多路径路由）静态五元组哈希极化冲突与`PFC`反压降速，导致单步耗时暴涨`30% ~ 60%`且剧烈抖动！
 
 因此，完整的千卡拓扑感知必须走完从机箱内到机柜间的全栈闭环：
@@ -65,10 +65,10 @@ flowchart LR
 | :---: | :--- | :--- |
 | **多级嵌套树表达** | 扁平键值无法表达`NVLink Rack -> Leaf/SU -> Spine -> Core`包含树 | **原生树状`members`嵌套与数值化`spec.tier`性能层级** |
 | **物理拓扑自动发现** | 纯靠人工查EXCEL布线表打标，扩容与故障换线极易错漏失真 | **内置`UFM`（`InfiniBand`）、`RoCE`（`LLDP`）与多层`Label`控制器自动同步建树** |
-| **跨子域退避最优解** | 单机柜凑不齐`48`卡时直接`Pending`报错，或退化为全集群随机乱撒 | **基于最低公共祖先（`LCA`）自动收敛至跨度最小的上级父域（如相邻两台同`SU Leaf`）** |
+| **跨子域最小跨度退避** | 单机柜凑不齐`48`卡时直接`Pending`报错，或退化为全集群随机乱撒 | **基于最低公共祖先（`LCA`）自动收敛至跨度最小的上级父域（如相邻两台同`SU Leaf`）** |
 | **业务接入复杂度** | 每个任务模板需重复编写几十行反人类嵌套`podAffinity`表达式 | 作业级仅需`3`行`networkTopology`声明`hard / soft`与最高允许层级 |
 
-*(注：若集群采用`Kueue`作为批处理队列层，`Kueue v0.9+`推出的`Topology-Aware Scheduling (TAS)`通过`Topology`对象配合分层节点标签亦能实现类似的机柜/区块紧缩编排；而在我们基于`Volcano`构建的训推一体底座中，`HyperNode`与`Gang`、层级队列、`Reclaim`天然运行在同一内存`Session`内，协同效率最高。)*
+*(注：若集群采用`Kueue`作为批处理队列层，`Kueue v0.9+`推出的`Topology-Aware Scheduling (TAS)`通过`Topology`对象配合分层节点标签亦能实现类似的机柜/区块紧缩编排；而在基于`Volcano`构建的训推一体底座中，`HyperNode`与`Gang`、层级队列、`Reclaim`运行在同一内存`Session`内，协同链路更短。)*
 
 ### HyperNode核心字段规范与三大选择器约束
 
@@ -89,7 +89,7 @@ flowchart TB
 编写或排查`HyperNode`资源清单时，必须严格遵守`Volcano`控制器的三条结构校验红线：
 - **叶子`HyperNode`（`members[i].type: Node`）**：直接纳管真实`Kubernetes`计算节点，支持`exactMatch`（精确节点名）、`regexMatch`（主机名正则批量匹配）与`labelMatch`（节点标签匹配）三种选择器，但单个条目内不可混填多种选择器；
 - **非叶子父级`HyperNode`（`members[i].type: HyperNode`）**：用于向上聚合下级子`HyperNode`构建多叉树，**仅支持使用`exactMatch`按名称精确引用子域**（不支持在非叶子层用正则或标签匹配）；
-- **自动发现免手写（生产大规模推荐）**：在`volcano-controller-configmap`中配置`networkTopologyDiscovery`后，`vc-controller-manager`会周期性直连`NVIDIA UFM`（针对`InfiniBand`子网）、`RoCE`管理端（采集交换机`LLDP`邻居表）或按预设多层节点标签模板自动生成并热更新全套`HyperNode`树，彻底解放人工运维！
+- **自动发现免手写（适合中大规模生产集群）**：在`volcano-controller-configmap`中配置`networkTopologyDiscovery`后，`vc-controller-manager`会周期性直连`NVIDIA UFM`（针对`InfiniBand`子网）、`RoCE`管理端（采集交换机`LLDP`邻居表）或按预设多层节点标签模板自动生成并热更新全套`HyperNode`树，显著降低人工维护成本。
 
 ## Hard/Soft双模式约束与LCA打分原理
 
@@ -134,7 +134,7 @@ flowchart TB
 | 对比维度 | 原生`InfiniBand (IB)`网络 | 以太网`RoCEv2`网络 |
 | :---: | :--- | :--- |
 | **控制面与选路架构** | **集中式子网管理器（`SM`）全局统管**：交换机无自治路由协议，全网靠主控`OpenSM / UFM`集中扫描拓扑、分配地址并下发`LFT`线性转发表 | **分布式自治控制面**：无中心`SM`角色，各层`Leaf / Spine`交换机独立运行`eBGP + ECMP`等价多路径路由与`ARP / ND`表 |
-| **硬件身份与编址** | 出厂固化全球唯一`64-bit GUID`（节点/端口级），子网激活时由`SM`动态指派`16-bit LID`完成二层转发 | 标准以太网`48-bit MAC`与三层`IPv4 / IPv6`地址，网卡硬件据此自动派生`RoCEv2 GID`表项 |
+| **硬件身份与编址** | 出厂固化全局唯一`64-bit GUID`（节点/端口级），子网激活时由`SM`动态指派`16-bit LID`完成二层转发 | 标准以太网`48-bit MAC`与三层`IPv4 / IPv6`地址，网卡硬件据此自动派生`RoCEv2 GID`表项 |
 | **底层拓扑探测协议** | 专用`QP0`带内子网管理报文（`SMP / MAD`），支持定向路由（`Directed Route`）逐跳穿透多级交换芯片 | 标准`IEEE 802.1AB LLDP`链路层发现协议，使用链路本地组播地址（`01:80:c2:00:00:0e`）周期通告邻居 |
 | **单节点拓扑可见视野** | **单点全网透视**：在具备权限的管理节点执行带内`ibnetdiscover`，一次扫描即可拉出`HCA ↔ Leaf ↔ Spine`完整多级连接图 | **端侧仅单跳可见**：`LLDP`帧被直连交换机接收后即终结不转发，计算节点跑`lldpctl`最多只能看见直连的`Tier-1 Leaf`，对上层`Leaf ↔ Spine`连线完全“失明” |
 | <span style={{whiteSpace: 'nowrap'}}><strong>流控与运维纳管通道</strong></span> | 硬件信用流控（`Credit-Based`）天然无损；通过带内`MAD`指令集（`ibdiagnet`、`perfquery`）或`UFM REST API`统一纳管 | 依赖端网协同配置`PFC + ECN / DCQCN`；必须走**带外管理网（`OOB`）**经`SNMP`、`gNMI / OpenConfig`或厂商控制器纳管 |
@@ -147,19 +147,19 @@ flowchart TB
 
 | 方案类型与技术栈 | 核心拓扑采集与`HyperNode`同步机制 | 适用规模与选型评估 |
 | :--- | :--- | :--- |
-| **商业标配方案**：<br/>`NVIDIA UFM` + `Volcano ufm`插件 | `UFM`内置企业级高可用`SM`并向上暴露标准`HTTP REST API`（`/ufmRest/resources/systems`与`links`）；`Volcano`控制器原生内置`source: ufm`发现器，挂载凭据后周期拉取并全自动维护多层`HyperNode`树 | 适合预算充足的中大规模商业`IB`集群，开箱即用且兼具光模块预警与`SHARP`编排；需按端口采购商业软件授权 |
+| **商业管控方案**：<br/>`NVIDIA UFM` + `Volcano ufm`插件 | `UFM`内置高可用`SM`并向上暴露标准`HTTP REST API`（`/ufmRest/resources/systems`与`links`）；`Volcano`控制器原生内置`source: ufm`发现器，挂载凭据后周期拉取并自动维护多层`HyperNode`树 | 适合预算充足的中大规模商业`IB`集群，开箱即用且兼具光模块预警与`SHARP`编排；需按端口采购商业软件授权 |
 | **官方开源引擎**：<br/>`NVIDIA Topograph` + `Volcano Label` | `Apache-2.0`开源拓扑服务（`NVIDIA/topograph`）：`Node Data Broker`采集节点网卡与`NVLink`超节点域，`infiniband-k8s`探针调用底层`ibnetdiscover`解析交换树，经`k8s Engine`自动打上`fabric.topograph.run/tier-*`分层节点标签，无缝驱动`Volcano source: label`建树或供`Kueue TAS`消费 | 免商业授权费，内置节点变更监听与请求聚合防抖，同时兼容`Kubernetes`与`Slurm / Slinky`生态 |
 | **原生轻量开源**：<br/>`OpenSM` + `infiniband-diags`同步器 | 采用[RDMA软件配置篇](/ai/thousand-gpu-cluster/rdma-software-configuration-qos-and-subnet-ops-practice)部署的主备开源`OpenSM`管理子网，在管理节点定时执行`ibnetdiscover -p`导出全网`GUID`端口连接表，关联宿主机`HCA GUID`后经轻量转换脚本直接渲染下发`HyperNode CR` | 零商业成本、与`UFM`底层拓扑数据源`100%`同源；需自行封装定时防抖与控制器调谐逻辑 |
 
 ### RoCEv2以太网的拓扑自动发现方案
 
-在`RoCEv2`无损以太网集群中，交换机生态涵盖`NVIDIA Spectrum-X`、商业数通厂商（华为、新华三、`Arista`、`Cisco`）以及开源`SONiC`白盒交换机，由于业界缺乏像`UFM`那样一统天下的单一标准`API`，生产落地通常按商业网管与开源分层路线分类选型：
+在`RoCEv2`无损以太网集群中，交换机生态涵盖`NVIDIA Spectrum-X`、商业数通厂商（华为、新华三、`Arista`、`Cisco`）以及开源`SONiC`白盒交换机，由于业界缺乏像`UFM`那样的统一标准`API`，生产落地通常按商业网管与开源分层路线分类选型：
 
 | 方案类型与技术栈 | 核心拓扑采集与`HyperNode`同步机制 | 适用拓扑深度与选型评估 |
 | :--- | :--- | :--- |
 | <span style={{whiteSpace: 'nowrap'}}><strong>商业网管/`SDN`方案</strong></span>：<br/>`NVIDIA NetQ` / 厂商`SDN`控制器 | 在`Spectrum-X`以太网环境下通过商业遥测平台`NVIDIA NetQ`聚合全网链路（可直接对接开源`Topograph`的`netq Provider`）；或在传统数通网络中对接华为`iMaster NCE`、`Arista CVP`等商业`SDN`北向拓扑`API`同步`HyperNode` | 支持任意多层`Clos`胖树与端网可视化排障；强绑定单一交换机厂商商业管控套件，跨品牌异构机房难以统一 |
 | **两层轻量开源方案**：<br/>端侧`lldpd` + `NFD` + `Volcano Label` | 计算节点运行开源守护进程`lldpd`接收直连`Leaf`广播的`LLDP`帧，通过`Kubernetes SIGs`开源组件`Node Feature Discovery (NFD)`本地钩子提取`Leaf`交换机`SysName`（或所属`SU`前缀）写入节点标签，交由`Volcano`内置开源的`source: label`发现器自动生成两层`HyperNode` | 专为标准两层叶脊（`2-Tier Spine-Leaf`）设计，**完全无需申请交换机带外网管权限**，纯端侧闭环、落地极轻；但无法自动探测`Tier-2`以上跨层`Spine`连线 |
-| **多层全栈开源方案**：<br/>`SONiC / SNMP·gNMI` + `NetBox`数通栈 | 带外采集服务通过标准`SNMP`（`LLDP-MIB`）或`gNMI`（`OpenConfig-LLDP`）轮询开源`SONiC`及多品牌交换机的邻居表，结合开源数据中心基础设施管理底座`NetBox`（布线设计基线`Source of Truth`）交叉审计并生成全网多层`HyperNode`树 | 唯一能完整穿透三层及以上（`Leaf-PodSpine-Core`）异构多厂商`RoCE`骨干网并自动校验错线的全功能开源路线；需打通管控面至带外交换机管理网的只读采集权限 |
+| **多层全栈开源方案**：<br/>`SONiC / SNMP·gNMI` + `NetBox`数通栈 | 带外采集服务通过标准`SNMP`（`LLDP-MIB`）或`gNMI`（`OpenConfig-LLDP`）轮询开源`SONiC`及多品牌交换机的邻居表，结合开源数据中心基础设施管理底座`NetBox`（布线设计基线`Source of Truth`）交叉审计并生成全网多层`HyperNode`树 | 可完整穿透三层及以上（`Leaf-PodSpine-Core`）异构多厂商`RoCE`骨干网并自动校验错线的全功能开源路线；需打通管控面至带外交换机管理网的只读采集权限 |
 
 对比上述两大网络体系不难发现：**`Volcano`控制器原生自带的`source: label`发现器是衔接各类开源采集工具的通用桥梁**——无论底层是跑在`IB`上的`NVIDIA Topograph`，还是跑在`RoCE`上的`lldpd + NFD`，只要把物理归属还原为节点上的分层标签，`vc-controller-manager`就能自动创建并热更新整棵`HyperNode`性能域树。
 
@@ -403,9 +403,9 @@ kubectl get pods -l volcano.sh/job-name=pretrain-32gpu-topo-aligned \
 1. **用`HyperNode`多层树取代手工扁平标签**：对齐机房`Leaf / SU`（`Tier 1`）至`Spine`（`Tier 2`）乃至超节点机柜（`Tier 0/1`）的真实物理连线建立`HyperNode`性能域，摆脱脆弱的手工`podAffinity`嵌套表达式。
 2. **理解`LCA`最低公共祖先与任务密度双因子引力**：调度器以首个落位副本为锚点，通过最小化`LCA.tier`叠加同域任务占比打分，自动将多机分布式任务压缩进跳数最短的交换机子树，规避跨脊拥塞与`ECMP`哈希极化。
 3. **按`IB`与`RoCEv2`制式差异选型商业、开源或自研拓扑自动发现**：原生`IB`依托集中式`SM`与带内`SMP`全网透视能力，可选用商业`NVIDIA UFM`、官方开源`NVIDIA Topograph`或`OpenSM + ibnetdiscover`；`RoCEv2`按拓扑深度选用商业`NetQ / SDN`、两层端侧开源`lldpd + NFD`或多层带外`SNMP (LLDP-MIB)·gNMI + NetBox`联动`Volcano Label`发现器；自研统一控制器则重点落实八轨二分图`SU`等价坍缩、错轨插线审计与多数票防抖熔断。
-4. **按业务通信耦合度差异化匹配`Hard`与`Soft`**：高频集合通信的基座预训练与多机张量/专家并行锁定`mode: hard`保极致`MFU`（模型算力利用率）；通信稀疏的纯数据并行微调与评测启用`mode: soft`优先聚拢、按需溢出，兼顾通信速率与集群排队周转率。
+4. **按业务通信耦合度差异化匹配`Hard`与`Soft`**：高频集合通信的基座预训练与多机张量/专家并行采用`mode: hard`保障高`MFU`（模型算力利用率）与稳定吞吐；通信稀疏的纯数据并行微调与评测启用`mode: soft`优先聚拢、按需溢出，兼顾通信速率与集群排队周转率。
 
-解决了单作业极速运行的全栈拓扑问题后，本节最后四篇我们将切入企业级千卡集群最具挑战的长期运营深水区——**当`7×24`小时高可用在线大模型推理与高吞吐离线训练共处一室时，如何设计三池混部隔离边界、实施昼夜潮汐弹性治理、落地训推差异化`Binpack`装箱与`Spread`打散策略，并通过受控重调度持续消除运行期算力碎片**。下一篇我们将首先落地混部底座的第一道基石：**训推一体资源池混部架构设计**。
+解决了单作业高效通信的全栈拓扑问题后，本节最后四篇我们将切入企业级千卡集群最具挑战的长期运营深水区——**当`7×24`小时高可用在线大模型推理与高吞吐离线训练共处一室时，如何设计三池混部隔离边界、实施昼夜潮汐弹性治理、落地训推差异化`Binpack`装箱与`Spread`打散策略，并通过受控重调度持续消除运行期算力碎片**。下一篇我们将首先落地混部底座的第一道基石：**训推一体资源池混部架构设计**。
 
 ## 参考资料
 

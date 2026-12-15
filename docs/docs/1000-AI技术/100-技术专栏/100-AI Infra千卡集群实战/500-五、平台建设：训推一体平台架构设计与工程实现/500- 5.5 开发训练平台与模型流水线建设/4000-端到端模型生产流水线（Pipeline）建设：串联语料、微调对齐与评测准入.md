@@ -34,7 +34,7 @@ last_update:
 
 若缺乏平台级的自动化流水线（`Pipeline`）模块，完全依赖算法工程师人工值守串行串联各个环节，很快就会暴露三大工程顽疾：
 
-- **夜间跨阶段衔接空窗造成严重算力闲置**：`SFT`微调往往在凌晨`2:00`跑完退出，而负责启动下一棒`GRPO`对齐与跑基准评测的工程师要到次日上午`10:00`才上班——中间`8`小时黄金窗口白白流逝，拉长模型交付周期；
+- **夜间跨阶段衔接空窗造成严重算力闲置**：`SFT`微调往往在凌晨`2:00`跑完退出，而负责启动下一棒`GRPO`对齐与跑基准评测的工程师要到次日上午`10:00`才上班——中间`8`小时夜间可用算力窗口白白闲置，拉长模型交付周期；
 - **大体积中间产物重复搬运与元数据丢失**：阶段间若靠人工复制数百`GB`的`Checkpoint`目录或手填配置文件路径，不仅在存储侧制造海量冗余拷贝，还极易把上一轮旧权重误传给评测脚本；
 - **缺乏刚性质量门禁（`Quality Gate`）放任退化模型入库**：微调提升了垂直领域得分，却可能引发通用推理退化（灾难性遗忘）或安全合规红线失守；无自动门禁拦截直接入库，会将风险传导至下游服务。
 
@@ -51,7 +51,7 @@ last_update:
 
 利用数据工程领域广泛普及的[`Apache Airflow`](https://github.com/apache/airflow)（通过`KubernetesPodOperator`）按拓扑或定时计划触发容器任务。
 
-- **架构特点**：外部异构系统连接器极其丰富，极其擅长上游离线数仓`ETL`日度调度；但其核心并非云原生声明式控制器，轮询`Kubernetes`千卡长周期分布式`CRD`状态时进程开销大，且缺乏原生容器制品与共享存储卷生命周期协同。
+- **架构特点**：外部异构系统连接器生态丰富，擅长上游离线数仓`ETL`日度调度；但其核心并非云原生声明式控制器，轮询`Kubernetes`千卡长周期分布式`CRD`状态时进程开销大，且缺乏原生容器制品与共享存储卷生命周期协同。
 - **适用场景**：**上游离线数据湖采集清洗与定时批处理调度（适合作为向智算平台投递就绪数据集的上游系统，而非集群内训练编排器）**。
 
 ### Argo Workflows云原生DAG引擎加平台流水线模块架构
@@ -60,13 +60,13 @@ last_update:
 
 ![Argo WorkflowController核心调谐与模板分发机制：控制器监听Workflow变更后统一创建持久化卷，按DAG或Steps拓扑解析Container、Script与原生Kubernetes Resource模板并驱动节点执行](</attachments/KubernetesArgoController.webp>)
 
-- **架构特点**：`100%`原生`Kubernetes CRD`轻量架构，内置强大的**`resource`原生资源模板**——可直接声明式下发并阻塞等待`TrainJob`、`RayJob`等任意自定义资源到达终态（`successCondition / failureCondition`），同时支持扇出（`Fan-Out`）并发评测与扇入（`Fan-In`）门禁汇总。
+- **架构特点**：完全基于原生`Kubernetes CRD`的轻量架构，内置**`resource`原生资源模板**——可直接声明式下发并阻塞等待`TrainJob`、`RayJob`等任意自定义资源到达终态（`successCondition / failureCondition`），同时支持扇出（`Fan-Out`）并发评测与扇入（`Fan-In`）门禁汇总。
 - **适用场景**：**需要跨`SPMD`同步微调、异构`RLHF`与并发基准评测无缝编排的企业级千卡训推一体平台**。
 
 | 评估维度 | [`Kubeflow Pipelines`](https://github.com/kubeflow/pipelines) (`KFP`) | [`Apache Airflow`](https://github.com/apache/airflow) | **[`Argo Workflows`](https://github.com/argoproj/argo-workflows)** + 大仓`pipeline`模块 |
 | :---: | :--- | :--- | :--- |
-| **异构`CRD`原生编排力** | 偏弱（依赖封装组件桥接） | 中等（轮询传感器开销较高） | **极强（原生`resource`模板零代码调谐任意`CRD`）** |
-| **系统轻量化与可维护性** | 重（外围依赖组件众多） | 中重（独立调度器与元数据库） | **极轻（单一`Controller`原生融入`K8s`生态）** |
+| **异构`CRD`原生编排力** | 偏弱（依赖封装组件桥接） | 中等（轮询传感器开销较高） | **较强（原生`resource`模板直接调谐各类`CRD`）** |
+| **系统轻量化与可维护性** | 重（外围依赖组件众多） | 中重（独立调度器与元数据库） | **轻量（单一`Controller`原生融入`K8s`生态）** |
 | **核心适用边界** | **纯`Python DSL`单容器实验流** | **上游数仓离线`ETL`定时编排** | **智算集群内多阶段模型训练、对齐与评测流水线** |
 
 ## 流水线模块与跨算子编排设计
@@ -319,7 +319,7 @@ func EvaluateAndPromote(
 
 端到端模型自动化生产流水线将散落的单点作业串联成了昼夜运转的标准化模型工厂，其工程落地围绕三条核心准则展开：
 
-1. **选准[`Argo Workflows`](https://github.com/argoproj/argo-workflows) `v4.0+`原生`resource`异构编排架构**：摒弃单容器硬塞分布式训练或重型外围调度框架，利用轻量`DAG`与`resource`模板无缝衔接[`Kubeflow TrainJob`](https://github.com/kubeflow/trainer)同步训练、[`KubeRay RayJob`](https://github.com/kuberay-project/kuberay)强化学习对齐与扇出并发评测。
+1. **采用[`Argo Workflows`](https://github.com/argoproj/argo-workflows) `v4.0+`原生`resource`异构编排架构**：摒弃单容器硬塞分布式训练或重型外围调度框架，利用轻量`DAG`与`resource`模板无缝衔接[`Kubeflow TrainJob`](https://github.com/kubeflow/trainer)同步训练、[`KubeRay RayJob`](https://github.com/kuberay-project/kuberay)强化学习对齐与扇出并发评测。
 2. **坚持共享网盘中间零拷贝与定稿`CAS`归档分工**：集群内流水线各阶段通过同一`XSKY MeshFS`高速共享网盘原位读写检查点、仅用轻量参数传递目录指针，唯有通过最终门禁的定稿模型才固化至`XSKY XEOS`内容寻址制品库，兼顾零搬运损耗与持久防篡改。
 3. **以刚性自动化质量门禁守住模型交付出口**：结合公开基准、企业加密私域盲测集与安全合规一票否决红线构建机器门禁，并将评测证据与上游数据、训练任务一并锚定在模型版本的不可变血缘链上。
 

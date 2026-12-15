@@ -30,12 +30,12 @@ last_update:
 ---
 
 :::tip 阅读提示
-本篇面向百机千卡级自建智算中心的物理设备台账、叶脊拓扑自动对账与三池切卡治理。在整套`AI Infra`平台中，工程复杂度最高的核心主战场集中在后续[开发训练平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-training-and-pipeline)与[推理服务与AI网关平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-inference-and-ai-gateway)；若当前集群规模较小或主要租用云厂商托管节点，**初读本篇时重点理清“物理硬件`CMDB`、数字资产与`FinOps`三权分立边界”即可**，待自建机房步入规模化硬件运维阶段时再回头精读实现细节。
+本篇面向百机千卡级自建智算中心的物理设备台账、叶脊拓扑自动对账与三池切卡治理。在整套`AI Infra`平台中，工程复杂度较高的核心建设内容集中在后续[开发训练平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-training-and-pipeline)与[推理服务与AI网关平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-inference-and-ai-gateway)；若当前集群规模较小或主要租用云厂商托管节点，**初读本篇时重点理清“物理硬件`CMDB`、数字资产与`FinOps`三权分立边界”即可**，待自建机房步入规模化硬件运维阶段时再回头精读实现细节。
 :::
 
 ## 硬件台账失管痛点与三权分立边界
 
-![硬件台账失管痛点与三权分立平台边界：剖析错轨连线带宽骤降40%、返修机带病入池、手工切卡驱动死锁与折旧底账缺失四大失控灾难，划清智算硬件CMDB唯一物理事实源、统一AI数字资产平台与只读横向FinOps运营大脑的正交职责边界](<assets/智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环/image.webp>)
+![硬件台账失管痛点与三权分立平台边界：剖析错轨连线带宽骤降40%、返修机带病入池、手工切卡驱动死锁与折旧底账缺失四大失控灾难，划清智算硬件CMDB物理层唯一事实源、统一AI数字资产平台与只读横向FinOps运营大脑的正交职责边界](<assets/智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环/image.webp>)
 
 在前面的文章中，平台控制面已经具备了高并发瘦身`SharedInformer`状态同步底座，并能够跨越机房边界安全连通多座异构[`Kubernetes`](https://kubernetes.io/)算力集群。然而，在真实运营百机千卡规模的智算中心时，仅靠底层运维工程师在终端手敲`kubectl taint / label`并外挂一份手工维护的`Excel`设备清单，很快就会暴露出四类严重的**基础设施管控失序事故**：
 
@@ -63,7 +63,7 @@ last_update:
 | **集群节点特征发现** | **[`Node Feature Discovery` (`NFD`)](https://github.com/kubernetes-sigs/node-feature-discovery)** + **`NVIDIA GFD`**：自动探测宿主机`CPU NUMA`、`PCIe`设备、驱动版本、`GPU`型号与`MIG`档位并打上标准`Node Labels` | 仅反映当前在线节点的瞬态标签，无法管理待上架库存、下电`RMA`返修历史、预期线缆拓扑对账及批次采购折旧成本 |
 | **云原生裸金属编排** | **[`Cluster API`](https://github.com/kubernetes-sigs/cluster-api)** + **[`Metal3` (`Ironic`)](https://github.com/metal3-io/baremetal-operator)**：通过`BareMetalHost CRD`调用[`DMTF Redfish`](https://www.dmtf.org/standards/redfish)带外接口声明式驱动裸机上下电与镜像灌装 | 独立控制组件链条较重；对于已完成Day-1批量装机（详见[千卡裸金属批量交付实战](/ai/thousand-gpu-cluster/bare-metal-provisioning-architecture-and-os-baseline-practice)）的智算中心，日常重心在于拓扑对账、准入池化与切卡切换 |
 
-结合千卡集群工程实践，本平台采取**“外接或轻建五级智算`CMDB`（`Configuration Management Database`，配置管理数据库，用于统一登记与管理硬件资产及拓扑关系）底账 + 复用节点侧`NFD / DCGM / LLDP`实测自动上报 + 大仓自研`cmdb / node`生命周期与池化编排引擎”**的高性价比选型路线：若企业已有集团级`NetBox`，则只读同步机柜、服务器`SN`与设计线缆表；核心的**智算组件细粒度拓扑对账、烤机准入守卫、三池与切卡动态切换及`RMA`状态机**统一内聚于大仓控制面（`Go 1.24+` + [`GoFrame v2`](https://github.com/gogf/gf) + `MySQL 8.4 LTS`）实现。
+结合千卡集群工程实践，本平台采取**“外接或轻建五级智算`CMDB`（`Configuration Management Database`，配置管理数据库，用于统一登记与管理硬件资产及拓扑关系）底账 + 复用节点侧`NFD / DCGM / LLDP`实测自动上报 + 大仓自研`cmdb / node`生命周期与池化编排引擎”**的高性价比选型路线：若企业已有集团级`NetBox`，则只读同步机柜、服务器`SN`与设计线缆表；核心的**智算组件细粒度拓扑对账、烤机准入守卫、三池与切卡动态切换及`RMA`状态机**统一内聚于大仓控制面（`Go 1.24+` + [`GoFrame v2`](https://github.com/gogf/gf) + `MySQL`）实现。
 
 ### 智算底座管控平台四层架构与功能矩阵
 
@@ -154,7 +154,7 @@ flowchart TB
 
 ## 节点七态生命周期与RMA运维闭环
 
-![节点七态生命周期与RMA运维防呆闭环：完整呈现Inventory、Provisioning、Ready、Draining、Quarantined、RMA与Retired七态流转与严禁RMA直回Ready红线，概括出生即加锁、RMA强制重烤机验收与FinOps在役成本池边界三大铁律](<assets/智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环/image-3.webp>)
+![节点七态生命周期与RMA运维防呆闭环：完整呈现Inventory、Provisioning、Ready、Draining、Quarantined、RMA与Retired七态流转与严禁RMA直回Ready红线，概括出生即加锁、RMA强制重烤机验收与FinOps在役成本池边界三条防呆规则](<assets/智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环/image-3.webp>)
 
 为了把[千卡裸金属批量交付与装机实战](/ai/thousand-gpu-cluster/bare-metal-provisioning-architecture-and-os-baseline-practice)和[千卡裸金属准入烤机与验收SOP](/ai/thousand-gpu-cluster/bare-metal-burn-in-dcgm-and-nccl-acceptance-sop)确立的装机烤机门禁，与后续线上硬件故障自动隔离机制无缝衔接成闭环，平台为每台算力服务器定义了严格的**七态生命周期状态机**，任何状态跃迁均绑定平台自动化校验与集群污点动作：
 
@@ -216,7 +216,7 @@ flowchart LR
     linkStyle 9 stroke:#64748B,stroke-width:1.5px,color:#475569
 ```
 
-在工程落地上，该状态机严守**三条生产防呆铁律**：
+在工程落地上，该状态机遵循**三条生产防呆规则**：
 
 - **默认阻断污点出生（`Taint-on-Birth`）**：新装机或重装系统加入`Kubernetes`集群的节点，在`Kubelet`启动参数中默认携带`ai.platform/unverified=true:NoSchedule`初始化阻断污点；未经`CMDB`核验拓扑对账无漂移且关联有效烤机通过报告（`BurnInReport=PASSED`），任何业务队列`Pod`均无法落入该节点。
 - **`RMA`返修严禁走捷径直回`Ready`**：从`RMA`换件恢复上电的机器，状态机**只允许回退至`Provisioning`态**而禁止直接跃迁至`Ready`！控制面自动比对换件前后`GPU UUID / 光模块 SN`生成硬件更换审计记录，并强制跑通短周期`DCGM Level-3`诊断、满载冷板温差核验与跨机`NCCL AllReduce`线速复检，确认`100%`达标后方可重新解锁入池。

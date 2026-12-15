@@ -32,7 +32,7 @@ last_update:
 
 ![开发与分布式训练平台全景定位、主流开源生态选型与六大模块十八子模块功能矩阵](<assets/训练平台队列治理与开发工作台建设：多租隔离、WebIDE代理与SSH网关/image.webp>)
 
-在前面的文章中完成`AI`数据处理平台与统一`AI`资产平台建设之后，高纯度就绪数据集快照、不可变模型与镜像目录以及高速共享网盘挂载规范均已就绪。接下来正式进入整个`AI Infra`平台中**技术复杂度最高的两大核心主战场之一**（另一主战场为[推理服务与AI网关平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-inference-and-ai-gateway)）——承载百名算法研究员日常编码调试与千卡模型生产的**开发与分布式训练平台建设域（大仓`devbox`、`training`、`template`与`pipeline`模块）**，专栏也将以此为起点用四篇重点专章逐层深挖。
+在前面的文章中完成`AI`数据处理平台与统一`AI`资产平台建设之后，高纯度就绪数据集快照、不可变模型与镜像目录以及高速共享网盘挂载规范均已就绪。接下来正式进入整个`AI Infra`平台中**技术复杂度较高的两大核心业务域之一**（另一核心域为[推理服务与AI网关平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-inference-and-ai-gateway)）——承载百名算法研究员日常编码调试与千卡模型生产的**开发与分布式训练平台建设域（大仓`devbox`、`training`、`template`与`pipeline`模块）**，专栏也将以此为起点用四篇重点专章逐层深挖。
 
 在深入本篇聚焦的队列治理与交互工作台之前，我们先站在整个**开发与分布式训练平台**的高度，明确其**核心建设目标**、**主流开源方案选型**以及**全平台核心功能与子模块矩阵**：
 
@@ -42,11 +42,11 @@ last_update:
 
 企业建设大模型开发与训练平台时，涉及从交互环境、编排控制器、训练框架到实验评测的多层开源生态选型：
 
-| 平台能力层级 | 主流开源方案与核心特性 | 平台集成策略与选型定位 |
+| <span style={{whiteSpace: 'nowrap'}}><strong>平台能力层级</strong></span> | 主流开源方案与核心特性 | 平台集成策略与选型定位 |
 | :---: | :--- | :--- |
 | **一体式开源机器学习平台** | • **[`Kubeflow`](https://github.com/kubeflow/kubeflow) / [`ClearML`](https://github.com/clearml/clearml) / [`OpenPAI`](https://github.com/microsoft/pai) / [`Cube Studio`](https://github.com/tencentmusic/cube-studio)**：功能模块齐全，但重度绑定[`Istio`](https://github.com/istio/istio)网格或自有单集群权限体系，难以深度定制多集群正交队列与双轨`RDMA`注入 | **不整包直装外壳**，仅按需剥离复用其底层声明式云原生算子（详见[LLMOps平台全景与全局架构设计](/ai/thousand-gpu-cluster/llmops-panorama-and-distributed-task-execution-lifecycle)路线对比） |
 | **交互式云端开发工作台** | • **[`JupyterHub`](https://github.com/jupyterhub/jupyterhub)**（[`Z2JH`](https://github.com/jupyterhub/zero-to-jupyterhub-k8s)）：精于网页`Notebook`多租户托管，但原生不支持四层`SSH`直连<br/>• **[`Coder`](https://github.com/coder/coder)**：基于[`Terraform`](https://github.com/hashicorp/terraform)编排开发环境，偏通用云主机开发管理<br/>• **[`code-server`](https://github.com/coder/code-server)**：将`VS Code`轻量浏览器化运行于容器内，易与现有鉴权网关联动 | 容器内集成**[`JupyterLab`](https://github.com/jupyterlab/jupyterlab) + `code-server` + 用户态`sshd`**，上层自研`devbox`七/四层双网关与无损判闲器 |
-| **云原生分布式训练编排** | • **[`Kubeflow Trainer v2`](https://github.com/kubeflow/trainer)**：分离管理员运行时蓝图与轻量`TrainJob`，专注同步分布式训练<br/>• **[`KubeRay`](https://github.com/kuberay-project/kuberay)**：原生承载异构`Actor`与强化学习后训练编排<br/>• **[`VolcanoJob`](https://github.com/volcano-sh/volcano)**：底层原生批任务原语，偏通用批调度而非深度学习高层抽象 | **双主力引擎并驱**（统一对接[`Volcano`](https://github.com/volcano-sh/volcano) `v1.15+`成组与`HyperNode`拓扑调度） |
+| **云原生分布式训练编排** | • **[`Kubeflow Trainer v2`](https://github.com/kubeflow/trainer)**：分离管理员运行时蓝图与轻量`TrainJob`，专注同步分布式训练<br/>• **[`KubeRay`](https://github.com/kuberay-project/kuberay)**：原生承载异构`Actor`与强化学习后训练编排<br/>• **[`VolcanoJob`](https://github.com/volcano-sh/volcano)**：底层原生批任务原语，偏通用批调度而非深度学习高层抽象 | **按负载范式双引擎协同**（统一对接[`Volcano`](https://github.com/volcano-sh/volcano) `v1.15+`成组与`HyperNode`拓扑调度） |
 | **预训练、微调与对齐框架** | • **[`Megatron-LM`](https://github.com/NVIDIA/Megatron-LM) / [`DeepSpeed`](https://github.com/deepspeedai/DeepSpeed)**：前者压榨`5D`并行极限`MFU`，后者以`ZeRO`显存切分降低多机训练门槛<br/>• **[`LLaMA-Factory`](https://github.com/hiyouga/LlamaFactory)**：零代码覆盖百款主流大模型高效微调与配置模板<br/>• **[`verl`](https://github.com/verl-project/verl) / [`OpenRLHF`](https://github.com/OpenRLHF/OpenRLHF)**：面向大规模强化学习后训练，其中`verl`以混合引擎架构实现高吞吐`GRPO/PPO` | 封装为**官方预置认证镜像与版本化启动模板（`template`）**，由平台提交前`5D`显存校验器统一护航 |
 | **实验跟踪与训练可视化** | • **[`TensorBoard`](https://github.com/tensorflow/tensorboard)**：零外部依赖直接读写共享网盘日志，轻量稳定<br/>• **[`MLflow`](https://github.com/mlflow/mlflow) / [`SwanLab`](https://github.com/SwanHubX/SwanLab)**：提供现代多实验超参对比看板与离线同步能力<br/>• **[`Aim`](https://github.com/aimhubio/aim)**（及私有[`W&B`](https://github.com/wandb/wandb)）：擅长高维训练指标检索对比与团队级实验协作 | 原生内嵌受权限保护的**按需`TensorBoard`反向代理**，并标准化注入`SwanLab / MLflow / W&B`实验血缘元数据 |
 | **流水线编排与基准评测** | • **[`Argo Workflows`](https://github.com/argoproj/argo-workflows) / [`Kubeflow Pipelines`](https://github.com/kubeflow/pipelines)**：`Argo`以原生`resource`模板零代码调谐任意训练`CRD`；`KFP`偏纯`Python DSL`单容器实验流<br/>• **[`OpenCompass`](https://github.com/open-compass/opencompass) / [`lm-evaluation-harness`](https://github.com/EleutherAI/lm-evaluation-harness)**：覆盖中英全维度通用推理、代码与安全基准评测 | 选定**`Argo Workflows v4.0+`**串联微调、对齐与并发评测门禁 |
@@ -57,9 +57,9 @@ last_update:
 
 | 核心功能模块 | 二级子模块 | 主要功能职责与关键技术实现 | 核心建设目标 |
 | :---: | :--- | :--- | :--- |
-| **训练资源队列与准入治理**<br/>（`queue-policy`） | 四类负载队列分级隔离 | 划分整机强同步训练队列、交互调试切分队列、无卡纯`CPU`队列与潮汐可抢占队列，实施`allow_devbox`准入拦截 | 从制度与代码入口杜绝单卡调试容器落入八卡整机池切碎跨机`RDMA`拓扑 |
-| | 整机形状校验与排队视图 | 跨机任务强制对齐整机卡数倍数，区分展示“整机可用节点数”与“零散碎卡数”，支持超额入队有序等待 | |
-| **交互式开发工作台**<br/>（`devbox`） | 默认无卡编排与同路径网盘 | 新建实例默认`0-GPU`启动、按需动态挂卡；绑定`POSIX UID/GID`挂载与训练完全一致的`MeshFS`逻辑路径及[`tmux`](https://github.com/tmux/tmux)保活 | 兼顾浏览器开箱即用与本地`IDE`丝滑体验，彻底根治“下班忘关机僵尸占卡”顽疾 |
+| **训练资源队列与准入治理**<br/><span style={{whiteSpace: 'nowrap'}}>（`queue-policy`）</span> | 四类负载队列分级隔离 | 划分整机强同步训练队列、交互调试切分队列、无卡纯`CPU`队列与潮汐可抢占队列，实施`allow_devbox`准入拦截 | 从制度与代码入口杜绝单卡调试容器落入八卡整机池切碎跨机`RDMA`拓扑 |
+| | 整机形状校验与排队视图 | 跨机任务对齐整机卡数倍数（如`8`卡机按`16`/`24`卡申请，防跨机拼碎卡）；区分“整机可用数”与“碎卡数”（如`8`机各剩`1`卡显`0`整机/`8`碎卡），支持超额排队 | |
+| **交互式开发工作台**<br/>（`devbox`） | 默认无卡编排与同路径网盘 | 新建实例默认`0-GPU`启动、按需动态挂卡；绑定`POSIX UID/GID`挂载与训练完全一致的`MeshFS`逻辑路径及[`tmux`](https://github.com/tmux/tmux)保活 | 兼顾浏览器开箱即用与本地`IDE`流畅接入体验，有效治理“下班忘关机僵尸占卡”问题 |
 | | 七层`WebIDE`与四层`SSH`双网关 | 泛域名内存路由零重载转发[`JupyterLab`](https://github.com/jupyterlab/jupyterlab) / [`code-server`](https://github.com/coder/code-server)；单一`:2222`端口按握手身份直通本地`VSCode / Cursor` | |
 | | 四维复合判闲与无损休眠 | 综合`SM`活跃度、显存帧、容器`CPU`与真实键入帧过滤心跳伪活跃，超时自动释放加速卡并完整保留网盘工作现场 | |
 | **同步预训练与微调管理**<br/>（`training-spmd`） | 提交前`5D`拓扑与显存预检 | 基于队列抽象拓扑画像定量测算混合精度状态与激活显存，硬拦截确定性`OOM`、跨机`TP`及高流水线气泡配置 | 消灭“排队数小时、启动一秒`OOM`或退化走`TCP`”的算力空耗，降低大模型微调门槛 |
@@ -94,7 +94,7 @@ last_update:
 
 | 资源队列类型 | 开发机准入开关<br/>（`allow_devbox`） | 底层资源形态与调度特征 | 典型承载负载与防碎片治理规则 |
 | :--- | :---: | :--- | :--- |
-| **整机强同步训练队列** | **强制关闭** | 绑定跨机无损`RDMA`整机池；启用`Gang`成组、`HyperNode`网络拓扑聚拢与整机`Binpack` | 专供多机`8`卡倍数的预训练、全参`SFT`与`RLHF`作业；**严禁单卡或开发机进入**，从源头杜绝八卡整机被单卡调试占碎 |
+| **整机强同步训练队列** | **强制关闭** | 绑定跨机无损`RDMA`整机池；启用`Gang`成组、`HyperNode`网络拓扑聚拢与整机`Binpack` | 专供整机卡数倍数（如`8`/`16`/`32`卡）的预训练、全参`SFT`与`RLHF`作业；**严禁单卡或开发机进入**，从源头杜绝整机被占碎 |
 | **交互调试与切分队列** | **开启** | 对接专属调试池或[`HAMi`](https://github.com/Project-HAMi/HAMi) `vGPU / MIG`细粒度切分节点池；支持单卡与亚卡灵活分配 | 专供个人开发机按需挂卡与单机小样本前向验证；叠加四维复合判闲自动回收，保障高周转率 |
 | **无卡纯`CPU`开发队列** | **开启（默认）** | 独立通用`CPU`节点池（`0 GPU`请求），大内存与高速共享网盘齐备 | 承载新建个人开发机的**默认`0-GPU`启动态**、数据脚本调试、`train.yaml`编写与轻量单元测试，零算力卡消耗 |
 | **潮汐弹性可抢占队列** | **关闭** | 映射混部集群弹性资源池，`reclaimable: true`且绑定低优先级与`FinOps`折扣费率 | 夜间自动借用在线推理波谷空闲卡跑可断点续训任务与离线批量评测，白天业务高峰到来时可被平滑驱逐归还 |
@@ -102,8 +102,8 @@ last_update:
 在平台软件研发实现上，资源队列的业务治理重点落在控制面`queue`、`devbox`与`training`三个模块的显式契约协作上：
 
 1. **准入开关与工作负载形态前置拦截**：前端创建个人开发机时，下拉队列列表通过`queue.ListQueues(Filter{AllowDevbox: true})`自动过滤掉所有整机训练队列；后端提交接口同样执行强校验，禁止通过`CLI`或接口绕过前端向整机训练队列强塞开发容器。
-2. **整机形状对齐与超额排队不阻塞**：面向整机训练队列提交跨节点作业（`NumNodes > 1`）时，控制面强制校验单节点卡数等于资源池物理整机卡数（如`8`卡），避免跨机任务留下碎卡；同时延续前文[训推平台多租户与配额治理](/ai/thousand-gpu-cluster/multi-tenant-rbac-and-volcano-quota-governance)中剥离动态算力`ResourceQuota`的准则，允许团队按队列`capability`有序超额入队排队，并在队列监控看板上实时区分**“整机空闲数”**与**“零散碎卡数”**（防止前端展示“剩余`8`张空闲卡”却因分散在`8`台机器而无法拉起单机`8`卡任务误导算法人员）。
-3. **跨队列借还与个人开发机绝对私密**：同部门虚拟团队可同时获授多条正交队列（如`llm-pretrain`整机队列 + `llm-dev`调试队列 + `cpu-dev`无卡队列），共享网盘目录权限保持一致，而个人开发机实例严格绑定创建人属主，同团队其他成员亦不可见、不可进入。
+2. **整机形状对齐与超额排队不阻塞**：与通用无状态微服务不同，大模型强同步训练中机内`NVLink`与跨机`RDMA`带宽相差一个数量级，训练框架要求各节点卡数对称且运行中难以热迁移整理碎片——若平台随意将`8`卡任务拆散到多台机器走`RDMA`拼卡，或允许提交`12`卡跨机任务占去半台机器，既会导致通信性能骤降与同机邻居干扰，又会留下无法承接整机作业的半机碎卡。因此，面向整机训练队列提交跨节点作业（`NumNodes > 1`）时，控制面强制校验单节点卡数等于资源池物理整机卡数（如`8`卡机仅允许申请`16`/`24`/`32`卡等整机倍数），而具体物理机调度、拓扑亲和与网卡注入仍由平台完全屏蔽；同时延续前文[训推平台多租户与配额治理](/ai/thousand-gpu-cluster/multi-tenant-rbac-and-volcano-quota-governance)中剥离动态算力`ResourceQuota`的准则，允许团队按队列`capability`有序超额入队排队，并在队列监控看板上实时区分“**整机可用节点数**”与“**零散碎卡数**”（例如`8`台机器各剩`1`张卡时展示为`0`台整机与`8`张碎卡，防止仅显示“剩余`8`张空闲卡”却因分散在不同节点而无法拉起单机`8`卡任务误导算法人员）。
+3. **跨队列借还与个人开发机属主隔离**：同部门虚拟团队可同时获授多条正交队列（如`llm-pretrain`整机队列 + `llm-dev`调试队列 + `cpu-dev`无卡队列），共享网盘目录权限保持一致，而个人开发机实例严格绑定创建人属主，同团队其他成员亦不可见、不可进入。
 
 ## 三大交互式工作台架构对比
 
@@ -188,7 +188,7 @@ flowchart TB
 
 为了让开发者打开浏览器即可高效改代码、准备`train.yaml`或盯盘，网页接入层需重点落实三项设计细节：
 
-1. **一次性票据鉴权与[`tmux`](https://github.com/tmux/tmux)断线保活终端**：对于控制台内嵌的多页签`Web`终端，前端发起连接前先向控制面申请绑定实例与创建人身份的短期一次性票据（存储于`MySQL 8.4 LTS`账本库，使无状态控制面任意副本均可完成`WebSocket`握手鉴权）；容器侧自动附着或新建命名`tmux`会话，确保无论用户笔记本网络闪断还是平台后端滚动发布，终端内正在运行的脚本与上下文输出均毫发无损。
+1. **一次性票据鉴权与[`tmux`](https://github.com/tmux/tmux)断线保活终端**：对于控制台内嵌的多页签`Web`终端，前端发起连接前先向控制面申请绑定实例与创建人身份的短期一次性票据（存储于`MySQL`账本库，使无状态控制面任意副本均可完成`WebSocket`握手鉴权）；容器侧自动附着或新建命名`tmux`会话，确保无论用户笔记本网络闪断还是平台后端滚动发布，终端内正在运行的脚本与上下文输出均毫发无损。
 2. **在线文件树防路径穿越与并发乐观锁**：针对控制台提供的在线工作区文件浏览与轻量代码编辑器（如基于[`CodeMirror`](https://github.com/codemirror/dev)），服务端读写接口必须对目标路径执行严格的`filepath.Clean`与工作区根目录前缀校验，彻底封堵`..`目录穿越越权；保存文件时强制比对基准内容`SHA-256`摘要（乐观锁），防止用户在网页编辑器与本地`SSH`终端同时修改同一文件造成静默覆盖。
 3. **摒弃动态`Ingress`重载，采用单条泛域名内存路由**：若每启停一个开发机就修改`Kubernetes Ingress`，底层[`NGINX`](https://nginx.org/)频繁`reload`会批量掐断线上`Jupyter` [`ZeroMQ`](https://github.com/zeromq/libzmq)与[`code-server`](https://github.com/coder/code-server)的`WebSocket`长连接，且共享主域名路径极易导致同源`Cookie`串扰与内部预览应用（如[`TensorBoard`](https://github.com/tensorflow/tensorboard)、[`Gradio`](https://github.com/gradio-app/gradio)）静态资源`404`。采用泛域名`https://<inst>--<ws>--<port>.ide.ai.internal`配合网关内存`Informer`路由表，可实现**零重载不断流、独占浏览器`Origin`安全沙箱以及容器内任意监听端口即开即看**，并由网关校验创建人会话后在转发头自动代填容器内部随机`Token`。
 

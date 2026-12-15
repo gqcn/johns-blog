@@ -28,16 +28,16 @@ last_update:
 
 ## 小模型并发为何需要CUDA MPS
 
-![RAG与多模态专精小模型低SM占用特征、Time-Slicing时分串行下八成算力空转与上下文切换尾延迟痛点及CUDA MPS空间级真并发破局机理](<assets/CUDA MPS原理与切卡实践：Volta+空间并发、故障边界与并发推理落地/image.webp>)
+![RAG与多模态专精小模型低SM占用特征、Time-Slicing时分串行下八成算力空转与上下文切换尾延迟痛点及CUDA MPS空间级并发加速机理](<assets/CUDA MPS原理与切卡实践：Volta+空间并发、故障边界与并发推理落地/image.webp>)
 
 在知识库检索增强（`RAG`）与多模态预处理流水线中，集群往往需要常驻大批`Embedding`向量编码、`BGE Reranker`重排、`Whisper`语音识别或`0.5B ~ 3B`意图分类小模型。这类专精小模型具有鲜明的**“算子网格小、单步计算轻”**特征：单个推理请求下发的`CUDA Kernel`往往只能填满一张`NVIDIA L40S`或`H20`上不到`20%`的`SM`（流式多处理器）计算单元。
 
 如果使用上一篇介绍的`Time-Slicing`（时间片轮转）在同一张物理卡上并排运行`4`个小模型推理副本，会立刻撞上两道性能瓶颈：
 
-1. **单个时间片内`80%`算力依旧空转**：`Time-Slicing`本质是“时分串行独占”——在属于进程`A`的那几毫秒时间片内，进程`B`、`C`、`D`必须全部挂起等待；而进程`A`自身算子太小，根本喂不饱整卡上百个`SM`，导致每个时间片内仍有大片硬件计算单元闲置。
+1. **单个时间片内`80%`算力依旧空转**：`Time-Slicing`本质是“时分串行独占”——在属于进程`A`的那几毫秒时间片内，进程`B`、`C`、`D`必须全部挂起等待；而进程`A`自身算子太小，难以充分利用整卡上百个`SM`，导致每个时间片内仍有大片硬件计算单元闲置。
 2. **高频上下文切换推高`P99`尾延迟**：每当时间片到期切换进程，`GPU`硬件必须暂停当前流水线、将成千上万个寄存器与`L1`状态保存至显存再恢复下一个进程的`CUDA Context`。单卡并发达到`4 ~ 8`个推理进程时，频繁的上下文切换抖动会让线上`P99`响应延迟急剧恶化。
 
-要让多个独立进程的`CUDA Kernel`**在同一微秒真正并肩跑在同一张卡的不同`SM`核心上**，彻底消除时间片切换损耗，就需要启用`NVIDIA`官方提供的软件级空间并发引擎——**`CUDA MPS`（`Multi-Process Service`，多进程服务）**。
+要让多个独立进程的`CUDA Kernel`**在同一微秒并肩跑在同一张卡的不同`SM`核心上**，显著降低时间片切换开销，就需要启用`NVIDIA`官方提供的软件级空间并发引擎——**`CUDA MPS`（`Multi-Process Service`，多进程服务）**。
 
 ## CUDA MPS架构演进与空间并发机理
 
@@ -68,7 +68,7 @@ flowchart LR
 
 ### GPU Operator下的MPS算力与显存配额控制
 
-在`Kubernetes`环境中，通过`NVIDIA GPU Operator`启用`MPS`分片策略后，节点会自动拉起配套守护容器`nvidia-device-plugin-mps-control-daemon`，不仅自动完成容器间`/mps`管道与`/dev/shm`（POSIX共享内存）挂载，还会按声明的切片倍数（例如`replicas: 4`四等分一張`48GB L40S`）**自动为每个业务容器计算并注入核心配额环境变量**：
+在`Kubernetes`环境中，通过`NVIDIA GPU Operator`启用`MPS`分片策略后，节点会自动拉起配套守护容器`nvidia-device-plugin-mps-control-daemon`，不仅自动完成容器间`/mps`管道与`/dev/shm`（POSIX共享内存）挂载，还会按声明的切片倍数（例如`replicas: 4`四等分一张`48GB L40S`）**自动为每个业务容器计算并注入核心配额环境变量**：
 
 | `MPS`核心控制环境变量 | `replicas: 4`时的自动注入示例 | 底层控制机理与工程作用 |
 | :--- | :--- | :--- |
@@ -79,9 +79,9 @@ flowchart LR
 
 ## MPS三大生产红线与隔离局限
 
-![CUDA MPS单客户端致命异常触发全卡FAULT连坐爆炸链、线程软封顶无带宽预留与NVML进程监控归集盲区及同团队成熟小模型生产准入铁律](<assets/CUDA MPS原理与切卡实践：Volta+空间并发、故障边界与并发推理落地/image-2.webp>)
+![CUDA MPS单客户端致命异常触发全卡FAULT连坐扩散链、线程软封顶无带宽预留与NVML进程监控归集盲区及同团队成熟小模型生产准入边界](<assets/CUDA MPS原理与切卡实践：Volta+空间并发、故障边界与并发推理落地/image-2.webp>)
 
-尽管现代`Volta+ MPS`补齐了独立虚拟地址空间与显存上限，吞吐表现往往比`Time-Slicing`高出`30% ~ 80%`（据`NVIDIA`官方多实例并发基准实测，单卡合并吞吐可提升`1.3x ~ 1.8x`），但它在架构基因上仍留有**三条不可逾越的生产红线**：
+尽管现代`Volta+ MPS`补齐了独立虚拟地址空间与显存上限，吞吐表现往往比`Time-Slicing`高出`30% ~ 80%`（据`NVIDIA`官方多实例并发基准实测，单卡合并吞吐可提升`1.3x ~ 1.8x`），但在架构设计上仍存在**三项需要重点关注的生产限制**：
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 440, "nodeSpacing": 16, "rankSpacing": 30, "padding": 14}}}%%
@@ -89,15 +89,15 @@ flowchart LR
     Bug["客户端 A 算子 Bug<br/>触发非法访存或越界异常"] ==> Fault["MPS Server 置为 FAULT 状态<br/>无法精准剥离单一肇事硬件队列<br/>拒绝新连接 (SERVER_NOT_READY)"] ==> Kill["同卡无辜客户端 B / C 连坐报错<br/>收到致命异常被迫全部退出后<br/>Server 方能销毁重建 GPU 上下文"]
 ```
 
-1. **致命硬件异常“全卡连坐”（`Error Containment`边界最弱）**：
+1. **致命硬件异常“全卡连坐”（`Error Containment`边界较弱）**：
    虽然各客户端虚拟地址彼此独立，但底层合并共享了硬件异常状态机。一旦同卡上的客户端`A`因自定义算子`Bug`触发非法内存访问（`Illegal Memory Access`）等致命`GPU`硬件异常，`MPS`无法单独摘除客户端`A`而不影响正在并跑的硬件队列——此时`MPS Server`会将整张`GPU`标记为`FAULT`故障态（甚至若某客户端跨占了`GPU 0`与`GPU 1`，故障会传染至所有关联卡），**同卡上完全无辜的客户端`B`、`C`都会连带收到致命硬件错误中断请求**，且必须等待所有关联客户端进程全部退出后，`MPS Server`才能重置恢复！
 2. **算力上限属于“软封顶”而非专属物理`SM`预留**：
    `NVIDIA`官方文档明确指出：`Setting the limit does not reserve dedicated resources`。设置`25%`线程上限仅限制并发活跃线程比例，并未像硬件`MIG`那样物理隔离`SM`、`L2 Cache`与`HBM`显存控制器带宽；遇到极度访存密集型算子同卡争抢带宽时，彼此之间仍会产生尾延迟干扰。
 3. **宿主机侧进程级细粒度监控盲区**：
-   在宿主机执行`nvidia-smi`或通过传统`NVML`接口查询进程列表时，所有业务容器的计算与显存占用都会被归集显示在唯一的`nvidia-cuda-mps-server`守护进程名下，难以直接从驱动层拆分单个客户端容器的瞬时`SM`利用率。
+   在宿主机执行`nvidia-smi`或通过传统`NVML`接口查询进程列表时，所有业务容器的计算与显存占用都会被归集显示在同一个`nvidia-cuda-mps-server`守护进程名下，难以直接从驱动层拆分单个客户端容器的瞬时`SM`利用率。
 
-:::warning MPS生产准入铁律
-**严禁将`CUDA MPS`用于不可信多租户混跑、算法探索调试（`Jupyter`）或处于频繁改写算子阶段的实验任务**！`MPS`的最佳用武之地非常明确：**同一业务团队名下、镜像与算子经过充分验证的同构小模型多副本在线推理服务**（并且单机多用户场景需注意`GPU Operator`的`MPS`守护进程以同一`UID`上下文协同运行）。
+:::warning MPS生产准入边界
+**应避免将`CUDA MPS`用于不可信多租户混跑、算法探索调试（`Jupyter`）或频繁改写算子阶段的实验任务**。`MPS`更适合的落地场景相对明确：**同一业务团队名下、镜像与算子经过充分验证的同构小模型多副本在线推理服务**（并且单机多用户场景需注意`GPU Operator`的`MPS`守护进程以同一`UID`上下文协同运行）。
 :::
 
 ## 基于Ubuntu 26.04落地MPS并发切卡实践
@@ -218,7 +218,7 @@ kubectl apply -f pod-mps-verify.yaml && sleep 5 && kubectl logs mps-slice-check
 - `CUDA_MPS_PINNED_DEVICE_MEM_LIMIT=0=12288M`（以`48GB`显存四等分为例）
 - `CUDA_MPS_PIPE_DIRECTORY=/mps`
 
-这证明业务容器无需改动一行代码或手工拼接启动脚本，只要声明`nvidia.com/gpu.shared: 1`，就能透明接入硬件直通队列享受`SM`空间并发加速！
+这证明业务容器无需改动一行代码或手工拼接启动脚本，只要声明`nvidia.com/gpu.shared: 1`，就能透明接入硬件直通队列获得`SM`空间并发加速。
 
 :::info 延伸阅读
 若需了解在非`Kubernetes`裸机环境下手工通过`echo start_server -uid ... | nvidia-cuda-mps-control`配置守护进程的操作细节，可参考站内实操记录[GPU Share MPS与MIG具体操作步骤](/ai/gpu-share-mps-mig)。
@@ -226,11 +226,11 @@ kubectl apply -f pod-mps-verify.yaml && sleep 5 && kubectl logs mps-slice-check
 
 ## 总结
 
-围绕高密度小模型并发推理诉求，`CUDA MPS`在官方软件共享体系中扮演着承上启下的性能利器角色：
+围绕高密度小模型并发推理诉求，`CUDA MPS`在官方软件共享体系中提供了介于时间片轮转与硬件分区之间的并发加速能力：
 
-1. **变“时间片轮流干等”为“硬件队列空间真并发”**：依托现代`Volta+`架构的独立虚拟地址空间与硬件`WorkQueues`直通机制，`MPS`彻底消除了`Time-Slicing`频繁切换上下文的延迟毛刺，让多个轻量推理副本同时填满闲置`SM`阵列。
-2. **用`GPU Operator`实现零侵入配额下发**：开启`renameByDefault: true`并确保`Ubuntu 26.04`宿主机装妥匹配的`nvidia-compute-utils`工具包后，平台可按`replicas`份数全自动注入`CUDA_MPS_ACTIVE_THREAD_PERCENTAGE`与`CUDA_MPS_PINNED_DEVICE_MEM_LIMIT`双限额。
-3. **敬畏同卡`FAULT`故障连坐边界**：牢记单客户端致命算子异常会导致同卡全部`MPS`客户端集体中断重置的物理局限，将其严格限定在同业务线成熟在线小模型副本池；而一旦迈入多团队不可信混跑或严苛`SLA`生产场景，则必须升级至芯片级物理绝缘的硬件拆卡方案。
+1. **变“时间片轮流干等”为“硬件队列空间并发”**：依托现代`Volta+`架构的独立虚拟地址空间与硬件`WorkQueues`直通机制，`MPS`大幅降低了`Time-Slicing`频繁切换上下文的延迟抖动，让多个轻量推理副本同时利用闲置`SM`阵列。
+2. **用`GPU Operator`实现零侵入配额下发**：开启`renameByDefault: true`并确保`Ubuntu 26.04`宿主机装妥匹配的`nvidia-compute-utils`工具包后，平台可按`replicas`份数自动注入`CUDA_MPS_ACTIVE_THREAD_PERCENTAGE`与`CUDA_MPS_PINNED_DEVICE_MEM_LIMIT`双限额。
+3. **正视同卡`FAULT`故障连坐边界**：牢记单客户端致命算子异常会导致同卡全部`MPS`客户端集体中断重置的机制局限，将其严格限定在同业务线成熟在线小模型副本池；而一旦迈入多团队不可信混跑或严苛`SLA`生产场景，则需结合硬件条件升级至芯片级物理隔离的硬件拆卡方案或具备显存硬隔离能力的用户态虚拟化方案。
 
 ## 参考资料
 

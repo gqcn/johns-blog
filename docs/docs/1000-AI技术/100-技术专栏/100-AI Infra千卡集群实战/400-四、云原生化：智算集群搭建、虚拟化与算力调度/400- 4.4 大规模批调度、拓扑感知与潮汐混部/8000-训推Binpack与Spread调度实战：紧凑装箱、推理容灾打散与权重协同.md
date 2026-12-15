@@ -107,7 +107,7 @@ flowchart LR
 生产环境按资源池耦合关系，提供两套成熟的破局方案：
 
 1. **纯独立稳态推理池（无跨池`Reclaim`诉求）**：若某批推理服务完全驻留在独立`inference`池，直接保持默认的`schedulerName: default-scheduler`，开箱即享原生`kube-scheduler`内置的`LeastAllocated`空闲优先打分与`PodTopologySpread`均衡能力。
-2. **共管`hybrid`混部池的统一`Volcano`底座（千卡标准解法）**：利用`Volcano`单`Session`内**“先由`predicates`执行硬约束一票否决，再汇总`nodeorder`与`binpack`各子项加权总分”**的正交机制，实施**“调度器权重平衡 + 在线负载显式打散声明”**双端联动：
+2. **共管`hybrid`混部池的统一`Volcano`底座（适合训推共管混部场景）**：利用`Volcano`单`Session`内**“先由`predicates`执行硬约束一票否决，再汇总`nodeorder`与`binpack`各子项加权总分”**的正交机制，实施**“调度器权重平衡 + 在线负载显式打散声明”**双端联动：
    - **当在线推理`Pod`调度时**：因其显式携带了`topologySpreadConstraints`（同服务跨机柜均衡、跨主机硬打散）与跨服务`podAntiAffinity`，`predicates`硬过滤会率先剔除已有同服务副本的机器，同时高权重的`podtopologyspread`与`podaffinity`打分主导候选排序，将副本干净利落地平铺至不同机柜与空闲主机；
    - **当离线单卡/双卡训练或`Jupyter`任务调度时**：因其未声明任何拓扑打散或反亲和规则，`podtopologyspread`与`podaffinity`两项得分为`0`，节点排序大权自动移交至高权重的`binpack`插件（`nvidia.com/gpu: 20`），精准吸向半满碎卡节点完成紧密装箱！
 
@@ -220,7 +220,7 @@ kubectl get pods -l run -o custom-columns=POD:.metadata.name,NODE:.spec.nodeName
 
 实现千卡集群高利用率与线上高可用的双赢，在入场选点阶段必须牢牢守住三条边界：
 
-1. **严守“离线训紧、在线推散”场景铁律**：不满整机的离线微调、评测与`Jupyter`开发启用`Binpack`填满半载机以死保完整八卡大节点；在线推理多副本启用跨机柜、跨主机`Spread`以压缩故障爆炸半径并摊平单机总线带宽。
+1. **遵循“离线训紧、在线推散”场景分工**：不满整机的离线微调、评测与`Jupyter`开发启用`Binpack`填满半载机以保留完整八卡大节点；在线推理多副本启用跨机柜、跨主机`Spread`以压缩故障爆炸半径并摊平单机总线带宽。
 2. **拉大`Binpack`中`GPU`与常规标量的权重级差**：在`Volcano binpack`配置中赋予`nvidia.com/gpu`远高于`cpu / memory`的权重（如`20 : 1 : 1`），让`GPU`饱和度独占九成以上打分话语权，避免被高`CPU`水位的空卡节点误导选点。
 3. **用“权重平衡 + 显式约束”化解统一调度器共池冲突**：在共用`vc-scheduler`的混部底座中，通过放大`nodeorder`内`podtopologyspread`与`podaffinity`权重配合在线负载`Spread`规则，让在线与离线负载在同一套调度引擎内各行其道。
 

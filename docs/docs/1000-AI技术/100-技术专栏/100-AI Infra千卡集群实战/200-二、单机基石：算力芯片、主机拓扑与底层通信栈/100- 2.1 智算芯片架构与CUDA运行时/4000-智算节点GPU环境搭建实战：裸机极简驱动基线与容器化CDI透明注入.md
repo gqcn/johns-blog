@@ -70,7 +70,7 @@ sudo reboot
 
 ### 通过官方APT仓库安装nvidia-open开源内核模块
 
-裸机安装驱动务必遵循两条生产铁律：**优先走官方`APT`软件源而非手工跑`.run`脚本**（自动接管`DKMS`模块编译与依赖清理），以及**按芯片代际选对开源内核模块分支**——自`R560+`驱动起，`NVIDIA`全面推荐数据中心采用**开源内核模块（`Open Kernel Modules`）**，且新一代`Blackwell`架构已**强制要求**开源分支。
+裸机安装驱动需要遵循两条核心工程规范：**优先走官方`APT`软件源而非手工跑`.run`脚本**（自动接管`DKMS`模块编译与依赖清理），以及**按芯片代际选对开源内核模块分支**——自`R560+`驱动起，`NVIDIA`官方已将**开源内核模块（`Open Kernel Modules`）**确立为数据中心默认分支，且新一代`Blackwell`架构已**强制要求**开源分支。
 
 在`Ubuntu 26.04 LTS`上，官方`ubuntu2604`软件源引入了统一的分支锁定元包（`nvidia-driver-pinning-<分支号>`）与`nvidia-open`元包。下面以原生适配`Linux 7.0`内核、最高支持`CUDA 13.2`的**`R595`生产分支（`Production Branch`）**为例（若机房追求超长周期稳定，也可替换为`R580 LTSB`长期支持分支`nvidia-driver-pinning-580`）：
 
@@ -93,7 +93,7 @@ sudo reboot
 ```
 
 :::tip 关于Ubuntu自带驱动源与Secure Boot的补充说明
-1. **使用`Ubuntu 26.04`原生受限仓库时的等价命令**：若内网仅同步了`Ubuntu`官方镜像源而未镜像`NVIDIA CUDA`源，可先用`sudo ubuntu-drivers list --gpgpu`查看可用服务端开源分支，再执行`sudo apt-get install -y nvidia-driver-595-open nvidia-persistenced`安装；但在跨节点大集群交付中，仍优先推荐上述`NVIDIA`官方源加`nvidia-driver-pinning-*`方案以保证全集群小版本严丝合缝。
+1. **使用`Ubuntu 26.04`原生受限仓库时的等价命令**：若内网仅同步了`Ubuntu`官方镜像源而未镜像`NVIDIA CUDA`源，可先用`sudo ubuntu-drivers list --gpgpu`查看可用服务端开源分支，再执行`sudo apt-get install -y nvidia-driver-595-open nvidia-persistenced`安装；但在需要全集群小版本严格一致的跨节点大集群交付中，通常优先采用上述`NVIDIA`官方源加`nvidia-driver-pinning-*`方案，便于统一版本基线。
 2. **`Secure Boot`（安全启动）处理**：若物理机`BIOS`开启了`Secure Boot`，重启后可能出现`modprobe: ERROR: could not insert 'nvidia': Key was rejected by service`。生产智算节点通常在`BIOS`中统一关闭`Secure Boot`；若安全合规要求必须开启，则需在重启前执行`sudo mokutil --import /var/lib/shim-signed/mok/MOK.der`并在开机蓝色`MOK Manager`界面完成密钥注册。
 :::
 
@@ -150,7 +150,7 @@ lsmod | grep -E "nvidia|peermem"
 # 3. 检查整机 GPU 硬件识别、驱动版本、持久化与显存健康状态
 nvidia-smi
 
-# 4. 生产自动化巡检推荐：以 CSV 结构化格式一次性拉取五项核心健康指标
+# 4. 生产自动化巡检常用方式：以 CSV 结构化格式一次性拉取五项核心健康指标
 nvidia-smi --query-gpu=index,name,persistence_mode,pstate,temperature.gpu,power.draw,power.limit,memory.used,memory.total,ecc.errors.uncorrected.volatile.total,mig.mode.current --format=csv
 ```
 
@@ -203,7 +203,7 @@ nvidia-smi --query-gpu=index,name,persistence_mode,pstate,temperature.gpu,power.
 
 ## 容器化GPU透明注入原理与官方镜像选型
 
-![NVIDIA Container Toolkit只读挂载驱动与设备节点机理、业务镜像禁装驱动铁律、官方base/runtime/devel基础镜像选型及OCI Hook向声明式CDI演进](<assets/智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入/image-4.webp>)
+![NVIDIA Container Toolkit只读挂载驱动与设备节点机理、业务镜像禁装驱动规范、官方base/runtime/devel基础镜像选型及OCI Hook向声明式CDI演进](<assets/智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入/image-4.webp>)
 
 保持了宿主机的干净纯粹后，回到开篇第三个问题：不同算法团队的`CUDA 12.6`与`CUDA 13.x`（甚至更早的`CUDA 11.8`）容器是怎样安全共享同一台`Ubuntu 26.04 LTS`八卡宿主机的？
 
@@ -213,7 +213,7 @@ nvidia-smi --query-gpu=index,name,persistence_mode,pstate,temperature.gpu,power.
 
 ![容器化环境下GPU驱动与CUDA Toolkit解耦架构：宿主机共享单一内核态与用户态CUDA Driver，上层不同业务容器各自封装独立的CUDA Toolkit运行时库](<assets/智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入/image-2.webp>)
 
-:::warning 容器镜像构建铁律：严禁在业务镜像内安装NVIDIA Driver！
+:::warning 容器镜像构建规范：严禁在业务镜像内安装NVIDIA Driver！
 由于所有容器与宿主机共享同一个`Linux`内核（即共享同一份内核态`nvidia.ko`），第④层用户态驱动`libcuda.so`的版本号必须与宿主机`nvidia.ko`做到**一字不差严格对齐**！业务镜像只需基于官方`CUDA`基础镜像打包第①~③层的`CUDA Toolkit`与框架；至于`libcuda.so`和`/dev/nvidia*`设备文件，**必须在容器启动瞬间由宿主机运行时动态挂载进去**，否则一旦镜像自带的驱动库覆盖了挂载文件，将直接报`Failed to initialize NVML: Driver/library version mismatch`瘫痪！
 :::
 
@@ -425,11 +425,11 @@ docker run --rm \
 
 ## 总结
 
-至此，我们已经完整打通了从单颗智算芯片微架构、加速卡硬件形态选型、驱动与`CUDA`运行时底层原理，到裸机与容器化生产环境搭建的单卡全栈闭环。回顾本篇节点环境交付的实战要点，请牢记三条上线铁律：
+至此，我们已经完整打通了从单颗智算芯片微架构、加速卡硬件形态选型、驱动与`CUDA`运行时底层原理，到裸机与容器化生产环境搭建的单卡全栈闭环。回顾本篇节点环境交付的实战要点，可重点落实以下三条上线核心规范：
 
 1. **严守裸机极简交付与双保险锁版**：宿主机只通过官方`APT`源安装匹配的`nvidia-open`开源驱动分支与`NVIDIA Container Toolkit`，坚决不装`CUDA Toolkit`；提前拉黑`nouveau`，并用`apt-mark hold`与`50unattended-upgrades`正则黑名单冻结核与驱动版本，杜绝凌晨静默升级丢卡。
 2. **常驻持久化与五信号验收**：上线前务必启用`nvidia-persistenced`消除休眠唤醒卡顿，并围绕`Persistence-M`、`Perf/Pwr`、`Memory-Usage`、`Volatile Uncorr. ECC`与`MIG M.`五个信号位建立自动化入群健康基线。
-3. **声明式CDI注入与双内存红线**：严禁在业务容器镜像内混装显卡驱动，按需选用`-base / -runtime / -devel`官方基础镜像；使用`nvidia-ctk cdi generate`白盒化声明单卡隔离挂载，在`Docker`与`containerd`侧放开`memlock`与`/dev/shm`红线；规模化`Kubernetes`集群推荐采用“裸机预装驱动 + `GPU Operator`上层托管”混合架构。
+3. **声明式CDI注入与双内存红线**：严禁在业务容器镜像内混装显卡驱动，按需选用`-base / -runtime / -devel`官方基础镜像；使用`nvidia-ctk cdi generate`白盒化声明单卡隔离挂载，在`Docker`与`containerd`侧放开`memlock`与`/dev/shm`红线；规模化`Kubernetes`集群可结合底层耦合度，在“裸机预装驱动 + `GPU Operator`上层托管”与全容器化驱动托管之间按场景权衡选型。
 
 单卡软硬件运行基线全面就绪后，后续我们将正式把视角从单张加速卡扩展到整台八卡服务器，从[八卡服务器内部拓扑详解：SMP/NUMA、PCIe树与NVLink全互联](/ai/thousand-gpu-cluster/eight-gpu-server-internal-topology-numa-pcie-nvswitch)开始，彻底拆穿机箱内部的物理互联与底层通信栈。
 

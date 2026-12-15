@@ -69,11 +69,11 @@ flowchart LR
 | 插件名称 | 核心实现能力 | 生产配置关键注意事项 |
 | :---: | :--- | :--- |
 | **`gang`** | 校验已分配任务数是否达到`PodGroup.minAvailable`，不达标则整组回滚防死锁 | 跨队列潮汐回收时常设`enableReclaimable: false`按需精细控制边界 |
-| **`priority`** | 基于`Queue`优先级、`Job PriorityClass`（作业优先级类别）与任务级优先级排序并裁决抢占资格 | 必须置于第一层`tier`首位，保障核心业务绝对优先权 |
+| **`priority`** | 基于`Queue`优先级、`Job PriorityClass`（作业优先级类别）与任务级优先级排序并裁决抢占资格 | 需置于第一层`tier`首位，确保核心业务获得优先调度权 |
 | **`capacity`** | **支持层级队列（`enableHierarchy: true`）**，基于`guarantee / deserved / capability`三水位精确控额与回收 | **与默认启用的`proportion`（按权重比例分池）插件严格互斥，切勿同时开启**！ |
 | **`drf`** | 主导资源公平算法（`Dominant Resource Fairness`），按作业消费最紧缺资源（如`GPU`占比）动态均衡公平度 | 防止单一大户提交海量小任务饿死同队列内其他成员 |
-| **`overcommit`** | 控制`enqueue`阶段准入放大系数，当队列额度或集群总资源不足时提前拦截`PodGroup`转`Inqueue`（入队放行状态） | **隐藏防雪崩神器**：避免配额不足时狂建数千个`Pending Pod`拖慢控制面 |
-| **`predicates`** | 完整复用原生`kube-scheduler`的节点亲和性、污点容忍、端口冲突与卷挂载硬过滤规则 | 生产必选基础过滤层，确保与原生`K8s`调度语义`100%`兼容 |
+| **`overcommit`** | 控制`enqueue`阶段准入放大系数，当队列额度或集群总资源不足时提前拦截`PodGroup`转`Inqueue`（入队放行状态） | **关键防过载机制**：避免配额不足时批量创建数千个`Pending Pod`拖慢控制面 |
+| **`predicates`** | 完整复用原生`kube-scheduler`的节点亲和性、污点容忍、端口冲突与卷挂载硬过滤规则 | 常规生产所需的基础过滤层，确保与原生`K8s`调度语义完全兼容 |
 | **`nodeorder` / `binpack`** | 对通过硬过滤的候选节点综合打分；`binpack`支持为`nvidia.com/gpu`配置高权重实现紧密装箱 | 训练碎卡池强烈建议拉高`binpack.resources.nvidia.com/gpu`权重避免碎片 |
 
 ## Volcano部署与基线配置
@@ -143,7 +143,7 @@ kubectl logs -n volcano-system -l app=volcano-scheduler --tail=25 | grep -E "Act
 
 ### 三水位层级队列模型与生产停摆防坑红线
 
-开启`capacity`（`enableHierarchy: true`）后，每个`Queue`通过三个单调递增的资源水位控制“保底、应得与借用上限”，严格遵循铁律**`guarantee <= deserved <= capability`**：
+开启`capacity`（`enableHierarchy: true`）后，每个`Queue`通过三个单调递增的资源水位控制“保底、应得与借用上限”，严格遵循约束关系**`guarantee <= deserved <= capability`**：
 
 - **`guarantee`（保底预留水位）**：铁打不动的专属私产，哪怕本队列闲置也不允许外人借走；
 - **`deserved`（应得基准配额）**：部门花钱采购的额定份额；当本队列实际用量超过`deserved`时，超出部分属于“临时借来的闲置卡”，一旦欠配的兄弟队列来了新任务，就会被`reclaim`动作精准收回；
@@ -242,7 +242,7 @@ kubectl get queue
 | 治理方案 | 核心实现机制 | 灵活性与适用边界 |
 | :--- | :--- | :--- |
 | **一卡型一`Queue`**（原生零改造） | 按`GPU`型号拆分独立队列（如`llm-b200`、`llm-l40s`），配合准入控制绑定节点亲和性与污点，绕过同名资源混算 | **落地最简但不够灵活**：“租户 × 卡型”易致队列膨胀，任务换卡需切换队列，不支持单作业跨多卡型空闲兜底 |
-| **`DRA`设备配额**（`v1.15+`内置） | 按卡型号定义`K8s DeviceClass`，在单队列三水位中声明`deviceclass/<名称>`，原生复用`capacity`层级借还体系 | **社区主推终局但迁移重**：需底层全面切换至`K8s DRA`驱动，存量`Device Plugin`集群无法即用，暂未完善多卡按序兜底 |
+| **`DRA`设备配额**（`v1.15+`内置） | 按卡型号定义`K8s DeviceClass`，在单队列三水位中声明`deviceclass/<名称>`，原生复用`capacity`层级借还体系 | **社区长期演进方向但迁移成本高**：需底层全面切换至`K8s DRA`驱动，存量`Device Plugin`集群无法即用，暂未完善多卡按序兜底 |
 | **`NodeGroup`限额**（`v1.16+`内置） | 按卡型号划分节点组，通过`Queue`限额注解约束单队列在各组的`nvidia.com/gpu`上限，满额可自动溢出至备选组 | **轻量折中但语义受限**：仅支持节点组级硬上限（不支持子队列继承、三水位借还与入队拦截），满额队内抢占尚存边界问题 |
 | **`capacity-card`**（自研未合入） | 基于`Volcano Plugin`接口通过队列与任务旁路注解维护主卡及`MIG / MPS`切片账本，在`Session`内实时核减 | **存量集群灵活度最高**：不侵入业务资源声明，单队列统管主卡与切片、支持多卡兜底与`HPA`扣减，需承担自研维护 |
 
@@ -258,7 +258,7 @@ kubectl get queue
 
 ![2机16卡8轨RoCE训练作业Gang全或无防死锁与防半残重排机制、队内Preempt对比跨队列Reclaim边界及高低优借还秒级腾退实战](<assets/Volcano批调度架构与定制：插件机制、层级队列、Gang与跨队列抢占/image-1.webp>)
 
-配妥多租户层级队列体系后，集群在算力紧张期能否既杜绝“部分占卡死锁”、又保障核心业务随时拿到算力，依赖两把核心调度利剑：**`Gang`成组防死锁**，以及**队内抢占（`Preempt`）与跨队列回收（`Reclaim`）**。
+配妥多租户层级队列体系后，集群在算力紧张期能否既杜绝“部分占卡死锁”、又保障核心业务随时拿到算力，依赖两项核心调度机制：**`Gang`成组防死锁**，以及**队内抢占（`Preempt`）与跨队列回收（`Reclaim`）**。
 
 ### Gang成组防死锁原理与作业编排实战
 

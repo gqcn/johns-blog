@@ -27,7 +27,7 @@ last_update:
 ---
 
 :::tip 阅读提示
-在整套`AI Infra`平台建设中，[开发训练平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-training-and-pipeline)与[推理服务与AI网关平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-inference-and-ai-gateway)是工程复杂度最高的核心主战场；本篇所属的智算`FinOps`则定位为横向成本核算与效能运营闭环，以单章收口核心机制。**初读时重点把握“只读消费上游事实源、不越界管硬件运维”的职责边界与单百万`Token`成本归因思路即可**，待平台迈入多租分账与算力降本运营阶段时再深入参考代码落地。
+在整套`AI Infra`平台建设中，[开发训练平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-training-and-pipeline)与[推理服务与AI网关平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-inference-and-ai-gateway)是工程复杂度最高的两大核心板块；本篇所属的智算`FinOps`则定位为横向成本核算与效能运营闭环，以单章收口核心机制。**初读时重点把握“只读消费上游事实源、不越界管硬件运维”的职责边界与单百万`Token`成本归因思路即可**，待平台迈入多租分账与算力降本运营阶段时再深入参考代码落地。
 :::
 
 ## 算力大锅饭痛点与横向运营边界
@@ -62,7 +62,7 @@ last_update:
 
 ### 底层卡时账本加网关Token双层穿透归因架构
 
-在基于`Go 1.24+`构建的大仓控制面打造统一的`apps/backend/internal/service/finops`运营模块，依托`MySQL 8.4 LTS`持久化存储将**第`1`层基础设施算力卡时账本**与**第`2`层`AI`网关多租流式`Token`计量账本**实时咬合对账，并通过`React 19`运营门户与`platform-cli`统一输出透明报表：
+在基于`Go 1.24+`构建的大仓控制面打造统一的`apps/backend/internal/service/finops`运营模块，依托`MySQL`持久化存储将**第`1`层基础设施算力卡时账本**与**第`2`层`AI`网关多租流式`Token`计量账本**实时咬合对账，并通过`React 19`运营门户与`platform-cli`统一输出透明报表：
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#475569", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}, "flowchart": {"curve": "basis", "wrappingWidth": 520, "nodeSpacing": 24, "rankSpacing": 50, "padding": 16, "subGraphTitleMargin": {"top": 10, "bottom": 16}}}}%%
@@ -115,7 +115,7 @@ flowchart TB
 | :---: | :--- | :--- | :--- |
 | **核心采集与定价机制** | 结合[`Prometheus`](https://github.com/prometheus/prometheus) + [`DCGM Exporter`](https://github.com/NVIDIA/dcgm-exporter)采集容器`GPU`分配与利用率，按节点小时单价分摊 | 基于`OpenCost`内核叠加成本可视化看板、预算告警与存储网络分摊视图 | 基于控制面`Informer`与[`VictoriaMetrics`](https://github.com/VictoriaMetrics/VictoriaMetrics)执行`5`分钟时间桶幂等游标落账，耦合`AI`网关`MySQL`流水 |
 | **智算特色场景适配度** | 原生缺乏[`Volcano`](https://github.com/volcano-sh/volcano)潮汐可抢占队列折扣、[`HAMi`](https://github.com/Project-HAMi/HAMi) `vGPU`双维切分折算及网关`Token`穿透归因 | 单集群体验好，但跨集群聚合与高级企业报表受商业授权限制，同样不含`LLM Token`级成本核算 | **原生支持整卡/`vGPU`/潮汐三态折算，实时穿透计算共享推理池单百万等效`Token`真实硬件成本** |
-| **推荐定位** | 通用云主机与常规`K8s`容器集群成本基线参考 | 单集群轻量容器成本看板参考 | **千卡训推一体平台主力`FinOps`成本与效能治理底座** |
+| **适用场景定位** | 通用云主机与常规`K8s`容器集群成本基线参考 | 单集群轻量容器成本看板参考 | **需要多池折算与`Token`穿透归因的大规模训推一体平台** |
 
 围绕**“算清每一张卡的真实产出、消灭静默空烧浪费、穿透度量每一次模型调用的单位经济效益”**的核心建设目标，平台`finops`系统划分为**五大核心功能模块**与**十二个二级子模块**：
 
@@ -125,7 +125,7 @@ flowchart TB
 | | 异构切分与潮汐折扣费率表 | 配置`MIG` / [`HAMi`](https://github.com/Project-HAMi/HAMi) `vGPU`显存算力折算规则及夜间潮汐可抢占队列折扣系数（如`0.6`折），版本化生效不篡改历史账单 | |
 | **时间桶多池卡时账本**<br/>（`gpu-metering`） | `5`分钟时间桶幂等游标计量 | 由`master_only`协程按固定`5`分钟切片扫描开发、数据处理、训练与推理实例存活时长，唯一键幂等落盘支持跨月自然结转 | 实现零漏记、零重算的分钟级高精度算力消耗底账，抗住控制面任意重启 |
 | | 队列借入借出与存储配额联动 | 精确区分团队保底配额内消耗与跨队列弹性借用（`Borrowed`）卡时，同步汇总`XEOS`冷存与`MeshFS`热盘容量费用 | |
-| **`Token`单位经济归因**<br/>（`token-economics`） | 加权等效`Token`流水聚合 | 对接`AI`网关实结账单，按未命中输入、前缀缓存命中输入与自回归输出的不同算力权重折算窗口等效`Token`总量 | 彻底打破共享推理池成本黑盒，为模型量化、`PD`分离与潮汐缩容提供`ROI`量化依据 |
+| **`Token`单位经济归因**<br/>（`token-economics`） | 加权等效`Token`流水聚合 | 对接`AI`网关实结账单，按未命中输入、前缀缓存命中输入与自回归输出的不同算力权重折算窗口等效`Token`总量 | 有效打破共享推理池成本黑盒，为模型量化、`PD`分离与潮汐缩容提供`ROI`量化依据 |
 | | 单百万`Token`成本穿透分摊 | 将共享推理池窗口总硬件卡时成本除以总等效`Token`得出实时单价，并按各业务部门调用占比穿透分摊总成本 | |
 | **低效治理与效能巡检**<br/>（`idle-governance`） | 核心活跃度与低效空烧识别 | 联动[`VictoriaMetrics`](https://github.com/VictoriaMetrics/VictoriaMetrics)聚合[`DCGM`](https://github.com/NVIDIA/dcgm-exporter) `SM_ACTIVE / DRAM_ACTIVE`指标，自动标记多卡长时利用率低于`15%`的低效燃烧时间桶 | 将账面高分配率转化为真实高有效算力利用率（`MFU`），主动揪出死锁与`I/O`阻塞作业 |
 | | 自动告警触达与治理周报 | 对连续空烧大作业触发实时告警，每周向团队负责人推送闲置开发机、低效训练任务榜单及切卡/错峰优化建议 | |
@@ -136,11 +136,11 @@ flowchart TB
 
 ![5分钟时间桶幂等游标计量、三类算力折算杠杆与低利用率作业分级治理闭环](<assets/智算FinOps成本与运营平台建设：卡时计量、低效治理与百万Token核算/image-2.webp>)
 
-要让卡时账单经得起财务与各研发团队的对账推敲，绝对不能简单用`finished_at - started_at`在任务结束时一次性相乘——因为一个连跑`15`天的训练任务需要按自然日/自然月跨期结转，在线推理副本数每小时都在随潮汐动态伸缩，且平台自身可能发生滚动重启。
+要让卡时账单经得起财务与各研发团队的对账核验，不能简单采用`finished_at - started_at`在任务结束时一次性相乘——因为一个连跑`15`天的训练任务需要按自然日/自然月跨期结转，在线推理副本数每小时都在随潮汐动态伸缩，且平台自身可能发生滚动重启。
 
 ### 5分钟时间桶幂等游标计量与差异化折扣
 
-平台`finops`模块通过控制面`master_only`主副本后台任务，基于`MySQL 8.4 LTS`联合唯一索引（`(bucket_start, workload_id)`，`INSERT ... ON DUPLICATE KEY UPDATE`）采用**固定`5`分钟时间桶（`5-Minute Time Bucket`）+ 水位游标推进 + 唯一键幂等写入**机制：
+平台`finops`模块通过控制面`master_only`主副本后台任务，基于`MySQL`联合唯一索引（`(bucket_start, workload_id)`，`INSERT ... ON DUPLICATE KEY UPDATE`）采用**固定`5`分钟时间桶（`5-Minute Time Bucket`）+ 水位游标推进 + 唯一键幂等写入**机制：
 
 1. **三类分配形态统一折算为“等效标准卡时（`Effective GPU-Hours`）”**：
    - **整卡独占任务**：`等效卡数 = 申请物理卡数 × 1.0`；
@@ -169,7 +169,7 @@ UnitCost_1M(W) = C_pool(W) / ( T_eq(W) / 10^6 )
 这一公式直接点亮了平台运营的三盏信号灯：
 - 当夜间`UnitCost`因流量稀少而飙升至白昼的`5`倍以上时，立即说明该推理池的**潮汐保底副本下限（`minGroups`）设得过高**，应下调保底将空转卡退回潮汐池跑离线训练；
 - 当开启`KVCache`亲和路由或`FP8`量化后，可直接在周报中量化展示`UnitCost`从`4.2`元/百万`Token`降至`1.9`元/百万`Token`的真金白银降本收益；
-- 各调用方部门按其在窗口`W`内消费的等效`Token`占比`[T_eq_dept(W) / T_eq(W)] × C_pool(W)`精准分摊共享推理池总账单，做到既不漏摊空闲保底成本、又绝对公平透明。
+- 各调用方部门按其在窗口`W`内消费的等效`Token`占比`[T_eq_dept(W) / T_eq(W)] × C_pool(W)`精准分摊共享推理池总账单，做到既不漏摊空闲保底成本、又保持分摊口径客观透明。
 
 ## 时间桶计量与成本归因参考实现
 
@@ -206,7 +206,7 @@ type BucketLedgerRow struct {
 	UnderutilizedHours float64 // 利用率 < 15% 的低效告警卡时
 }
 
-// SettleTimeBucket 幂等结算单个 5 分钟时间桶内的各工作负载折算卡时与低效燃烧水位（落库 MySQL 8.4 LTS）
+// SettleTimeBucket 幂等结算单个 5 分钟时间桶内的各工作负载折算卡时与低效燃烧水位（落库 MySQL）
 func SettleTimeBucket(bucketStart time.Time, slices []AllocationSlice) ([]BucketLedgerRow, map[string]float64) {
 	rows := make([]BucketLedgerRow, 0, len(slices))
 	inferPoolCost := make(map[string]float64) // modelPoolName -> 当前窗口总硬件成本 (元)
@@ -269,7 +269,7 @@ platform-cli finops report \
 
 1. **演进至“底层卡时账本 + 网关`Token`流水”双层穿透归因架构**：将机房`CapEx`折旧与`OpEx`液冷电费科学折算为抽象资源池基准单价，同时打通训推专有负载与多租共享推理池的成本归属。
 2. **落地`5`分钟时间桶幂等计量与差异化价格杠杆**：避免粗暴首尾相减跨期失真，通过`vGPU`配比折算与潮汐可抢占队列折扣引导团队主动消除碎卡与错峰用卡，并常态化曝光低利用率僵尸任务。
-3. **用实时“单百万等效`Token`真实成本”闭环指导架构调优**：动态监控每个在线模型池在不同时段的单位`Token`硬件花费，为潮汐缩容下限调优、`FP8`量化升级与大小模型语义路由提供无可辩驳的数据依据。
+3. **用实时“单百万等效`Token`真实成本”闭环指导架构调优**：动态监控每个在线模型池在不同时段的单位`Token`硬件花费，为潮汐缩容下限调优、`FP8`量化升级与大小模型语义路由提供可量化的数据依据。
 
 ## 参考资料
 

@@ -210,9 +210,9 @@ kubectl get nodes | head -n 10
 
 ## 落地两套容器RDMA网络接入配置
 
-![免Multus轻量共享设备插件双Pod模板与主力NicClusterPolicy编排Multus、八轨/20无锁NV-IPAM地址池及四类数据面后端落地配置](<assets/云原生千卡多平面容器网络与Pod间RDMA落地实战：从底座配置到线速验收/image-4.webp>)
+![免Multus轻量共享设备插件双Pod模板与多平面NicClusterPolicy编排Multus、八轨/20无锁NV-IPAM地址池及四类数据面后端落地配置](<assets/云原生千卡多平面容器网络与Pod间RDMA落地实战：从底座配置到线速验收/image-4.webp>)
 
-主网就绪后，请根据团队在理论篇选定的技术路线，选择对应的配置分支执行（单租整机预训练专线池可直接走**轻量分支**；通用训推一体混部与多租户集群请执行**主力分支**）。
+主网就绪后，请根据团队在理论篇选定的技术路线，选择对应的配置分支执行（单租整机预训练专线池可直接走**轻量分支**；通用训推一体混部与多租户集群可执行**多平面分支**）。
 
 ### 轻量分支：直用共享设备插件的两种Pod接入配置
 
@@ -223,7 +223,7 @@ kubectl get nodes | head -n 10
 kubectl get node gpu-node-01 -o jsonpath='{.status.allocatable}' | jq '{gpu: ."nvidia.com/gpu", rdma: ."rdma/rdma_shared_device_a"}'
 ```
 
-#### 方式一：`hostNetwork: true`宿主机直通，通吃`IB / RoCEv2`单租整机八卡独占训练
+#### 方式一：`hostNetwork: true`宿主机直通，兼容`IB / RoCEv2`单租整机八卡独占训练
 
 ```yaml
 # pod-rdma-shared-hostnet.yaml —— 轻量路线玩法一：hostNetwork: true + 共享设备插件
@@ -278,7 +278,7 @@ spec:
     - name: trainer
       image: harbor.ai.internal/ai-base/pytorch:2.7-cuda13.3-ubuntu26.04-nydus
       command: ["sleep", "infinity"]
-      # 容器内仅有唯一主网 eth0 与设备插件过滤出的 8 张纯算力 uverbs 设备，
+      # 容器内仅有主网 eth0 与设备插件过滤出的 8 张纯算力 uverbs 设备，
       # NCCL 自动完成 eth0 带外握手、八轨 IB 硬件发现与 GPUDirect RDMA，无需配置冗余环境变量
       volumeMounts:
         - name: dshm
@@ -289,9 +289,9 @@ spec:
           rdma/rdma_shared_device_a: 1
 ```
 
-### 主力分支：部署Multus与八轨NV-IPAM地址池
+### 多平面分支：部署Multus与八轨NV-IPAM地址池
 
-面向需要坚守`hostNetwork: false`容器隔离、同时兼容`RoCEv2 / InfiniBand`、单卡切分混部与分离式推理的**企业级千卡主力集群**，我们通过升级全局唯一的`nic-cluster-policy`策略，一站式拉起`Multus CNI`（`Thick Daemon`形态）、标准辅助`CNI`插件集、`ipoib-cni`与无锁`NV-IPAM`，同时直接延续前序聚合的`rdma_shared_device_a`统一共享设备池（只需一条资源即可透传全部八轨`uverbs`字符设备，避免业务`Pod`重复书写`8`条设备配额；各轨道的网络接口与硬件`GID`边界由`Multus`按`Pod`的`NetNS`精确隔离）：
+面向需要坚守`hostNetwork: false`容器隔离、同时兼容`RoCEv2 / InfiniBand`、单卡切分混部与分离式推理的**企业级训推一体集群**，我们通过升级全局唯一的`nic-cluster-policy`策略，一站式拉起`Multus CNI`（`Thick Daemon`形态）、标准辅助`CNI`插件集、`ipoib-cni`与无锁`NV-IPAM`，同时直接延续前序聚合的`rdma_shared_device_a`统一共享设备池（只需一条资源即可透传全部八轨`uverbs`字符设备，避免业务`Pod`重复书写`8`条设备配额；各轨道的网络接口与硬件`GID`边界由`Multus`按`Pod`的`NetNS`精确隔离）：
 
 ```yaml
 # nic-cluster-policy-multus.yaml —— 声明式部署 Multus、辅助 CNI、无锁 NV-IPAM 与统一八轨共享设备池
@@ -629,7 +629,7 @@ NCCL INFO Channel 00/16 : 0[0] -> 8[0] [send] via NET/IB/0/GDRDMA
 
 1. **先平地基再盖楼**：上线任何网络插件前，务必先在全部`Ubuntu 26.04 LTS`节点核验`nvidia_peermem`与`PCIe ACS`关闭状态，并通过`containerd 2.x`的`cri-base.json`一次性全局放开`RLIMIT_MEMLOCK`无限制锁页配额，从根源消灭非`root`容器`ENOMEM`崩溃。
 2. **锁死主网并留好演进接口**：部署`Cilium`主`CNI`时同时卡死`devices: "bond0"`与`cni.exclusive: false`两条红线，既防止误抢算力网卡，又确保`Multus`顶层配置永不被覆盖。
-3. **按需落地编排并严把四步验收关**：单租整机池可直接复用共享设备插件极简上线；训推一体主力集群则通过`NicClusterPolicy`拉起`Multus + 八轨 /20 NV-IPAM + Macvlan/IPoIB`（多租池平滑切换`SR-IOV`），并在投产前严格走完`uverbs/ulimit → 双平面路由 → ib_write_bw显存直通 → nccl-tests GDRDMA`四步验收，确保每一张`400G/800G`网卡都真正跑出零损耗物理线速。
+3. **按需落地编排并严把四步验收关**：单租整机池可直接复用共享设备插件极简上线；训推一体混部集群则通过`NicClusterPolicy`拉起`Multus + 八轨 /20 NV-IPAM + Macvlan/IPoIB`（多租池平滑切换`SR-IOV`），并在投产前严格走完`uverbs/ulimit → 双平面路由 → ib_write_bw显存直通 → nccl-tests GDRDMA`四步验收，确保每一张`400G/800G`网卡都真正跑出零损耗物理线速。
 
 ## 参考资料
 

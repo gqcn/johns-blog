@@ -99,21 +99,21 @@ last_update:
 | **`PD`分离与多角色拓扑** | 需自行拼装多套`LWS` | 实验性支持 | 原生支持（含`Planner`动态调配） | **原生三级`Group/Role`模型** |
 | **高速`KV`传输抽象** | 由引擎内部自行处理 | 分布式`KV`缓存池 | 内置[`NIXL`](https://github.com/ai-dynamo/nixl)零拷贝统一传输层 | **直驱引擎原生`NIXL` / [`Mooncake`](https://github.com/kvcache-ai/Mooncake)** |
 | **`Volcano`成组与拓扑联动** | 基础`PodGroup`适配 | 偏弱（基于`Ray`栈） | 需上层编排器托管拉起 | **原生深度融合`subGroup`与`HyperNode`** |
-| **平台选型与集成定位** | 社区单角色原语对照 | 单机多`LoRA`生态参考 | 独立容器内框架参考（未引入） | **平台统一无状态与`PD`分离编排底座** |
+| **适用场景与平台定位** | 单角色跨机`TP`轻量编排场景 | 单机多`LoRA`与`Ray`技术栈场景 | 重度依赖`NIXL`与`Planner`动态配比场景 | **`Volcano`体系下的无状态与`PD`分离统一编排方案** |
 
 放眼整个**分布式推理服务平台**的技术栈，除了上表的多机与分离式编排层外，平台在**单机执行引擎、通用云原生模型托管与分布式`KV`缓存传输层**的主流开源组件协同选型如下：
 
 | 推理技术层级 | 主流开源方案与核心特性 | 平台集成策略与选型定位 |
 | :---: | :--- | :--- |
-| **单实例与多卡推理引擎** | • **[`vLLM`](https://github.com/vllm-project/vllm)**：模型生态最全，通用部署与社区迭代速度领先<br/>• **[`SGLang`](https://github.com/sgl-project/sglang)**：凭借`RadixAttention`与零开销调度器，在`MoE`与多轮`Agent`场景吞吐领先<br/>• **[`TensorRT-LLM`](https://github.com/NVIDIA/TensorRT-LLM) / [`Triton`](https://github.com/triton-inference-server/server)**：`NVIDIA`原生极致编译加速与通用多框架服务化底座 | 以**`vLLM + SGLang`双主力预置镜像**覆盖`95%`场景（详见上一篇专章） |
-| **云原生模型服务控制面** | • **[`Kthena`](https://github.com/volcano-sh/kthena)**：`Volcano`生态原生大模型编排控制面，原生支持单机、多机`TP/EP`与`PD`分离<br/>• **[`KServe`](https://github.com/kserve/kserve)**：强耦合[`Knative`](https://github.com/knative/serving) / [`Istio`](https://github.com/istio/istio)，适合传统轻量`Serverless`小模型<br/>• **[`NVIDIA Dynamo`](https://github.com/ai-dynamo/dynamo) / [`LWS`](https://github.com/kubernetes-sigs/lws)**：分别侧重容器内分离推理框架与`Kubernetes`单角色多机编排原语 | 千卡大模型场景统一选定**`Kthena v1.1.0` + [`Volcano`](https://github.com/volcano-sh/volcano)**闭环单机、多机`TP/EP`与`PD`分离编排 |
+| **单实例与多卡推理引擎** | • **[`vLLM`](https://github.com/vllm-project/vllm)**：模型生态覆盖广，通用部署与社区迭代活跃<br/>• **[`SGLang`](https://github.com/sgl-project/sglang)**：凭借`RadixAttention`与零开销调度器，在`MoE`与多轮`Agent`场景具备吞吐优势<br/>• **[`TensorRT-LLM`](https://github.com/NVIDIA/TensorRT-LLM) / [`Triton`](https://github.com/triton-inference-server/server)**：`NVIDIA`原生静态图编译加速与通用多框架服务化底座 | 预置**`vLLM`与`SGLang`标准无状态运行时镜像**覆盖多数常规及`MoE / Agent`场景，同构固定模型场景可按需接入静态编译方案（详见上一篇专章） |
+| **云原生模型服务控制面** | • **[`Kthena`](https://github.com/volcano-sh/kthena)**：`Volcano`生态原生大模型编排控制面，原生支持单机、多机`TP/EP`与`PD`分离<br/>• **[`KServe`](https://github.com/kserve/kserve)**：强耦合[`Knative`](https://github.com/knative/serving) / [`Istio`](https://github.com/istio/istio)，适合传统轻量`Serverless`小模型<br/>• **[`NVIDIA Dynamo`](https://github.com/ai-dynamo/dynamo) / [`LWS`](https://github.com/kubernetes-sigs/lws)**：分别侧重容器内分离推理框架与`Kubernetes`单角色多机编排原语 | 在已采用[`Volcano`](https://github.com/volcano-sh/volcano)调度底座的集群中，采用**`Kthena v1.1.0` + `Volcano`**协同编排单机、多机`TP/EP`与`PD`分离服务 |
 | **跨级与跨机`KV`传输引擎** | • **[`NVIDIA NIXL`](https://github.com/ai-dynamo/nixl) / [`Mooncake`](https://github.com/kvcache-ai/Mooncake)**：支持基于`GPUDirect RDMA`的显存与内存零拷贝`KV Block`直传<br/>• **[`LMCache`](https://github.com/LMCache/LMCache)**：擅长跨会话与跨节点远端`KV`缓存卸载复用 | 直接复用推理引擎内建的**`NIXL / Mooncake`连接器**承担跨机高速`KV`搬运 |
 
 在大仓推理模块（`apps/backend/internal/service/inference`）研发中，核心建设目标是：**坚持`100%`无共享网盘挂载的纯无状态服务架构，屏蔽单机张量并行与跨机`PD`分离拓扑复杂度，结合昼夜潮汐与实时负载信号实现零断流弹性扩缩容，最大化单卡有效吞吐（`Goodput`）**。整个分布式推理服务平台划分为**五大核心功能模块**与**十四个二级子模块**：
 
 | 核心功能模块 | 二级子模块 | 主要功能职责与关键技术实现 | 核心建设目标 |
 | :---: | :--- | :--- | :--- |
-| **无状态部署与权重加速**<br/>（`model-serving`） | 定稿准入校验与推荐参数回填 | 强制校验仅允许部署资产库`Released`态[`Safetensors`](https://github.com/safetensors/safetensors)模型，自动读取`Model Card`回填推荐`TP/EP`与`FP8`配置 | 守住生产推理无状态底线，消除弹性扩容时并发拉取百`GB`权重的冷启动阻塞 |
+| **无状态部署与权重加速**<br/>（`model-serving`） | 定稿准入校验与参考参数回填 | 强制校验仅允许部署资产库`Released`态[`Safetensors`](https://github.com/safetensors/safetensors)模型，自动读取`Model Card`回填参考`TP/EP`与`FP8`配置 | 守住生产推理无状态底线，消除弹性扩容时并发拉取百`GB`权重的冷启动阻塞 |
 | | 本地`NVMe CAS`缓存无状态加载 | 彻底剥离`MeshFS`共享网盘挂载，通过初始化容器从`XSKY XEOS`并发拉取分片至节点本地高速缓存盘只读映射 | |
 | | 多`LoRA`热挂载与底座复用 | 支持在同一组基座推理实例上动态注册与卸载多个业务线`LoRA`增量适配器，共享单份基座`HBM`显存 | |
 | **多机与`PD`分离编排**<br/>（`topology-orch`） | 单机/多机与`xPyD`统一规格转译 | 将平台统一推理规格按模型体量自动渲染为标准`Deployment`或[`Kthena`](https://github.com/volcano-sh/kthena) `ModelServing`三级（`Group/Role/Pod`）清单 | 攻克百亿至千亿`MoE`超大模型装不进单机及长提示词打断解码吐词的时延毛刺 |
@@ -333,7 +333,7 @@ func ComputeDesiredGroups(now time.Time, win TidalWindow, sig RuntimeSignals) in
 设计分离式与多机分布式推理系统，核心在于将单节点无状态服务平滑演进为“拓扑内聚、阶段解耦、感知业务语义弹性伸缩”的高可用推理集群：
 
 1. **以`PD`分离与高速`RDMA`直传破解时延吞吐悖论**：将算力密集型`Prefill`与访存密集型`Decode`拆分至独立无状态池，依托[`NIXL`](https://github.com/ai-dynamo/nixl) / [`Mooncake`](https://github.com/kvcache-ai/Mooncake)经机内高速互联或跨机`GPUDirect RDMA`移交`KV Cache`，彻底消灭长提示词对吐词平滑度的抢占毛刺。
-2. **统一收敛于[`Kthena`](https://github.com/volcano-sh/kthena) `v1.1.0` + [`vLLM`](https://github.com/vllm-project/vllm) / [`SGLang`](https://github.com/sgl-project/sglang)无状态分离推理栈**：利用`Kthena v1.1.0`三级角色模型联动[`Volcano`](https://github.com/volcano-sh/volcano) `v1.15+ subGroup`成组调度与`HyperNode`同叶交换机约束管住多机生命周期，容器内直接驱动原生集成`NIXL / Mooncake`连接器的`vLLM`与`SGLang`引擎。
+2. **结合[`Kthena`](https://github.com/volcano-sh/kthena) `v1.1.0`与[`vLLM`](https://github.com/vllm-project/vllm) / [`SGLang`](https://github.com/sgl-project/sglang)构建无状态分离推理栈**：在已部署[`Volcano`](https://github.com/volcano-sh/volcano) `v1.15+`的集群中，可利用`Kthena v1.1.0`三级角色模型联动`subGroup`成组调度与`HyperNode`同叶交换机约束管住多机生命周期，容器内直接驱动原生集成`NIXL / Mooncake`连接器的`vLLM`与`SGLang`引擎。
 3. **摒弃裸算力利用率`HPA`，落地潮汐加[`VictoriaMetrics`](https://github.com/VictoriaMetrics/VictoriaMetrics)双信号复合伸缩**：以分时段`[minGroups, maxGroups]`护栏前置预热并协同昼夜潮汐让渡算力，基于`VictoriaMetrics`汇聚的排队等待数与`KV Cache`显存占用率双信号驱动快扩慢缩，守住在线推理尾延迟`SLO`。
 
 ## 参考资料

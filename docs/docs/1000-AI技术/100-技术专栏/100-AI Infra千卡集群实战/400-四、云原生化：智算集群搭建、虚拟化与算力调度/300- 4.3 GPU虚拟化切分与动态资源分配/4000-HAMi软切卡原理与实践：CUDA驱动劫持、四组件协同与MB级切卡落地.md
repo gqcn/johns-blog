@@ -37,17 +37,17 @@ last_update:
 
 ![广泛部署于弹性推理与开发调试池的八卡标准PCIe风冷GPU服务器内部结构：8张全高全长NVIDIA L40S标卡竖插于主板插槽，因硬件不支持MIG，亟需软件层vGPU方案实现显存硬隔离的多租户切分](<../../200-二、单机基石：算力芯片、主机拓扑与底层通信栈/100- 2.1 智算芯片架构与CUDA运行时/assets/主流智算加速卡谱系与硬件形态选型：GPU与NPU规格对比及SXM与PCIe差异/image-3.webp>)
 
-如何在不触碰闭源内核驱动、不修改一行算法业务代码的前提下，赋予任意一张通用`GPU / NPU`（神经网络处理器）**`1 MiB`级显存硬隔离与`1%`级算力动态节流能力**？对比软件虚拟化的两条技术路线，`CNCF`孵化级开源项目**`HAMi`（`Heterogeneous AI Computing Virtualization Middleware`）**所代表的用户态驱动拦截方案展现出压倒性的生产优势：
+如何在不触碰闭源内核驱动、不修改算法业务代码的前提下，赋予任意一张通用`GPU / NPU`（神经网络处理器）**`1 MiB`级显存硬隔离与`1%`级算力动态节流能力**？对比软件虚拟化的两条技术路线，`CNCF`孵化级开源项目**`HAMi`（`Heterogeneous AI Computing Virtualization Middleware`）**所代表的用户态驱动拦截方案与内核态拦截方案在安全边界、升级维护及异构适配上的核心对比如下：
 
 | 评估维度 | 内核态系统调用拦截（商业`cGPU / qGPU`） | **用户态驱动`API`拦截（开源`CNCF HAMi`）** |
 | :---: | :--- | :--- |
 | **技术拦截切面** | 在宿主机`Linux`内核加载私有驱动模块劫持`ioctl / mmap` | 通过`LD_PRELOAD`（动态链接库预加载机制）在容器用户态前置接管`libcuda.so`入口 |
-| **宿主机系统安全** | **高风险**（私有内核模块`Bug`直接引发整机`Kernel Panic`死机） | **极高安全**（纯用户空间沙盒运行，异常仅限单容器退出，零宿主机死机风险） |
-| **内核与驱动升级** | 脆弱（随`Ubuntu`内核与`NVIDIA`驱动升级需反复逆向重编适配） | **极强**（绑定向后兼容的`CUDA Driver API`标准符号，免重启热升级） |
+| **宿主机系统安全** | **高风险**（私有内核模块`Bug`可能引发整机`Kernel Panic`死机） | **较高**（纯用户空间沙盒运行，异常仅限单容器退出，避免宿主机内核崩溃风险） |
+| **内核与驱动升级** | 脆弱（随`Ubuntu`内核与`NVIDIA`驱动升级需反复逆向重编适配） | **较好**（绑定向后兼容的`CUDA Driver API`标准符号，支持组件级热升级） |
 | **异构国产芯片支持** | 闭源锁定单一云厂商底座 | **Apache 2.0开源，统一纳管`NVIDIA`及昇腾、寒武纪、海光、沐曦等十余种芯片** |
-| **运行性能损耗** | 极低（约`2% ~ 5%`） | 低（常规大模型算子仅`3% ~ 8%`，极碎高频小算子场景约`10%`） |
+| **运行性能损耗** | 较低（约`2% ~ 5%`） | 低（常规大模型算子仅`3% ~ 8%`，极碎高频小算子场景约`10%`） |
 
-对于自建智算集群研发团队而言，**绝不往`Ubuntu 26.04 LTS`生产内核塞入非官方闭源私有模块**是一条稳定性铁律，`HAMi`因此成为通用`PCIe`与国产异构切卡池的事实标准底座。
+对于自建智算集群研发团队而言，**尽量避免向`Ubuntu 26.04 LTS`生产内核注入非官方闭源私有模块**是保障宿主机稳定性的常见工程共识；在通用`PCIe`与国产异构切卡池场景中，`HAMi`也因此成为社区中广泛采用的开源虚拟化方案之一。
 
 ## HAMi四组件协同架构与全链路流程
 
@@ -64,11 +64,11 @@ last_update:
 
 ## HAMi-core：劫持Driver API而非Runtime
 
-![HAMi-core锁死libcuda.so.1唯一动态库咽喉防止静态cudart绕过、接管198个CUDA驱动符号构建动态函数表、显存守门、视图欺骗与令牌桶节流四大支柱](<assets/HAMi软切卡原理与实践：CUDA驱动劫持、四组件协同与MB级切卡落地/image-2.webp>)
+![HAMi-core拦截libcuda.so.1驱动动态库入口防止静态cudart绕过、接管198个CUDA驱动符号构建动态函数表、显存守门、视图欺骗与令牌桶节流四大支柱](<assets/HAMi软切卡原理与实践：CUDA驱动劫持、四组件协同与MB级切卡落地/image-2.webp>)
 
 初次审视用户态劫持方案时，一个最关键的底层追问是：“`PyTorch`或推理引擎常常把`CUDA Runtime`（`libcudart`）静态编译进二进制产物里；如果业务镜像不走动态库`libcudart.so`，`LD_PRELOAD`岂不是彻底失效被绕过了？”
 
-这正是`HAMi-core`架构最精妙的设计：**它拦截的根本不是上层易被静态打包绕过的`CUDA Runtime API`（如`cudaMalloc`），而是任何容器访问宿主机内核驱动都绝无可能绕开的唯一动态库咽喉——`CUDA Driver API`（`libcuda.so.1`）与管理库`NVML`（`libnvidia-ml.so.1`）**！
+这正是`HAMi-core`架构的关键设计：**它并未拦截上层易被静态打包绕过的`CUDA Runtime API`（如`cudaMalloc`），而是直接拦截容器访问宿主机内核驱动必经的用户态驱动动态库入口——`CUDA Driver API`（`libcuda.so.1`）与管理库`NVML`（`libnvidia-ml.so.1`）**。
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 450, "nodeSpacing": 16, "rankSpacing": 36, "padding": 14}}}%%
@@ -78,11 +78,11 @@ flowchart LR
     Hook -.->|"超出 gpumem 硬红线"| Deny["用户态当场拦截返回错误<br/>CUDA_ERROR_OUT_OF_MEMORY<br/>同卡邻居容器零感知零波及"]
 ```
 
-深入`HAMi-core`源码可见，它在完整接管的`198`个`CUDA Driver API`符号中，重点围绕**四大控制支柱**构筑了严密的软隔离沙盒：
+深入`HAMi-core`源码可见，它在完整接管的`198`个`CUDA Driver API`符号中，重点围绕**四大控制支柱**构筑了细粒度的软隔离机制：
 
 | 核心控制支柱 | 重点劫持的`CUDA Driver / NVML`函数 | 底层虚拟化隔离与视图伪装机理 |
 | :--- | :--- | :--- |
-| **动态函数表防逃逸** | **`cuGetProcAddress` / `cuGetProcAddress_v2`** | 自`CUDA 11.3+`起，上层`cudart`改用该接口在运行期动态查询底层驱动函数地址而非传统`dlsym`；率先接管该入口并将返回指针替换为`HAMi`包装函数，才能确保后续`API`无一漏网 |
+| **动态函数表防逃逸** | **`cuGetProcAddress` / `cuGetProcAddress_v2`** | 自`CUDA 11.3+`起，上层`cudart`改用该接口在运行期动态查询底层驱动函数地址而非传统`dlsym`；率先接管该入口并将返回指针替换为`HAMi`包装函数，才能覆盖后续动态查询调用的底层`API` |
 | **显存硬限额守门员** | **`cuMemAlloc_v2` / `cuMemAllocAsync` / `cuMemCreate`** | 涵盖常规分配、流异步分配与虚拟内存映射（如`vLLM`分页缓存底层调用）；分配前在容器专属共享内存账本校验`已用 + 本次申请 <= LIMIT`，超限无需进内核当场返回`OOM` |
 | **容器内显存视图欺骗** | **`cuDeviceTotalMem_v2` / `cuMemGetInfo_v2` / `nvmlDeviceGetMemoryInfo`** | 将框架与容器内`nvidia-smi`查询到的设备总显存直接改写为申请配额（如将物理`48 GiB`伪装成`6000 MiB`），令`PyTorch`缓存分配器与`vLLM`显存池按虚拟容量精准初始化，避免一启动就按整卡预占报错！ |
 | **`SM`算力动态软节流** | **`cuLaunchKernel` / `cuLaunchCooperativeKernel`** | 基于滑动时间窗口令牌桶联合监控算子发射速率与`NVML`实时硬件利用率；当容器瞬时算力冲破`gpucores`（如`30%`）配额时，注入微秒级休眠平滑推迟后续`Kernel`入队 |
@@ -95,7 +95,7 @@ flowchart LR
 
 ![双设备插件分池互斥标签隔离、Helm对齐Kubernetes v1.35部署HAMi及48GB L40S节点申请6000MiB显存视图伪装与PyTorch越界OOM硬拦截实测](<assets/HAMi软切卡原理与实践：CUDA驱动劫持、四组件协同与MB级切卡落地/image-3.webp>)
 
-在千卡生产集群引入`HAMi`时，必须严守一条**设备插件互斥铁律**：**同一台物理计算节点上，绝对禁止官方`nvidia-device-plugin`与`hami-device-plugin`同时抢管同一批显卡**！标准生产架构是用节点标签清晰切分资源池边界：主力八卡`SXM`训练池与硬件`MIG`池保留`GPU Operator`原生插件管理；需要细粒度软切分的通用`PCIe`节点池（如`gpu-pcie-vgpu-01`）则显式关闭官方`Device Plugin`，打上`gpu=on`标签交由`HAMi`独占接管。
+在千卡生产集群引入`HAMi`时，必须遵守**设备插件互斥原则**：**同一台物理计算节点上，应禁止官方`nvidia-device-plugin`与`hami-device-plugin`同时纳管同一批显卡**，以避免资源重复上报与分配冲突。常见的生产做法是通过节点标签清晰切分资源池边界：整卡训练的八卡`SXM`节点池与硬件`MIG`节点池保留`GPU Operator`原生插件管理；需要细粒度软切分的通用`PCIe`节点池（如`gpu-pcie-vgpu-01`）则显式关闭官方`Device Plugin`，打上`gpu=on`标签交由`HAMi`统一接管。
 
 ### 隔离PCIe切卡节点池并通过Helm部署HAMi
 
@@ -130,7 +130,7 @@ kubectl get pods -n hami-system -o wide
 | 配置位置与键名 | 示例填写值 | 参数语义与生产用途 |
 | :--- | :---: | :--- |
 | `limits: nvidia.com/gpu` | `1` | 申请挂载的虚拟`vGPU`卡槽数量（填`1`即切分`1`张物理卡上的`1`个虚拟实例） |
-| `limits: nvidia.com/gpumem` | `6000` | 按绝对值硬性限制单虚拟卡显存上限（单位`MiB`，支持任意正整数细粒度指定） |
+| `limits: nvidia.com/gpumem` | `6000` | 按指定容量硬性限制单虚拟卡显存上限（单位`MiB`，支持任意正整数细粒度指定） |
 | `limits: nvidia.com/gpumem-percentage` | `25` | 按物理卡总显存百分比分配硬上限（`1 ~ 100`，与`gpumem`二选一） |
 | `limits: nvidia.com/gpucores` | `30` | 限制单虚拟卡可使用的`SM`核心算力上限百分比（`1 ~ 100`） |
 | `annotations: nvidia.com/use-gputype` | `"NVIDIA-L40S"` | 在混插多种`PCIe`卡型的资源池中定向指定匹配的物理显卡型号（反之可用`nouse-gputype`排除） |
@@ -186,9 +186,9 @@ spec:
 
 ## 总结
 
-作为填补非`MIG`加速卡细粒度池化空白的核心开源底座，`CNCF HAMi`在生产落地中需牢牢把握三大关键脉络：
+在不支持硬件`MIG`的加速卡细粒度池化场景下，`CNCF HAMi`提供了一种纯用户态的开源实现方案，生产落地中需重点关注以下三项要点：
 
-1. **坚守用户态拦截路线护航宿主机稳定**：弃用侵入`Linux`内核的私有闭源模块，通过`LD_PRELOAD`加载`libvgpu.so`精准卡住`cuGetProcAddress_v2`、`cuMemAlloc_v2`与`cuLaunchKernel`等`CUDA Driver API`咽喉，在`L40S / L4 PCIe`与国产`NPU`上安全兑现`MB`级显存硬隔离与视图伪装。
+1. **采用用户态拦截路线保障宿主机稳定**：避开侵入`Linux`内核的私有闭源模块，通过`LD_PRELOAD`加载`libvgpu.so`精准拦截`cuGetProcAddress_v2`、`cuMemAlloc_v2`与`cuLaunchKernel`等`CUDA Driver API`入口，在`L40S / L4 PCIe`与国产`NPU`上实现`MB`级显存硬隔离与视图伪装。
 2. **善用调度扩展器的双层装箱与打散能力**：利用`hami-scheduler`维护的单卡剩余显存/算力实时账本，为开发调试配置`binpack`紧塞碎卡留出整卡，为在线切卡推理配置`spread`错开物理卡保障显存带宽。
 3. **严格执行设备插件分池互斥纳管**：在启用`HAMi`的节点池上显式设置`nvidia.com/gpu.deploy.device-plugin=false`，避免双设备插件争抢注册引发资源账本混乱。
 

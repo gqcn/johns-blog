@@ -30,7 +30,7 @@ last_update:
 
 ## 千卡大镜像冷启动风暴
 
-![千卡集群128节点并发拉取30GB大模型镜像引发3.84TB带宽挤兑与单核解压阻塞的物理账本及模型权重严禁打入镜像铁律](<assets/大模型容器镜像与极速分发实战：OCI对比SIF、Dragonfly与按需懒加载/image.webp>)
+![千卡集群128节点并发拉取30GB大模型镜像引发3.84TB带宽挤兑与单核解压阻塞的物理账本及模型权重严禁打入镜像规范](<assets/大模型容器镜像与极速分发实战：OCI对比SIF、Dragonfly与按需懒加载/image.webp>)
 
 在前面的文章中完成千卡`Kubernetes`集群调优与异构硬件纳管之后，算力底座终于迎来了第一场真实的千卡大模型分布式训练大考。然而很多平台团队满怀信心地投递出第一个`128`节点、`1,024`卡训练任务时，却眼睁睁看着全场`128`个`Pod`死死卡在`ContainerCreating`状态长达**`20 ~ 35`分钟**，甚至直接报出`rpc error: context deadline exceeded`拉取超时失败！
 
@@ -40,7 +40,7 @@ last_update:
 - **成组并发触发瞬时数`TB`“一打百”洪峰**：千卡同步训练要求`128`台节点全部就绪才能开始第一步迭代。当`128`台尚未缓存新镜像的节点在同一秒钟向中心镜像仓库拉取`30 GB`镜像时，瞬时总下发数据量高达**`128 × 30 GB = 3.84 TB`**！哪怕镜像仓库服务器插了双口`100GbE`网卡（极限出口约`22 GB/s`），光是排队挤过仓库网卡就要硬扛近`3`分钟，更别提后端存储读并发被打满；
 - **单核`gzip`串行解压成为隐形拖油瓶**：即便网络传完了`30 GB`的`.tar.gz`压缩层，传统容器运行时在宿主机上默认采用单线程解压归档包并逐文件写入`OverlayFS`目录树，光解压这一步又要白白耗掉**`5 ~ 8`分钟**。
 
-:::warning 大模型镜像构建第一铁律：严禁把百GB模型权重打进容器镜像！
+:::warning 大模型镜像构建核心规范：严禁把百GB模型权重打进容器镜像！
 在治理镜像拉取之前，必须先在平台规范层立下红线：**容器镜像只允许封装代码、编译器与运行时依赖库（控制在`30 GB`量级以内）；动辄`140 GB ~ 700 GB`的模型权重（`.safetensors`）与训练数据集，必须存放在后端并行文件系统或对象存储缓存池中通过存储卷挂载读取**！把百`GB`权重塞进`Dockerfile`不仅会让镜像构建直接写爆磁盘，更会让每次改一行代码都重传上百`GB`层文件。
 :::
 
@@ -84,7 +84,7 @@ apptainer exec --nv ./cuda_2604.sif nvidia-smi -L
 
 ### 三大镜像格式横向对比与选型
 
-将三大容器镜像格式并排对比，技术代差一目了然：
+将三大容器镜像格式并排对比，技术特点与适用边界一目了然：
 
 | 对比维度 | 超算`Apptainer SIF` | 标准`OCI`分层镜像（`Gzip/Zstd`） | 云原生`Nydus RAFS`懒加载镜像 |
 | :---: | :--- | :--- | :--- |
@@ -100,7 +100,7 @@ apptainer exec --nv ./cuda_2604.sif nvidia-smi -L
 
 ## 镜像分发与懒加载架构
 
-![Harbor中心源联动Dragonfly树状P2P与Nydus懒加载的三级分发架构及锁死bond0带内网口与本地NVMe缓存池双硬件隔离铁律](<assets/大模型容器镜像与极速分发实战：OCI对比SIF、Dragonfly与按需懒加载/image-3.webp>)
+![Harbor中心源联动Dragonfly树状P2P与Nydus懒加载的三级分发架构及锁死bond0带内网口与本地NVMe缓存池双硬件隔离原则](<assets/大模型容器镜像与极速分发实战：OCI对比SIF、Dragonfly与按需懒加载/image-3.webp>)
 
 选定了镜像格式，下一步还要同步解决软件侧的“百台节点从哪儿拿数据块才不会挤爆源站”与硬件侧的“突发镜像大象流走哪张网卡、落哪块盘”两大架构问题。
 
@@ -117,15 +117,15 @@ flowchart LR
     Tree ==>|"本地回环喂数"| Runtime["containerd 2.x<br/>+ Nydus 按需挂载秒启动"]
 ```
 
-1. **第一级：高可用中心仓库（`Harbor HA` + 对象存储后端）**——摒弃单机本地盘仓库，部署多副本无状态`Harbor Core / Registry`，底层镜像层直接落入我们在存储篇建设的`S3 / XSKY XEOS`高吞吐对象存储池，承担镜像构建推送、漏洞扫描与跨机房复制的唯一权威源（`Source of Truth`）。
+1. **第一级：高可用中心仓库（`Harbor HA` + 对象存储后端）**——摒弃单机本地盘仓库，部署多副本无状态`Harbor Core / Registry`，底层镜像层直接落入我们在存储篇建设的`S3 / XSKY XEOS`高吞吐对象存储池，承担镜像构建推送、漏洞扫描与跨机房复制的统一权威源（`Source of Truth`）。
 2. **第二级：树状对等分发网络（`CNCF Dragonfly v2`）**——引入云原生毕业级`P2P`分发引擎`Dragonfly`。当`128`台计算节点同时请求同一份`30 GB`镜像时，中心`Scheduler`只指令`2 ~ 4`台专用高带宽**种子节点（`Seed Peer`）**去`Harbor`回源拉取一次，并把文件切碎成数千个`Piece`分片；其余`128`台计算节点上轻量常驻的**`Rust`版`Dfdaemon`代理**则在`Scheduler`调度下互为父子节点横向对传分片——**机器越多，集群内部聚合转发带宽反而越大**，中心`Harbor`负载骤降`95%`以上！
-3. **第三级：`Dragonfly P2P` + 用户无感`Nydus`懒加载终极合体**——标准`OCI`镜像走`Dragonfly P2P`加速全量拉取，核心高频训推大镜像由`Harbor`仓库侧的`Acceleration Service`事件驱动异步转换为`Nydus`格式并写入`OCI 1.1 Referrer`，同时把计算节点`nydusd`后端指向本机`Dragonfly`端口（`127.0.0.1:4001`）；算法团队推镜像不改习惯、写`YAML`不改`Tag`，一举实现**“构建部署零感知 + 源站不崩 + 内网`P2P`线速 + 容器`8`秒内冷启动”**！
+3. **第三级：`Dragonfly P2P` + 用户无感`Nydus`懒加载联合加速**——标准`OCI`镜像走`Dragonfly P2P`加速全量拉取，核心高频训推大镜像由`Harbor`仓库侧的`Acceleration Service`事件驱动异步转换为`Nydus`格式并写入`OCI 1.1 Referrer`，同时把计算节点`nydusd`后端指向本机`Dragonfly`端口（`127.0.0.1:4001`）；算法团队推镜像不改习惯、写`YAML`不改`Tag`，即可实现**“构建部署无感知 + 源站低压力 + 内网`P2P`线速 + 容器`8`秒内冷启动”**。
 
-### 硬件平面铁律：bond0高速网与NVMe缓存
+### 硬件平面约束：bond0高速网与NVMe缓存
 
 在千卡机房落地`Dragonfly P2P`时，有两条极易被纯软件教程忽略的硬件红线——**网络平面物理隔离**与**缓存目录落盘选位**。
 
-**第一条铁律：网络平面锁死`bond0`，严禁串入`rail0 ~ rail7`参数计算网**。百台节点`P2P`互传数`TB`镜像是典型的突发大象流，必须严格约束在带内业务与管理网`bond0`上，绝不允许溜进参数专网干扰隔壁正在跑的梯度同步。对于初次接触千卡裸金属四网隔离的读者，这两个在[千卡RDMA网络软件配置与运维实战](/ai/thousand-gpu-cluster/rdma-software-configuration-qos-and-subnet-ops-practice)中固化的宿主机网口含义与边界如下：
+**第一条红线：网络平面锁死`bond0`，严禁串入`rail0 ~ rail7`参数计算网**。百台节点`P2P`互传数`TB`镜像是典型的突发大象流，必须严格约束在带内业务与管理网`bond0`上，绝不允许溜进参数专网干扰隔壁正在跑的梯度同步。对于初次接触千卡裸金属四网隔离的读者，这两个在[千卡RDMA网络软件配置与运维实战](/ai/thousand-gpu-cluster/rdma-software-configuration-qos-and-subnet-ops-practice)中固化的宿主机网口含义与边界如下：
 
 | 宿主机网口名 | 物理硬件与命名来源 | 网段规划与路由特征 | 承载业务与`P2P`准入边界 |
 | :--- | :--- | :--- | :--- |
@@ -134,7 +134,7 @@ flowchart LR
 
 ![承载千卡节点带内业务管理与Dragonfly P2P镜像分发的双口100GbE NVIDIA ConnectX-6 Dx OCP NIC 3.0网卡实物：板载双QSFP28高速光口笼与大面积被动散热齿片，与后窗参数RDMA网卡物理隔离](<assets/大模型容器镜像与极速分发实战：OCI对比SIF、Dragonfly与按需懒加载/image-2.webp>)
 
-**第二条铁律：分片缓存目录必须落入本地高速`NVMe`池**。无论是专用`Seed Peer`还是计算节点上的`Dfdaemon`与`Nydus`缓存，每分钟都在高并发随机读写数千个数据块，必须挂载到前置仓`NVMe RAID 0`高速池（`/mnt/nvme_scratch`）中以吃满数百万级`IOPS`：
+**第二条红线：分片缓存目录必须落入本地高速`NVMe`池**。无论是专用`Seed Peer`还是计算节点上的`Dfdaemon`与`Nydus`缓存，每分钟都在高并发随机读写数千个数据块，必须挂载到前置仓`NVMe RAID 0`高速池（`/mnt/nvme_scratch`）中以吃满数百万级`IOPS`：
 
 ![为Dragonfly种子节点与计算节点镜像块缓存提供高吞吐底座的前置16盘位企业级U.2 NVMe全闪存储仓实拍](<../../200-二、单机基石：算力芯片、主机拓扑与底层通信栈/200- 2.2 八卡主机拓扑、GPUDirect与NCCL/assets/GPUDirect零拷贝通信详解：P2P直通、RDMA显存直通与GDS直通/image-3.webp>)
 
@@ -158,7 +158,7 @@ df -hT /mnt/nvme_scratch
 
 ![Helm部署Dragonfly种子池与Rust客户端、containerd 2.x免重启hosts.toml本地回环透明劫持及运行期双端口防串轨流量核验](<assets/大模型容器镜像与极速分发实战：OCI对比SIF、Dragonfly与按需懒加载/image-4.webp>)
 
-明确了架构边界与硬件铁律后，我们先落地第一阶段加速链路：依托企业内网已就绪的高可用镜像仓库`https://harbor.ai.internal`（证书已分发至各节点信任库），先在集群侧部署`Dragonfly P2P`分发集群与`NVMe`种子池，再在计算节点侧配置`containerd 2.x`透明劫持拉取流量。
+明确了架构边界与硬件红线后，我们先落地第一阶段加速链路：依托企业内网已就绪的高可用镜像仓库`https://harbor.ai.internal`（证书已分发至各节点信任库），先在集群侧部署`Dragonfly P2P`分发集群与`NVMe`种子池，再在计算节点侧配置`containerd 2.x`透明劫持拉取流量。
 
 ### 集群侧部署：Helm拉起Dragonfly与种子池
 
@@ -266,7 +266,7 @@ sudo ss -tanp | grep -E ':(4000|4001)\b'
 
 落地`Nydus`懒加载时，很多智算平台团队都会遇到一个最现实的推行障碍：**算法团队往往没有统一的`CI`镜像编译流水线**——大家习惯直接在各自的开发机或容器里`docker build`、`docker commit`并`docker push`。如果强行要求每个人在本地安装`nydusify`手动转换格式，再去修改训练`YAML`把镜像名改成`-nydus`后缀，不仅协作成本极高，还会造成同一版本维护两份镜像名的人为混乱。
 
-要做到**构建侧与部署侧对用户双双无感知**，生产上的标准解法是把格式转换从“构建侧（`CI`）”后移到**镜像仓库侧（`Harbor v2.9+` + `Harbor Acceleration Service`）**，再配合节点侧的**运行时自动发现升级**：
+要做到**构建侧与部署侧对用户双双无感知**，工程上常见的解耦做法是把格式转换从“构建侧（`CI`）”后移到**镜像仓库侧（`Harbor v2.9+` + `Harbor Acceleration Service`）**，再配合节点侧的**运行时自动发现升级**：
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 420, "nodeSpacing": 18, "rankSpacing": 28, "padding": 14, "subGraphTitleMargin": {"top": 10, "bottom": 16}}}}%%
@@ -358,11 +358,11 @@ nydusify convert \
 
 | 无感衔接方案 | 仓库侧配置要点 | 集群/节点侧配置要点 | 适用前提与生产选型建议 |
 | :--- | :--- | :--- | :--- |
-| **`OCI 1.1 Referrer`运行时自动升级（推荐）** | `acceld`开启`with_referrer: "true"` | `nydus-snapshotter`开启`enable_referrer_detect = true` | 需`Harbor v2.9+`；**原镜像`Digest`零修改、免写额外`K8s`准入组件**，转换未完静默回退原`OCI` |
+| **`OCI 1.1 Referrer`运行时自动升级** | `acceld`开启`with_referrer: "true"` | `nydus-snapshotter`开启`enable_referrer_detect = true` | 需`Harbor v2.9+`；**原镜像`Digest`零修改、免写额外`K8s`准入组件**，转换未完静默回退原`OCI` |
 | **`K8s Mutating Webhook`动态改写** | `acceld`配置`tag_suffix: -nydus` | 集群部署轻量准入控制器校验`-nydus`是否就绪 | **兼容低于`v2.9`的老版`Harbor`**；加速制品就绪时静默改写`Pod`镜像名，否则直接放行原`Tag` |
 | **`OCI Index`多格式合并** | `acceld`开启`merge_manifest: "true"` | `nydus-snapshotter`开启`enable_index_detect = true` | 通用所有标准`OCI`仓库且单清单闭环，但**会变更原`Tag`的`Index Digest`**，慎用于`@sha256`强锁定场景 |
 
-下面以**推荐的`Harbor v2.9+`原生`OCI 1.1 Referrer`无感升级方案**为例，在`Ubuntu 26.04 LTS`计算节点部署`nydus-snapshotter`（含`containerd-nydus-grpc`与`nydusd`二进制包），将`nydusd`数据块后端指向本机`Dragonfly`代理`127.0.0.1:4001`，并开启运行时自动探测与私有仓库鉴权：
+下面以**适配`Harbor v2.9+`的原生`OCI 1.1 Referrer`无感升级方案**为例，在`Ubuntu 26.04 LTS`计算节点部署`nydus-snapshotter`（含`containerd-nydus-grpc`与`nydusd`二进制包），将`nydusd`数据块后端指向本机`Dragonfly`代理`127.0.0.1:4001`，并开启运行时自动探测与私有仓库鉴权：
 
 ```bash
 # 1. 创建本地 NVMe 上的 Nydus 块缓存目录，并编写对接本机 Dragonfly 4001 端口的 nydusd 配置
@@ -456,7 +456,7 @@ EOF
 
 ### 集群侧验收：百机并发冷启动实测对比
 
-全链路就绪后，用户提交训练`YAML`时**依然直接填写原始标准`OCI`镜像名`harbor.ai.internal/ai-base/pytorch:2.7-cuda13.3-ubuntu26.04`（原体积`32 GB`，无需手动加`-nydus`后缀）**。一次性并发拉起`128`个训练`Pod`时，对比优化前后的实测效果堪称震撼：
+全链路就绪后，用户提交训练`YAML`时**依然直接填写原始标准`OCI`镜像名`harbor.ai.internal/ai-base/pytorch:2.7-cuda13.3-ubuntu26.04`（原体积`32 GB`，无需手动加`-nydus`后缀）**。一次性并发拉起`128`个训练`Pod`时，优化前后的实测数据对比如下：
 
 | 镜像分发演进阶段 | `128`节点并发拉起`32 GB`镜像冷启动耗时 | 中心`Harbor`峰值出口带宽压力 |
 | :---: | :---: | :---: |

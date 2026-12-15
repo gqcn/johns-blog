@@ -121,22 +121,22 @@ flowchart LR
 
 ## 三大主流推理引擎架构对比
 
-![三大主流推理引擎架构深度对比与平台选型基线：vLLM、SGLang双主力无状态运行时与TensorRT-LLM静态编译对照及场景分流](<assets/大模型推理引擎核心原理与调优：连续批处理、PagedAttention与量化加速/image-2.webp>)
+![三大主流推理引擎架构对比与平台选型参考：vLLM、SGLang无状态运行时与TensorRT-LLM静态编译特性对照及场景分流](<assets/大模型推理引擎核心原理与调优：连续批处理、PagedAttention与量化加速/image-2.webp>)
 
 在大仓推理模块（`apps/backend/internal/service/inference`）构建标准化运行时目录时，业界主要由**[`vLLM`](https://github.com/vllm-project/vllm)**、**[`SGLang`](https://github.com/sgl-project/sglang)**与**[`TensorRT-LLM`](https://github.com/NVIDIA/TensorRT-LLM)**三足鼎立，各自具备鲜明的架构特点与适用边界：
 
 | 评估维度 | **[`vLLM`](https://github.com/vllm-project/vllm)** | **[`SGLang`](https://github.com/sgl-project/sglang)** | **[`TensorRT-LLM`](https://github.com/NVIDIA/TensorRT-LLM)** |
 | :---: | :--- | :--- | :--- |
-| **核心架构优势** | 首创`PagedAttention`与`V1`异步流水线架构，新模型首日适配最快、异构芯片兼容性最广 | 首创`RadixAttention`前缀树、零开销`CPU`重叠调度器与高性能结构化`JSON`约束解码，原生`MoE`极强 | 静态图提前编译（`AOT`）深度融合自定义`CUDA Kernel`，压榨同代硬件极致吞吐上限 |
-| **前缀与复杂流表现** | 链式哈希块缓存（`APC`），极其适合常规多轮对话与标准`API`服务 | **基数树多分支共享最佳**，极其适合多轮`Agent`工具循环、树搜索与`DeepSeek`等`MoE`模型 | 支持上下文块复用，但动态多分支灵活性弱于前两者 |
+| **核心架构优势** | 首创`PagedAttention`与`V1`异步流水线架构，新模型适配响应快、异构芯片生态兼容性广 | 首创`RadixAttention`前缀树、零开销`CPU`重叠调度器与高性能结构化`JSON`约束解码，对原生`MoE`架构优化深入 | 静态图提前编译（`AOT`）深度融合自定义`CUDA Kernel`，在同代硬件上可充分释放静态图吞吐潜力 |
+| **前缀与复杂流表现** | 链式哈希块缓存（`APC`），适合常规多轮对话与标准`API`服务 | **基数树多分支共享效率高**，适合多轮`Agent`工具循环、树搜索与`DeepSeek`等`MoE`模型 | 支持上下文块复用，但在动态多分支场景下灵活性弱于前两者 |
 | **工程运维门槛** | **极低**（开箱直读[`Safetensors`](https://github.com/safetensors/safetensors)权重启动） | **低**（与`vLLM`同样直读标准权重，兼容`OpenAI API`） | **高**（需绑定驱动、架构与最大长度预先离线编译`Engine`制品） |
-| **平台选型与适用定位** | **平台主力默认无状态运行时（通用基座与多资源池统一底座）** | **平台并列主力无状态运行时（高频`Agent`、严苛`JSON`与大型`MoE`首选）** | 硬件与版本强耦合且离线编译重，平台默认不纳入标准无状态运行时目录（仅作静态编译对照） |
+| **适用场景与选型定位** | **通用型无状态运行时方案**（适合多模型快速上线、常规对话与异构资源池统一承载） | **高复用与`MoE`无状态运行时方案**（适合多轮`Agent`、结构化`JSON`输出与大型`MoE`模型） | 离线编译链路较重且与硬件版本强耦合，更适合模型规格固定、追求稳态延迟的同构专池（标准无状态目录通常仅作对照） |
 
 ## 无状态推理部署实战
 
 ![纯无状态本地NVMe CAS缓存加载架构与生产级调优避坑：Model-Fetcher十六路并发拉取、vLLM关键调优参数及CUDA Graph与SSE优雅排水护栏](<assets/大模型推理引擎核心原理与调优：连续批处理、PagedAttention与量化加速/image-3.webp>)
 
-在平台工程落地上，必须严格贯彻[资产平台底层存储编排与大制品加速研发](/ai/thousand-gpu-cluster/unified-asset-registry-csi-multipart-upload-and-image-commit)确立的铁律：**在线推理服务一律设计为纯无状态工作负载（`Stateless`），严禁挂载`XSKY MeshFS`等任何跨节点高速共享网盘**！
+在平台工程落地上，应遵循[资产平台底层存储编排与大制品加速研发](/ai/thousand-gpu-cluster/unified-asset-registry-csi-multipart-upload-and-image-commit)确立的存储解耦原则：**将在线推理服务设计为纯无状态工作负载（`Stateless`），不挂载`XSKY MeshFS`等跨节点高速共享网盘，以隔离训练侧存储故障域并规避并发扩容时的元数据抖动**。
 
 ### 节点本地CAS缓存与无状态加载架构
 
@@ -270,8 +270,8 @@ kubectl exec -n ws-infer-prod deploy/qwen25-72b-fp8-infer -- \
 吃透现代推理引擎内核机理并建立无状态标准化交付基线，是构建高弹性在线推理平台的第一块基石：
 
 1. **顺应双阶段物理规律组合四大加速杠杆**：用连续批处理与分块预填充摊薄`Decode`权重读取并隔离长提示词阻塞，用`PagedAttention`与`APC / RadixAttention`消灭显存碎片与重复`Prefill`计算，再借`FP8`量化与投机采样突破显存带宽天花板。
-2. **收敛平台标准化无状态双引擎底座**：摒弃高耦合的离线静态编译链路，以生态最全的[`vLLM`](https://github.com/vllm-project/vllm)与兼具基数树缓存及`MoE`优势的[`SGLang`](https://github.com/sgl-project/sglang)共同组成平台标准无状态推理运行时目录，按通用对话、多轮`Agent`与结构化输出场景按需匹配。
-3. **坚守无共享网盘挂载的纯无状态服务架构**：依托`InitContainer`从`XSKY XEOS`高并发分片拉取加宿主机本地`NVMe CAS`只读缓存，彻底隔离`XSKY MeshFS`训练存储故障域，配合合理的`startupProbe`与优雅排水钩子实现秒级弹性交付。
+2. **按业务场景组合无状态推理引擎目录**：在需要多模型敏捷上线与跨资源池弹性调度的场景下，可将模型生态覆盖广的[`vLLM`](https://github.com/vllm-project/vllm)与具备基数树缓存及`MoE`优化特性的[`SGLang`](https://github.com/sgl-project/sglang)纳入标准无状态推理运行时目录，按通用对话、多轮`Agent`与结构化输出需求灵活匹配；静态图编译方案则更适合硬件与模型规格长期固定的同构专池。
+3. **坚守无共享网盘挂载的纯无状态服务架构**：依托`InitContainer`从`XSKY XEOS`高并发分片拉取加宿主机本地`NVMe CAS`只读缓存，隔离`XSKY MeshFS`训练存储故障域，配合合理的`startupProbe`与优雅排水钩子实现平稳可靠的弹性交付。
 
 ## 参考资料
 
