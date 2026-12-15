@@ -452,14 +452,14 @@
             {
               "id": "a5-5-3",
               "title": "50 | 同步预训练与微调：VolcanoJob编排、5D显存预检与统一作业注入",
-              "summary": "纵向贯通SPMD同步预训练与SFT微调全链路：权衡原生VolcanoJob与Kubeflow Trainer v2在控制面收口、CRD复杂度及抢占止损上的边界，拆解多机Rank三级映射与两阶段双平面通信，前置嵌入5D显存拓扑预检门禁，并基于单同构worker任务+env/svc插件落地五道安全通信基线注入。",
+              "summary": "按SPMD同构范式纵向贯通预训练、SFT/LoRA微调与DPO/RM离线后训练全链路：权衡原生VolcanoJob与Kubeflow Trainer v2在控制面收口、CRD复杂度及抢占止损上的边界，拆解多机Rank三级映射与两阶段双平面通信，前置嵌入5D显存拓扑预检门禁，并基于单同构worker任务+env/svc插件落地五道安全通信基线注入。",
               "href": "/ai/thousand-gpu-cluster/spmd-pretraining-and-sft-kubeflow-trainer-vram-precheck",
               "featured": true
             },
             {
               "id": "a5-5-4",
               "title": "51 | 强化学习异构后训练：KubeRay成组编排、混合引擎与Verifier协同",
-              "summary": "针对GRPO/PPO/RLVR多角色异构特征，对比同卡分时混合引擎（verl）与跨池分离编排模式，基于KubeRay联动Volcano落地无卡Head原子成组防死锁、Sleep Mode与NCCL权重在线热同步、长思维链拖尾治理及外置安全沙箱Verifier协同。",
+              "summary": "针对GRPO/PPO/RLVR在线强化学习MPMD多角色异构特征，对比同卡分时混合引擎（verl）与跨池分离编排模式，基于KubeRay联动Volcano落地无卡Head原子成组防死锁、Sleep Mode与NCCL权重在线热同步、长思维链拖尾治理及外置安全沙箱Verifier协同。",
               "href": "/ai/thousand-gpu-cluster/rlhf-post-training-kuberay-hybrid-engine-and-verifier",
               "featured": true
             },

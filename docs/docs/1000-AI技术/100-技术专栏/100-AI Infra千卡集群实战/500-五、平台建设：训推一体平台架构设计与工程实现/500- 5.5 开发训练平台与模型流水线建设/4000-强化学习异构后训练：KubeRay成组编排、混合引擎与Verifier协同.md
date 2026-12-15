@@ -25,36 +25,49 @@ last_update:
   date: "2026-12-15"
 ---
 
-## 后训练异构痛点与两种编排范式
+## 强化学习后训练痛点与编排范式
 
 ![强化学习后训练四类异构计算角色分化、三大生产事故与同卡分时混合引擎及跨池解耦分离编排横向对比](<assets/强化学习异构后训练：KubeRay成组编排、混合引擎与Verifier协同/image.webp>)
 
-在上一篇通过原生`VolcanoJob`完成基座预训练与监督微调（`SFT`）后，大模型若要在复杂代码工程、数理逻辑推演与智能体长程规划中展现深度思考能力，必须进入**强化学习后训练对齐阶段（涵盖经典`PPO`、无需独立价值网络的[`GRPO`](https://arxiv.org/abs/2402.03300)以及基于确定性规则/沙箱判分的可验证奖励强化学习`RLVR`）**。
+沿着平台按**分布式计算图范式**划分底座的思路，监督微调（`SFT`，`Supervised Fine-Tuning`，通过高质量示范问答微调基座模型以习得基础指令遵循能力，含`LoRA`微调）、离线偏好优化（`DPO / ORPO / KTO`）与奖励模型（`RM`）训练等离线后训练任务因同属`SPMD`范式，已在上一篇统一由原生`VolcanoJob`承接。当大模型需要在复杂代码工程、数理逻辑推演与智能体长程规划中展现深度思考能力时，则需进入带在线轨迹采样与实时反馈闭环的**在线强化学习后训练阶段**——此类负载打破了同构锁步假设，在平台建设中通常抽象为独立的`MPMD`异构训练底座。在拆解底层编排之前，先厘清该阶段最常出现的四类核心算法与范式：
+
+- **`RLHF`（`Reinforcement Learning from Human Feedback`，基于人类反馈的强化学习）**：先依据人类偏好标注训练独立的奖励模型充当裁判，再由裁判对大模型生成的回答实时打分并驱动参数优化，是通用对话与安全偏好对齐的经典范式；
+- **`PPO`（`Proximal Policy Optimization`，近端策略优化）**：`RLHF`中最具代表性的策略梯度强化学习算法，核心机理是通过裁剪新旧策略输出概率的比值来限制单步更新幅度，避免模型参数剧烈震荡导致训练崩塌；落地大模型后训练时通常需同时维护策略（`Actor`）、参考（`Reference`）、奖励（`Reward`）与价值（`Critic`）四个模型角色；
+- **[`GRPO`](https://arxiv.org/abs/2402.03300)（`Group Relative Policy Optimization`，组相对策略优化）**：由`DeepSeekMath`提出，直接省略了显存开销与主模型相当的独立`Critic`价值网络，改为对同一道题并发采样生成一组（`G`条）候选回答，以组内得分的相对高低计算优势值（`Advantage`）来指导策略更新，大幅降低显存占用并十分契合复杂推理训练；
+- **`RLVR`（`Reinforcement Learning with Verifiable Rewards`，可验证奖励强化学习）**：面向数学推导、代码编写等具备客观对错标准的任务，不再依赖主观神经网络裁判估分，而是通过数学符号规则校验或代码单元测试沙箱等确定性验证器（`Verifier`）自动判分并回传精确奖励，实践中常与`GRPO`等算法协同激发长思维链自我验算能力。
 
 ### 多角色异构负载分化与三大生产痛点
 
-与所有节点锁步执行同一份前反向计算图的`SPMD`同步训练截然不同，强化学习后训练天然属于**多角色异构协同（`MPMD / Actor`范式）**——单次迭代步内部同时交织着计算访存特征迥异的四类工作负载：
+与所有节点锁步执行同一份前反向计算图的`SPMD`（`Single Program, Multiple Data`，单程序多数据）同步训练截然不同，强化学习后训练天然属于**多角色异构协同（`MPMD`，`Multiple Program, Multiple Data`，多程序多数据，即不同进程组并发执行职责各异的计算程序，常借助分布式有状态`Actor`对象模型编排）**——单次迭代步内部同时交织着计算访存特征迥异的四类工作负载：
 
-1. **在线轨迹生成（`Rollout`）**：对每道题目并发自回归采样`G`条（如`8 ~ 64`条）候选思维链回答，属于典型的**显存带宽受限推理负载**，强依赖[`vLLM`](https://github.com/vllm-project/vllm)或[`SGLang`](https://github.com/sgl-project/sglang)连续批处理引擎（往往占整场后训练`60% ~ 80%`的墙钟耗时）；
-2. **奖励与环境判分（`Reward / Verifier`）**：调用神经网络奖励模型（`RM`）、数学符号等价校验器或无网代码单测沙箱（`Code Sandbox`）对采样轨迹逐条打分，属于**高突发`CPU`沙箱或轻量异构推理负载**；
-3. **参考策略对数概率前向（`Reference / Critic`）**：冻结权重仅做一次前向计算`KL`散度惩罚项（`PPO`还包含`Critic`价值估计），属于**无反向优化器状态的纯前向矩阵密集负载**；
-4. **策略梯度反向更新（`Actor Trainer`）**：基于[`FSDP`](https://docs.pytorch.org/docs/stable/fsdp.html)或[`Megatron-LM`](https://github.com/NVIDIA/Megatron-LM)执行混合精度反向传播与优化器步进，属于重度**算力与`RDMA`集合通信密集负载**。
+1. **在线轨迹生成（`Rollout`）**：强化学习中指当前待优化的策略模型针对每道输入题目（`Prompt`），自回归并发采样生成`G`条（如`8 ~ 64`条）完整候选思维链回答（即“轨迹”）的在线推演过程，属于典型的**显存带宽受限推理负载**，强依赖[`vLLM`](https://github.com/vllm-project/vllm)或[`SGLang`](https://github.com/sgl-project/sglang)等连续批处理（`Continuous Batching`，动态插入新请求并即时释放已完工槽位的推理调度机制）推理引擎（往往占整场强化学习后训练`60% ~ 80%`的墙钟耗时）；
+2. **奖励与环境判分（`Reward / Verifier`）**：调用神经网络奖励模型（`RM`，`Reward Model`，基于人类偏好数据训练而成的打分模型），或调用确定性验证器/判题器（`Verifier`，含数学符号等价校验器与隔离执行单元测试的无网代码沙箱`Code Sandbox`）对采样轨迹逐条打分，属于**高突发`CPU`沙箱或轻量异构推理负载**；
+3. **参考策略对数概率前向与价值估计（`Reference / Critic`）**：`Reference`（参考策略模型，即训练起步前冻结权重的初始`SFT`副本）仅做一次前向计算`KL`散度（`Kullback-Leibler Divergence`，衡量新旧策略输出分布差异的指标，作为惩罚项防止模型过度迎合奖励漏洞而丧失原有语言能力），属于**无反向优化器状态的纯前向矩阵密集负载**；若采用`PPO`，还需同步运行并更新`Critic`（价值网络，用于预测各生成步骤的预期累计回报以降低策略更新方差，`GRPO`已省略该角色）；
+4. **策略梯度反向更新（`Actor Trainer`）**：对正在优化的策略大模型本身（强化学习中的`Actor`角色）基于[`FSDP`](https://docs.pytorch.org/docs/stable/fsdp.html)（`Fully Sharded Data Parallel`，全分片数据并行，将参数、梯度与优化器状态均匀分片至多卡的`PyTorch`原生分布式方案）或[`Megatron-LM`](https://github.com/NVIDIA/Megatron-LM)（`NVIDIA`开源的大规模多维并行训练框架）执行混合精度反向传播与优化器步进，属于重度**算力与`RDMA`（`Remote Direct Memory Access`，远程直接内存访问）集合通信密集负载**。
 
 若强行沿用同构`SPMD`算子硬塞上述四类角色，或缺乏针对性的控制面治理，立刻会暴露三类严重事故：
-- **跨角色非原子调度引发算力死锁**：`Actor`训练组率先抢到`32`张卡启动干等，而`Rollout`采样组因集群资源紧张卡在`Pending`队列，双方互相锁死白烧数小时卡时；
+- **跨角色非原子调度引发算力死锁**：`Actor`训练组率先抢到`32`张卡启动干等，而`Rollout`采样组因集群资源紧张卡在`Pending`（等待资源调度的挂起状态）队列，双方互相锁死白烧数小时卡时；
 - **每步落盘中转权重拖垮迭代吞吐**：每轮`Actor`更新完百`GB`策略权重后，若通过磁盘读写同步给`Rollout`推理引擎，单步`I/O`停顿就高达数分钟；
-- **长思维链（`Long-CoT`）尾部慢样本拖空整群算力**：同一批次内`90%`的题目`2000 Token`已答完，个别难题一路推演至`32K Token`，导致整批加速卡在采样尾段陷入大面积空转等待（`Rollout Straggler`）。
+- **长思维链（`Long-CoT`，`Long Chain-of-Thought`，指推理模型在给出结论前展开数千至数万`Token`的多步推演与自我验算）尾部慢样本拖空整群算力**：同一批次内`90%`的题目`2000 Token`已答完，个别难题一路推演至`32K Token`，导致整批加速卡在采样尾段陷入大面积空转等待（即`Rollout Straggler`，采样拖尾掉队现象）。
 
 ### 同卡混合引擎与跨池分离编排选型对比
 
-围绕如何在分布式集群上排布`Rollout`采样引擎与`Actor`训练引擎，以[`verl`](https://github.com/verl-project/verl)与[`OpenRLHF`](https://github.com/OpenRLHF/OpenRLHF)为代表的现代后训练框架演化出**两种主流资源编排模式**，控制面提单模板需同时支持按模型规模与同步策略灵活选配：
+围绕如何在分布式集群上排布`Rollout`采样引擎与`Actor`训练引擎，以[`verl`](https://github.com/verl-project/verl)（`Volcano Engine Reinforcement Learning`，火山引擎开源的`HybridFlow`架构强化学习后训练框架，擅长同卡分时混合引擎编排）与[`OpenRLHF`](https://github.com/OpenRLHF/OpenRLHF)（基于`Ray`与`vLLM`的高性能开源强化学习后训练框架，擅长多角色分布式与跨池分离编排）为代表的现代强化学习后训练框架演化出**两种主流资源编排模式**，控制面提单模板需同时支持按模型规模与同步策略灵活选配：
 
 | 评估维度 | **同卡分时混合引擎模式**<br/>（`Colocated / Hybrid Engine`，如`verl 3D-HybridEngine`） | **跨池解耦分离编排模式**<br/>（`Disaggregated Rollout & Trainer`，如`OpenRLHF / 异步RL`） |
 | :---: | :--- | :--- |
-| **物理资源拓扑** | 同一组八卡整机分时复用：采样期运行`vLLM / SGLang`，训练期卸载`KV Cache`原地唤醒`FSDP / Megatron` | 物理拆分为独立的`rollout-group`与`trainer-group`两套`WorkerGroup`（可绑定不同规格或并行度） |
-| **权重热同步路径** | **机内显存零跨网重排（Resharding）**，配合睡眠/唤醒（`sleep / wakeup`）毫秒级切换训练与推理视图 | 经跨节点`NCCL Broadcast`高速参数网点对点广播最新策略参数至`Rollout`池 |
-| **抗长尾与流水重叠** | 严格锁步交替（`On-Policy`纯粹），超长思维链尾段易出现部分卡空等 | **支持一歩异步/流式流水线重叠（`One-Step Off-Policy / Async Rollout`）**，采样池可持续喂满训练池 |
-| **典型适用场景** | **中大规模常规`On-Policy GRPO / PPO`对齐**（零角色间互等空闲，单卡有效利用率高） | **超长思维链（`32K ~ 64K`）多轮工具交互`Agent RL`或需异构卡型配比的大规模后训练** |
+| **物理资源拓扑** | 同一组八卡整机分时复用：采样期运行`vLLM / SGLang`，训练期卸载`KV Cache`原地唤醒`FSDP / Megatron` | 物理拆分为独立的`rollout-group`与`trainer-group`两套工作节点组（`WorkerGroup`，可绑定不同规格或并行度） |
+| **权重热同步路径** | **机内显存零跨网重排（`Resharding`）**，配合睡眠/唤醒（`sleep / wakeup`）毫秒级切换训练与推理视图 | 经跨节点`NCCL Broadcast`高速参数网点对点广播最新策略参数至`Rollout`池 |
+| **抗长尾与流水重叠** | 严格锁步交替（`On-Policy`纯粹），超长思维链尾段易出现部分卡空等 | **支持一步异步/流式流水线重叠（`One-Step Off-Policy / Async Rollout`）**，采样池可持续喂满训练池 |
+| **典型适用场景** | **中大规模常规`On-Policy GRPO / PPO`对齐**（零角色间互等空闲，单卡有效利用率高） | **超长思维链（`32K ~ 64K`）多轮工具交互`Agent RL`或需异构卡型配比的大规模强化学习后训练** |
+
+:::info 编排对比中的关键术语速览
+- **`KV Cache`（`Key-Value Cache`，键值缓存）**：自回归推理逐词生成时缓存在显存中的历史`Token`注意力中间结果，避免每吐一个新词都重算前文，但在训练阶段需及时释放以免挤占反向传播显存；
+- **权重重排（`Resharding`）**：推理引擎（常用张量并行`TP`，`Tensor Parallelism`）与训练引擎（如`FSDP`全分片）在多张`GPU`上的权重切分方式不同，两者切换时按目标并行拓扑重新组织显存分片的过程；
+- **`NCCL Broadcast`**：基于`NCCL`（`NVIDIA Collective Communications Library`，英伟达集合通信库）执行的一对多显存广播通信原语，用于把训练池更新后的最新参数直接高速同步至采样池显存；
+- **`On-Policy`（同策略）与`One-Step Off-Policy / Async Rollout`（一步异步离策略采样）**：`On-Policy`要求采样与训练严格使用同一版本最新权重，无策略滞后偏差但须锁步互等；`One-Step Off-Policy`则允许采样池用略滞后一轮的权重持续异步产出轨迹（`Async Rollout`），与训练池梯度更新形成流水线重叠，以可控的轻微策略滞后换取更高的抗长尾吞吐；
+- **`Agent RL`（`Agentic Reinforcement Learning`，智能体强化学习）**：模型在多轮交互中自主调用代码沙箱、检索接口等外部工具完成长程任务，并依据最终执行结果获取奖励的强化学习范式。
+:::
 
 由于两种模式分别适配不同序列长度与同步策略，**本专栏控制面转译逻辑（下文`Go`参考代码）同时支持同卡分时混合引擎（`hybrid_colocated`）与跨池解耦分离（`disaggregated`）双模式按需选配**；而文末`Ubuntu 26.04`集群部署实战则以常规`On-Policy GRPO`对齐中资源复用效率较高的**`verl`同卡分时混合引擎模式**为例展开落地，需异步解耦流水线时可按同一转译契约切换至分离编排。
 
@@ -62,15 +75,15 @@ last_update:
 
 ![KubeRay异构强化学习后训练编排实战：无卡Head控制节点、多WorkerGroup异构采样训练池、Volcano成组防死锁与任务完成后自动回收](<assets/分布式训练组件选型与实践：Kubeflow Trainer与KubeRay后训练/image-3.webp>)
 
-无论是同卡混合引擎还是分离式多池协同，底层都需要一套能动态编排远程有状态`Actor`进程组并管理分布式对象引用的执行框架。`CNCF`生态的**[`KubeRay Operator`](https://github.com/kuberay-project/kuberay)（`ray.io/v1`）**通过在容器集群上构建由单个`Head`协调节点与多组异构`WorkerGroup`组成的[`Ray`](https://github.com/ray-project/ray)计算网格，成为承载强化学习后训练的理想底座：
+无论是同卡混合引擎还是分离式多池协同，底层都需要一套能动态编排远程有状态`Actor`进程组并管理分布式对象引用的执行框架。[`Ray`](https://github.com/ray-project/ray)是面向`Python`与`AI`负载的开源分布式计算引擎，原生擅长有状态远程对象调度与分布式共享内存管理；而`CNCF`（`Cloud Native Computing Foundation`，云原生计算基金会）生态的**[`KubeRay Operator`](https://github.com/kuberay-project/kuberay)（`ray.io/v1`）**作为其在`Kubernetes`上的声明式编排控制器，通过在容器集群上构建由单个`Head`协调节点与多组异构`WorkerGroup`（可按角色独立定义资源规格与副本数的工作节点组）组成的`Ray`计算网格，成为承载强化学习后训练的常用底座：
 
 ![Ray集群核心节点架构：Head节点承载全局控制存储GCS、驱动器进程与自动扩缩器，多个Worker节点通过本地Raylet调度器与共享内存Object Store协同执行异构计算任务](<../../../../600-训练微调/200-开发训练组件/300-Ray分布式计算引擎/assets/1000-Ray分布式计算引擎介绍/image-1.webp>)
 
-在大仓`training`模块转译`RayJob`时，除直接复用上一篇`BuildCommonVolumesAndEnvs`构建的**五道公共安全通信基线**（只读影子资产`PVC`、非`root POSIX UID/GID`、大容量`/dev/shm`、多轨`RDMA`注解与镜像`@sha256`冻结，此处不再赘述）外，额外强制施加三项**异构后训练专属编排护栏**：
+在大仓`training`模块转译`RayJob`时，除直接复用上一篇`BuildCommonVolumesAndEnvs`构建的**五道公共安全通信基线**（只读影子资产`PVC`、非`root POSIX UID/GID`、大容量`/dev/shm`、多轨`RDMA`注解与镜像`@sha256`冻结，此处不再赘述）外，额外强制施加三项**强化学习异构后训练专属编排护栏**：
 
-1. **`Head Pod`强制声明`num-gpus: "0"`纯`CPU`运行**：`Ray Head`仅运行全局控制存储（`GCS`）、`Dashboard (:8265)`与主控编排驱动脚本（`Driver`），控制面转译器硬性剥离其`nvidia.com/gpu`请求并注入`rayStartParams.num-gpus="0"`，彻底杜绝白占一张旗舰显卡空跑协调循环。
-2. **跨全部`Head + WorkerGroups`绑定单一[`Volcano`](https://github.com/volcano-sh/volcano) `PodGroup`原子成组放行**：开启`KubeRay Operator`的`--batch-scheduler=volcano`集成后，`Head`节点、`rollout-group`与`trainer-group`会被统一纳入同一个`PodGroup`（`minMember = 1 + sum(replicas)`）——唯有当所有角色的资源同时凑齐时才一次性原子点火，从调度根源消灭单边占卡死锁。
-3. **一次性临时集群与完结自动回收**：后训练统一采用`RayJob`（`shutdownAfterJobFinishes: true` + `ttlSecondsAfterFinished`）而非人工长驻共享`RayCluster`，任务写完最终检查点后自动销毁计算容器释放全部队列配额。
+1. **`Head Pod`强制声明`num-gpus: "0"`纯`CPU`运行**：`Ray Head`仅运行全局控制存储（`GCS`，`Global Control Store`，`Ray`集群的元数据中枢，负责维护节点状态、`Actor`注册表与对象位置索引）、`Dashboard (:8265)`可视化面板与主控编排驱动脚本（`Driver`，执行强化学习主循环并向各工作组派发采样与训练指令的入口进程），控制面转译器硬性剥离其`nvidia.com/gpu`请求并注入`rayStartParams.num-gpus="0"`，彻底杜绝白占一张旗舰显卡空跑协调循环。
+2. **跨全部`Head + WorkerGroups`绑定单一[`Volcano`](https://github.com/volcano-sh/volcano)的`PodGroup`原子成组放行**：`PodGroup`是`Volcano`批调度器实现成组调度（`Gang Scheduling`，“要么全员齐备一起启动、要么全体排队等待”的原子调度策略）的核心抽象对象。开启`KubeRay Operator`的`--batch-scheduler=volcano`集成后，`Head`节点、`rollout-group`与`trainer-group`会被统一纳入同一个`PodGroup`（`minMember = 1 + sum(replicas)`）——唯有当所有角色的资源同时凑齐时才一次性原子点火，从调度根源消灭单边占卡死锁。
+3. **一次性临时集群与完结自动回收**：强化学习后训练统一采用面向单次批处理作业的`RayJob`（开启`shutdownAfterJobFinishes: true`与`ttlSecondsAfterFinished`，其中`TTL`即`Time To Live`表示完结后对象保留时限），由控制器自动拉起临时集群并在任务写完最终检查点后自动销毁计算容器、释放全部队列配额，而非人工维护长期常驻的共享`RayCluster`。
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#475569", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}, "flowchart": {"curve": "basis", "wrappingWidth": 520, "nodeSpacing": 24, "rankSpacing": 48, "padding": 16, "subGraphTitleMargin": {"top": 10, "bottom": 16}}}}%%
@@ -122,12 +135,12 @@ flowchart TB
 要让百卡`GRPO / RLVR`后训练跑出高吞吐且不污染集群安全边界，平台预置模板与运行时必须协同解决三项深水区工程细节：
 
 1. **显存睡眠唤醒（`Sleep / Wakeup`）与`NCCL`权重在线热广播**：
-   - 在**同卡混合引擎模式**下，若`vLLM`采样结束后不释放`PagedAttention KV Cache`和权重副本，`FSDP / Megatron`反向传播必然瞬间显存溢出。预置模板默认开启`vLLM Sleep Mode`（基于`CUDA Virtual Memory Management`虚拟显存映射卸载物理页，唤醒时毫秒级重新映射，无需销毁重建`CUDA Context`与进程组）；
-   - 在**分离池模式**下，`Actor Rank-0`（或分片组）与`Rollout Worker`通过临时组建的跨池`Stateless NCCL ProcessGroup`经`RDMA`高速网直接执行显存到显存的参数`Broadcast`，将百`GB`模型每步权重同步耗时压缩至数秒以内，彻底告别写读`XSKY MeshFS`网盘的`I/O`风暴。
-2. **长思维链（`Long-CoT`）采样拖尾缓解**：在推理模型训练中，不同提示词生成的思维链长度可相差数十倍。模板层默认启用三项治理手段：① 在`vLLM / SGLang`采样端开启连续批处理与`Chunked Prefill`，支持单样本生成完立即动态填入同批待采样`Prompt`；② 对明显陷入死循环复读的异常超长样本设置最大截断长度与重复率提前终止惩罚；③ 超长上下文场景优先选用一阶异步采样（`Async Rollout`），用上一轮或当前步连续产出的样本池平滑削峰填谷。
-3. **代码与工具`Verifier`沙箱强制外置隔离（安全硬红线）**：在训练代码推理模型（`RLVR`）时，每步都会执行成千上万段由模型探索随机生成的`Python / C++ / Bash`待测代码（经常包含死循环、`fork`炸弹、`rm -rf /workspace`甚至内网探测指令）！**平台严禁在挂载了`XSKY MeshFS`团队共享网盘和`RDMA`设备的高权限训练容器内部直接`exec()`执行模型生成的代码**，而是强制通过内部`gRPC / HTTP`限流客户端将待测代码异步投递至运行在独立无网`CPU`池的**受控安全沙箱判题服务**（关于万级并发微虚机快照沙箱底座的工程实现，详见后续智能体安全沙箱专章），既保护昂贵训练节点安全，也避免密集编译单测抢占训练容器`CPU`导致`NCCL`心跳超时。
+   - 在**同卡混合引擎模式**下，若`vLLM`采样结束后不释放`PagedAttention`（`vLLM`借鉴操作系统虚拟内存分页思想，将`KV Cache`切分为固定大小的非连续显存块按需分配以消除碎片的显存管理机制）占用的`KV Cache`和权重副本，`FSDP / Megatron`反向传播必然瞬间触发显存溢出（`OOM`，`Out of Memory`）。预置模板默认开启`vLLM Sleep Mode`（显存睡眠模式，基于`CUDA Virtual Memory Management`即`CUDA VMM`虚拟显存管理接口卸载底层物理显存页，唤醒时毫秒级重新映射，无需销毁重建耗时的`CUDA Context`即`GPU`驱动执行上下文与进程组）；
+   - 在**分离池模式**下，`Actor Rank-0`（策略训练分布式通信组中编号为`0`的主进程，或对应分片组）与`Rollout Worker`通过临时组建的跨池`Stateless NCCL ProcessGroup`（无状态`NCCL`通信组，专用于跨独立`Ray`进程组之间执行显存参数直传而不干扰训练框架原有通信拓扑的轻量临时通道）经`RDMA`高速网直接执行显存到显存的参数`Broadcast`，将百`GB`模型每步权重同步耗时压缩至数秒以内，彻底告别写读`XSKY MeshFS`网盘的`I/O`风暴。
+2. **长思维链（`Long-CoT`）采样拖尾缓解**：在推理模型训练中，不同提示词生成的思维链长度可相差数十倍。模板层默认启用三项治理手段：① 在`vLLM / SGLang`采样端开启连续批处理与`Chunked Prefill`（分块预填充，将较长输入的预填充阶段切分为固定长度的小块并与正在逐词生成的解码请求交错合批，避免长输入独占算力阻塞其他样本），支持单样本生成完立即动态填入同批待采样`Prompt`；② 对明显陷入死循环复读的异常超长样本设置最大截断长度与重复率提前终止惩罚；③ 超长上下文场景优先选用一步异步采样（`Async Rollout`），用上一轮或当前步连续产出的样本池平滑削峰填谷。
+3. **代码与工具`Verifier`沙箱强制外置隔离（安全硬红线）**：在训练代码推理模型（`RLVR`）时，每步都会执行成千上万段由模型探索随机生成的`Python / C++ / Bash`待测代码（经常包含死循环、无限派生子进程耗尽系统资源的`fork`炸弹、`rm -rf /workspace`甚至内网探测指令）！**平台严禁在挂载了`XSKY MeshFS`团队共享网盘和`RDMA`设备的高权限训练容器内部直接`exec()`执行模型生成的代码**，而是强制通过内部`gRPC / HTTP`限流客户端将待测代码异步投递至运行在独立无网`CPU`池的**受控安全沙箱判题服务**（关于万级并发微虚机快照沙箱底座的工程实现，详见后续智能体安全沙箱专章），既保护昂贵训练节点安全，也避免密集编译单测抢占训练容器`CPU`导致`NCCL`心跳超时。
 
-## 后训练规格校验与RayJob转译代码
+## 强化学习规格校验与RayJob转译代码
 
 下面给出大仓`apps/backend/internal/service/training/rlhf_adapter_ref.go`中，支持**同卡混合引擎**与**分离式多角色组**两种模式前置校验、强制锁死`Head 0-GPU`、复用公共安全挂载基线并渲染`KubeRay RayJob`对象的**核心`Go 1.24+`参考实现**：
 
@@ -185,7 +198,7 @@ func RenderKubeRayRLHFJob(spec RLHFJobSpec) (*unstructured.Unstructured, error) 
 		return nil, fmt.Errorf("同卡混合引擎模式 (hybrid_colocated) 仅需声明 1 组对称整机 WorkerGroup")
 	}
 	if spec.Mode == PlacementDisaggregated && len(spec.WorkerGroups) < 2 {
-		return nil, fmt.Errorf("分离式后训练模式 (disaggregated) 至少需独立声明 rollout 与 trainer 两组 WorkerGroup")
+		return nil, fmt.Errorf("分离式强化学习模式 (disaggregated) 至少需独立声明 rollout 与 trainer 两组 WorkerGroup")
 	}
 
 	secCtx := map[string]any{
@@ -411,7 +424,7 @@ kubectl get rayjob,raycluster,podgroup -n ws-llm
 2. **以`KubeRay + Volcano`统一成组门禁与无卡`Head`规范消灭死锁空烧**：开启`batchScheduler.name=volcano`将`Head`与全部异构`WorkerGroup`锁入同一`PodGroup`原子启动，强制`Head`节点`0-GPU`运行并启用任务结束后自动销毁临时集群。
 3. **坚持不可信生成代码判题沙箱外置隔离**：将`RLVR`代码单测与复杂环境验证剥离至独立无网`CPU`安全沙箱池异步调用，严防模型探索期生成的危险代码污染共享网盘或干扰训练容器通信心跳。
 
-无论跑的是百卡同步预训练还是异构后训练，作业一旦提交入群，算法工程师立刻面临最迫切的日常挑战——“任务为什么卡在排队？`256`个进程刷屏到底哪个`Rank`最先报错？`Pod`被自动清理后去哪查案发现场？”下一篇我们将专门拆解面向研发自服务的**作业可观测与排障诊断模块**。
+无论跑的是百卡`SPMD`同步训练还是强化学习异构后训练，作业一旦提交入群，算法工程师立刻面临最迫切的日常挑战——“任务为什么卡在排队？`256`个进程刷屏到底哪个`Rank`最先报错？`Pod`被自动清理后去哪查案发现场？”下一篇我们将专门拆解面向研发自服务的**作业可观测与排障诊断模块**。
 
 ## 参考资料
 
