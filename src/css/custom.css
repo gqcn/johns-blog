@@ -376,6 +376,12 @@ table td {
   font-size: 96%;
 }
 
+.md-nowrap,
+table th.table-col-nowrap,
+table td.table-col-nowrap {
+  white-space: nowrap;
+}
+
 /*
  * 通用宽表格容器：保留每列的可读宽度，超出页面时在容器内横向滚动。
  * Markdown/MDX 用法：用以下容器包裹表格，并在表格前后保留空行：

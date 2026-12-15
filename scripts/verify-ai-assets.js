@@ -324,6 +324,10 @@ function main() {
       if (/<DocCardList\b|<MindMap\b/.test(line)) {
         fail(`Unexpanded MDX component in ${doc.slug}.md:${lineNo}`);
       }
+      const lineOutsideInlineCode = line.replace(/(`+)(?!`)[^\n]*?\1/g, '');
+      if (/<NW(?:\s|>)|<span\s+style=\{\{\s*whiteSpace:\s*['"]nowrap['"]\s*\}\}/.test(lineOutsideInlineCode)) {
+        fail(`Unstripped MDX nowrap tag in ${doc.slug}.md:${lineNo}`);
+      }
       for (const im of line.matchAll(/!\[[^\]]*\]\((<[^>]+>|[^)\s]+)(?:\s+"[^"]*")?\)/g)) {
         const target = im[1].replace(/^<|>$/g, '').trim();
         if (!/^https?:\/\//i.test(target)) {

@@ -23,7 +23,7 @@ description: "多团队共用千卡集群时，粗放授权易引发共享网盘
 toc_max_heading_level: 3
 date: "2026-12-06"
 last_update:
-  date: "2026-12-11"
+  date: "2026-12-15"
 ---
 
 ## 多租户协同痛点与组织空间治理模型
@@ -131,7 +131,7 @@ flowchart TB
 
 在用户不直接持有集群`kubectl`写权限的企业收口管控平台中，**动态算力配额（`GPU / CPU / 内存`）必须直接由「关系库配额账本 + `Volcano Queue`」单引擎闭环承载，切忌将动态算力上限同步叠加写入原生`Kubernetes ResourceQuota`**。原因在于两者所处的生命周期阶段与对象作用域存在三项不可调和的冲突：
 
-1. **准入期同步拦截直接扼杀`Volcano`超额提交排队能力**：`Volcano Queue`工作在**调度期（`Scheduling`）**，仅对实际绑定节点的在跑（`Allocated`）资源计费，天然允许团队提交超出当前空闲额度的批作业进入队列有序等待；而原生`ResourceQuota`是`kube-apiserver`**准入控制期（`Admission`）**的同步硬闸门，会把尚未调度的`Pending`状态`Pod`一并计入已用配额。不同于`Kueue`在入队前将作业挂起（`suspend: true`）暂不创建`Pod`，`VolcanoJob`、`Kubeflow TrainJob`与`KubeRay RayJob`提单后会立即在`APIServer`创建`Pending Pod`等待`vc-scheduler`成组调度——一旦`ResourceQuota`把`requests.nvidia.com/gpu`锁死为队列上限`capability`，团队白天跑满额度后再提交夜间自动接续的排队训练任务时，新建`Pod`会在准入期直接被`403 Forbidden (exceeded quota)`拒绝创建，导致`PodGroup`永远凑不齐最小成组副本数（`minMember`）而彻底卡死。
+1. **准入期同步拦截直接扼杀`Volcano`超额提交排队能力**：`Volcano Queue`工作在**调度期（`Scheduling`）**，仅对实际绑定节点的在跑（`Allocated`）资源计费，天然允许团队提交超出当前空闲额度的批作业进入队列有序等待；而原生`ResourceQuota`是`kube-apiserver`**准入控制期（`Admission`）**的同步硬闸门，会把尚未调度的`Pending`状态`Pod`一并计入已用配额。不同于`Kueue`在入队前将作业挂起（`suspend: true`）暂不创建`Pod`，`VolcanoJob`与`KubeRay RayJob`提单后会立即在`APIServer`创建`Pending Pod`等待`vc-scheduler`成组调度——一旦`ResourceQuota`把`requests.nvidia.com/gpu`锁死为队列上限`capability`，团队白天跑满额度后再提交夜间自动接续的排队训练任务时，新建`Pod`会在准入期直接被`403 Forbidden (exceeded quota)`拒绝创建，导致`PodGroup`永远凑不齐最小成组副本数（`minMember`）而彻底卡死。
 2. **`Namespace`与`Volcano Queue`属于多对多正交关系而非`1:1`绑定**：`ResourceQuota`是`Namespace`级对象，而`Volcano Queue`是集群级（`Cluster`）对象。真实企业运营中，同一个二级项目空间（对应单个`Namespace`）往往同时获授多条异构算力池正交队列（例如同时绑定`h800-rdma-train`整机队列、`l40s-debug`调试切分队列与`cpu-dataops`通用队列），强行把某条队列的限额覆盖进`Namespace ResourceQuota`必然引发配额维度错乱。
 3. **跨队列借用回收与滚动升级期间易触发`Terminating`瞬态误杀**：当发生跨队列算力借用抢占回收（`Reclaim`）或混部推理服务滚动发布（`maxSurge`）时，正在执行优雅退出钩子的`Terminating`旧`Pod`仍占用`ResourceQuota`统计口径，紧贴上限的准入闸门极易误杀新调度的替换实例。
 

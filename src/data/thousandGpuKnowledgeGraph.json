@@ -451,8 +451,8 @@
             },
             {
               "id": "a5-5-3",
-              "title": "50 | 同步预训练与微调：Kubeflow Trainer、5D显存预检与统一作业注入",
-              "summary": "纵向贯通SPMD同步预训练与SFT微调全链路：对比VolcanoJob与Kubeflow Trainer v2双层架构，拆解多机Rank三级映射与两阶段双平面通信，前置嵌入5D并行拓扑与显存定量预检门禁，并强制执行共享网盘、非root身份、/dev/shm与RDMA五道基线注入。",
+              "title": "50 | 同步预训练与微调：VolcanoJob编排、5D显存预检与统一作业注入",
+              "summary": "纵向贯通SPMD同步预训练与SFT微调全链路：权衡原生VolcanoJob与Kubeflow Trainer v2在控制面收口、CRD复杂度及抢占止损上的边界，拆解多机Rank三级映射与两阶段双平面通信，前置嵌入5D显存拓扑预检门禁，并基于单同构worker任务+env/svc插件落地五道安全通信基线注入。",
               "href": "/ai/thousand-gpu-cluster/spmd-pretraining-and-sft-kubeflow-trainer-vram-precheck",
               "featured": true
             },
@@ -478,7 +478,7 @@
             {
               "id": "a5-5-7",
               "title": "54 | 端到端模型生产流水线（Pipeline）：语料衔接、微调对齐与评测准入",
-              "summary": "对比主流工作流引擎，基于Argo Workflows原生resource模板与高速共享网盘原位零拷贝交接串联TrainJob微调、RayJob对齐及步骤幂等缓存断点续跑，并在出口跨模块委托独立评测平台（eval）执行三维门禁准入闭环。",
+              "summary": "对比主流工作流引擎，基于Argo Workflows原生resource模板与高速共享网盘原位零拷贝交接串联VolcanoJob微调、RayJob对齐及步骤幂等缓存断点续跑，并在出口跨模块委托独立评测平台（eval）执行三维门禁准入闭环。",
               "href": "/ai/thousand-gpu-cluster/end-to-end-model-production-pipeline-dag-and-quality-gate"
             }
           ]

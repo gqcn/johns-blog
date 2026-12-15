@@ -30,6 +30,8 @@ last_update:
 
 ![一体化混跑瓶颈与PD分离高速KV直传机理：单机显存与算力访存冲突、Prefill与Decode分离池及NIXL与Mooncake跨机RDMA零拷贝直传](<assets/多机分布式推理平台建设：PD分离、Dynamo与Kthena编排及弹性伸缩/image.webp>)
 
+### 一体化混跑的显存墙与双阶段争抢
+
 在上一篇基于[`vLLM`](https://github.com/vllm-project/vllm)与[`SGLang`](https://github.com/sgl-project/sglang)落地了单节点无状态推理服务后，一旦企业开始上线数百亿至数千亿参数的旗舰大模型（如`671B`全量稀疏`MoE`模型）或承接`32K ~ 128K`超长上下文生产流量，传统的“单副本一体化混跑（`Colocated Serving`）”很快就会撞上两堵物理硬墙：
 
 1. **单机八卡显存与专家通信规模超限**：即便开启`FP8`量化，数百`GB`模型权重叠加高并发`KV Cache`依然远超单台八卡主机的`HBM`显存总和，单个逻辑推理实例自身就必须跨越`2 ~ 8`台节点成组执行张量并行（`TP`）、流水线并行（`PP`）或大专家并行（`Wide EP`）。

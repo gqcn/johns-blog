@@ -142,9 +142,7 @@ flowchart TB
 
 要让卡时账单经得起财务与各研发团队的对账核验，不能简单采用`finished_at - started_at`在任务结束时一次性相乘——因为一个连跑`15`天的训练任务需要按自然日/自然月跨期结转，在线推理副本数每小时都在随潮汐动态伸缩，且平台自身可能发生滚动重启。
 
-### 5分钟时间桶幂等游标计量与差异化折扣
-
-平台`finops`模块通过控制面`master_only`主副本后台任务，基于`MySQL`联合唯一索引（`(bucket_start, workload_id)`，`INSERT ... ON DUPLICATE KEY UPDATE`）采用**固定`5`分钟时间桶（`5-Minute Time Bucket`）+ 水位游标推进 + 唯一键幂等写入**机制：
+为此，平台`finops`模块通过控制面`master_only`主副本后台任务，基于`MySQL`联合唯一索引（`(bucket_start, workload_id)`，`INSERT ... ON DUPLICATE KEY UPDATE`）采用**固定`5`分钟时间桶（`5-Minute Time Bucket`）+ 水位游标推进 + 唯一键幂等写入**机制，在同一采样周期内同步完成差异化折算与低效巡检：
 
 1. **三类分配形态统一折算为“等效标准卡时（`Effective GPU-Hours`）”**：
    - **整卡独占任务**：`等效卡数 = 申请物理卡数 × 1.0`；

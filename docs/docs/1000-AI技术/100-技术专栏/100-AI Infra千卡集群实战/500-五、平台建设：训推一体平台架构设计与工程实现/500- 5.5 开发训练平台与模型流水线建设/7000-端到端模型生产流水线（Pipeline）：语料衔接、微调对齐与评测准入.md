@@ -44,7 +44,7 @@ last_update:
 
 采用[`Kubeflow`](https://github.com/kubeflow/kubeflow)生态内的[`Kubeflow Pipelines`](https://github.com/kubeflow/pipelines)（`KFP v2`），用户使用专属`Python @dsl.pipeline`装饰器编写步骤组件并编译为中间`IR YAML`提交运行。
 
-- **架构特点**：内置机器学习元数据（`MLMD`）视图；但整套控制面强耦合`MySQL` / [`MinIO`](https://github.com/minio/minio)等多套外围有状态组件，专属`Python DSL`对直接编排外部异构`Kubernetes CRD`（如联动[`Volcano`](https://github.com/volcano-sh/volcano)队列的[`TrainJob`](https://github.com/kubeflow/trainer)与[`RayJob`](https://github.com/kuberay-project/kuberay)）链路冗长。
+- **架构特点**：内置机器学习元数据（`MLMD`）视图；但整套控制面强耦合`MySQL` / [`MinIO`](https://github.com/minio/minio)等多套外围有状态组件，专属`Python DSL`对直接编排外部异构`Kubernetes CRD`（如联动[`Volcano`](https://github.com/volcano-sh/volcano)队列的`VolcanoJob`与[`RayJob`](https://github.com/kuberay-project/kuberay)）链路冗长。
 - **适用场景**：**已全套运维`Kubeflow`单体生态、且流水线内以单容器轻量脚本步骤为主的小型算法团队**。
 
 ### Apache Airflow传统调度器架构
@@ -60,7 +60,7 @@ last_update:
 
 ![Argo WorkflowController核心调谐与模板分发机制：控制器监听Workflow变更后统一创建持久化卷，按DAG或Steps拓扑解析Container、Script与原生Kubernetes Resource模板并驱动节点执行](</attachments/KubernetesArgoController.webp>)
 
-- **架构特点**：完全基于原生`Kubernetes CRD`的轻量架构，内置**`resource`原生资源模板**——可直接声明式下发并监听`TrainJob`、`RayJob`等任意自定义资源到达终态（`successCondition / failureCondition`），原生支持扇出（`Fan-Out`）并发评测与扇入（`Fan-In`）门禁汇总。
+- **架构特点**：完全基于原生`Kubernetes CRD`的轻量架构，内置**`resource`原生资源模板**——可直接声明式下发并监听`VolcanoJob`、`RayJob`等任意自定义资源到达终态（`successCondition / failureCondition`），原生支持扇出（`Fan-Out`）并发评测与扇入（`Fan-In`）门禁汇总。
 - **适用场景**：**需要跨`SPMD`同步微调、异构`RLHF`与并发基准评测无缝编排的大规模云原生训练体系**。
 
 | 评估维度 | [`Kubeflow Pipelines`](https://github.com/kubeflow/pipelines) (`KFP`) | [`Apache Airflow`](https://github.com/apache/airflow) | **[`Argo Workflows`](https://github.com/argoproj/argo-workflows)** + 大仓`pipeline`模块 |
@@ -69,11 +69,11 @@ last_update:
 | **系统轻量化与可维护性** | 重（外围依赖有状态服务多） | 中重（独立调度器与元数据库） | **轻量（单一`Controller`原生融入`K8s`生态）** |
 | **核心适用边界** | **纯`Python DSL`单容器实验流** | **上游数仓离线`ETL`定时编排** | **集群内多阶段模型微调、后训练对齐与评测门禁流水线** |
 
-综合集群内跨`TrainJob / RayJob`异构`CRD`调谐能力与控制面轻量化诉求，**本专栏后文流水线模块设计、编排准则与实战清单均选用第三种「`Argo Workflows v4.0+` + 大仓`pipeline`控制面模块」架构展开**；若团队已全套运维`Kubeflow`单体栈且以轻量`Python`脚本步骤为主，或侧重上游离线数仓定时`ETL`调度，则可分别沿用`Kubeflow Pipelines`与`Apache Airflow`。
+综合集群内跨`VolcanoJob / RayJob`异构`CRD`调谐能力与控制面轻量化诉求，**本专栏后文流水线模块设计、编排准则与实战清单均选用第三种「`Argo Workflows v4.0+` + 大仓`pipeline`控制面模块」架构展开**；若团队已全套运维`Kubeflow`单体栈且以轻量`Python`脚本步骤为主，或侧重上游离线数仓定时`ETL`调度，则可分别沿用`Kubeflow Pipelines`与`Apache Airflow`。
 
 ## 流水线模块与跨算子编排设计
 
-![基于Argo Workflows的跨算子DAG流水线编排设计：原生resource模板委托TrainJob与RayJob、共享网盘原位零拷贝交接与步骤级幂等缓存](<assets/端到端模型生产流水线（Pipeline）建设：串联语料、微调对齐与评测准入/image-1.webp>)
+![基于Argo Workflows的跨算子DAG流水线编排设计：原生resource模板委托VolcanoJob与RayJob、共享网盘原位零拷贝交接与步骤级幂等缓存](<assets/端到端模型生产流水线（Pipeline）建设：串联语料、微调对齐与评测准入/image-1.webp>)
 
 在大仓`apps/backend/internal/service/pipeline`模块中，复杂的模型量产链路被抽象为**版本化流水线定义（`PipelineTemplate`）**与**不可变运行实例（`PipelineRun`）**，由控制面通过`Server-Side Apply`下发`Argo Workflow`并依托`DynamicSharedInformer`增量同步各`DAG`节点状态，在工程实现上严守三项核心准则：
 
@@ -82,7 +82,7 @@ last_update:
 flowchart TB
     subgraph TrainPipe ["<span style='white-space:nowrap'><b>上游：数据准入与两阶段异构训练编排（Argo Workflows v4.0+ DAG）</b></span>"]
         direction LR
-        S1["<b>① 就绪语料快照核验</b><br/>校验上游数据集版本摘要<br/>投影只读影子 PVC"] ==> S2["<b>② 监督微调（SFT）</b><br/>Argo resource 模板委托<br/>Kubeflow TrainJob（多机 RDMA）"] ==> S3["<b>③ 强化学习对齐（GRPO）</b><br/>Argo resource 模板委托<br/>KubeRay RayJob（异构成组）"]
+        S1["<b>① 就绪语料快照核验</b><br/>校验上游数据集版本摘要<br/>投影只读影子 PVC"] ==> S2["<b>② 监督微调（SFT）</b><br/>Argo resource 模板委托<br/>VolcanoJob（多机 RDMA）"] ==> S3["<b>③ 强化学习对齐（GRPO）</b><br/>Argo resource 模板委托<br/>KubeRay RayJob（异构成组）"]
     end
 
     subgraph EvalGate ["<span style='white-space:nowrap'><b>下游：委托独立评测并发核验与质量门禁晋升</b></span>"]
@@ -110,7 +110,7 @@ flowchart TB
     style EvalPar fill:#FFFBEB,stroke:#FCD34D,stroke-width:1.5px,color:#92400E;
 ```
 
-1. **严禁单`Pod`硬跑分布式训练，统一经`resource`模板委托专业算子**：切忌用`Argo`常规单机`container`步骤直接跑大模型训练！正确做法是由`Argo`专职驱动控制流，遇到训练节点时通过`resource`模板下发前两篇经预检与五道安全基线注入渲染好的`TrainJob`或`RayJob`，既完整继承`Volcano`成组调度与`HyperNode`拓扑聚拢，又能通过`setOwnerReference: true`在取消流水线时自动级联清理子训练作业。
+1. **严禁单`Pod`硬跑分布式训练，统一经`resource`模板委托专业算子**：切忌用`Argo`常规单机`container`步骤直接跑大模型训练！正确做法是由`Argo`专职驱动控制流，遇到训练节点时通过`resource`模板下发前两篇经预检与五道安全基线注入渲染好的`VolcanoJob`或`RayJob`，既完整继承`Volcano`成组调度与`HyperNode`拓扑聚拢，又能通过`setOwnerReference: true`在取消流水线时自动级联清理子训练作业。
 2. **“共享网盘原位驻留大权重 + 轻量参数传递目录指针”零拷贝原则**：切勿配置`Argo Artifact`在每个阶段末尾将`150 GB`中间检查点打包上传`S3`、下一阶段再拉取解压！同一`PipelineRun`内的`SFT`、`GRPO`与评测沙箱共享挂载同一工作空间`XSKY MeshFS`高速网盘，上游将产物落盘至`/workspace/pipelines/<run-id>/sft-ckpt`，仅通过`Argo Parameters`传递百字节级的相对路径指针与`SHA-256`清单摘要（规避`Kubernetes Annotation 256 KB`上限）；**唯有最终通过全部质量门禁的定稿模型，才并发分片固化至`XSKY XEOS`对象存储事实源**。
 3. **步骤级幂等缓存（`Memoization`）与失败节点断点续跑（`Retry from Failed Node`）**：基于“输入数据集快照哈希 + 基座版本 + 步骤模板超参哈希 + 镜像`@sha256`”生成确定性步骤签名；当流水线在末端评测或`GRPO`环节因阈值配置失误中断时，修正后重跑可直接秒级跳过耗时十余小时且输入未变的`SFT`阶段，原位复用已落盘的中间权重。
 
@@ -132,10 +132,10 @@ flowchart TB
 
 ### Ubuntu 26.04环境Argo流水线模板实操
 
-在`Ubuntu 26.04 LTS`管理终端部署`Argo Workflows v4.0+`控制器（携带`CEL`校验规则的完整`CRD`需执行`kubectl apply --server-side`安装）并配置最小命名空间`RBAC`后，下发串联`TrainJob`微调、扇出并发评测与门禁晋升的生产级`WorkflowTemplate`参考清单：
+在`Ubuntu 26.04 LTS`管理终端部署`Argo Workflows v4.0+`控制器（携带`CEL`校验规则的完整`CRD`需执行`kubectl apply --server-side`安装）并配置最小命名空间`RBAC`后，下发串联`VolcanoJob`微调、扇出并发评测与门禁晋升的生产级`WorkflowTemplate`参考清单：
 
 ```yaml
-# llm-sft-eval-pipeline.yaml —— 基于高速共享网盘零拷贝衔接 TrainJob 与并发评测门禁的流水线模板
+# llm-sft-eval-pipeline.yaml —— 基于高速共享网盘零拷贝衔接 VolcanoJob 与并发评测门禁的流水线模板
 apiVersion: argoproj.io/v1alpha1
 kind: WorkflowTemplate
 metadata:
@@ -161,7 +161,7 @@ spec:
       dag:
         tasks:
           - name: sft-train
-            template: run-kubeflow-trainjob
+            template: run-volcano-sftjob
           - name: eval-reasoning
             dependencies: [sft-train]
             template: run-lm-eval
@@ -176,35 +176,80 @@ spec:
             dependencies: [eval-reasoning, eval-safety]
             template: verify-and-register
 
-    # 阶段 1：通过原生 resource 模板声明式委托 Kubeflow Trainer 执行多机同步微调
-    - name: run-kubeflow-trainjob
+    # 阶段 1：通过原生 resource 模板声明式委托 VolcanoJob 执行多机同步微调
+    - name: run-volcano-sftjob
       resource:
         action: create
         setOwnerReference: true
-        successCondition: status.conditions.#(type=="Complete")#|#(status=="True")#
-        failureCondition: status.conditions.#(type=="Failed")#|#(status=="True")#
+        successCondition: status.state.phase == Completed
+        failureCondition: status.state.phase in (Failed, Terminated, Aborted)
         manifest: |
-          apiVersion: trainer.kubeflow.org/v1alpha1
-          kind: TrainJob
+          apiVersion: batch.volcano.sh/v1alpha1
+          kind: Job
           metadata:
             name: "{{workflow.parameters.run-id}}-sft"
             namespace: ws-llm
-            annotations:
-              scheduling.volcano.sh/queue-name: "llm-pretrain"
+            labels:
+              platform.ai/managed-by: "true"
+              platform.ai/job-id: "{{workflow.parameters.run-id}}-sft"
           spec:
-            runtimeRef:
-              name: torch-distributed-rdma
-            trainer:
-              numNodes: 2
-              resourcesPerNode:
-                requests: { cpu: "64", memory: "512Gi", nvidia.com/gpu: "8", rdma/rdma_hca: "2" }
-                limits:   { cpu: "64", memory: "512Gi", nvidia.com/gpu: "8", rdma/rdma_hca: "2" }
-              command: ["torchrun"]
-              args:
-                - "/workspace/scripts/train_sft.py"
-                - "--model_name_or_path=/models/base"
-                - "--dataset_dir=/workspace/{{workflow.parameters.dataset-subpath}}"
-                - "--output_dir=/workspace/pipelines/{{workflow.parameters.run-id}}/sft-ckpt"
+            minAvailable: 2
+            schedulerName: volcano
+            queue: llm-pretrain
+            maxRetry: 3
+            networkTopology:
+              mode: soft
+              highestTierAllowed: 2
+            plugins:
+              env: []
+              svc: ["--publish-not-ready-addresses=true", "--disable-network-policy=true"]
+            policies:
+              - { event: PodEvicted, action: RestartJob }
+              - { event: PodFailed, action: RestartJob }
+              - { event: TaskCompleted, action: CompleteJob }
+            tasks:
+              - name: worker
+                replicas: 2
+                template:
+                  metadata:
+                    annotations:
+                      k8s.v1.cni.cncf.io/networks: "ai-net-system/rdma-rail-0,ai-net-system/rdma-rail-1"
+                  spec:
+                    restartPolicy: Never
+                    securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001 }
+                    volumes:
+                      - name: dshm
+                        emptyDir: { medium: Memory, sizeLimit: 64Gi }
+                      - name: shared-work
+                        persistentVolumeClaim: { claimName: pvc-ws-llm-work }
+                      - name: ro-base-model
+                        persistentVolumeClaim: { claimName: "{{workflow.parameters.base-model-pvc}}", readOnly: true }
+                    containers:
+                      - name: trainer
+                        image: harbor.ai.internal/base/pytorch@sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+                        command: ["/bin/bash", "-lc"]
+                        args:
+                          - |
+                            exec torchrun \
+                              --nnodes=2 --nproc_per_node=8 --node_rank="${VC_TASK_INDEX}" \
+                              --master_addr="{{workflow.parameters.run-id}}-sft-worker-0.{{workflow.parameters.run-id}}-sft" \
+                              --master_port=29500 \
+                              /workspace/scripts/train_sft.py \
+                              --model_name_or_path=/models/base \
+                              --dataset_dir="/workspace/{{workflow.parameters.dataset-subpath}}" \
+                              --output_dir="/workspace/pipelines/{{workflow.parameters.run-id}}/sft-ckpt"
+                        env:
+                          - { name: NCCL_SOCKET_IFNAME, value: "eth0" }
+                          - { name: NCCL_IB_HCA, value: "mlx5" }
+                          - { name: TORCH_NCCL_ASYNC_ERROR_HANDLING, value: "1" }
+                          - { name: PYTORCH_CUDA_ALLOC_CONF, value: "expandable_segments:True" }
+                        resources:
+                          requests: { cpu: "64", memory: "512Gi", nvidia.com/gpu: "8", rdma/rdma_hca: "2" }
+                          limits:   { cpu: "64", memory: "512Gi", nvidia.com/gpu: "8", rdma/rdma_hca: "2" }
+                        volumeMounts:
+                          - { name: dshm, mountPath: /dev/shm }
+                          - { name: shared-work, mountPath: /workspace }
+                          - { name: ro-base-model, mountPath: /models/base, readOnly: true }
 
     # 阶段 2：扇出并发执行基准与安全评测，原位读取共享网盘候选权重
     - name: run-lm-eval
@@ -307,7 +352,7 @@ func EvaluateAndPromote(
 
 端到端模型生产流水线将开发训练域的各单点业务模块串联成了无人值守的标准化模型工厂，其工程落地围绕三条准则闭环：
 
-1. **采用[`Argo Workflows`](https://github.com/argoproj/argo-workflows) `v4.0+`原生`resource`异构委托架构**：避免单容器直跑多机训练或引入沉重外围调度栈，用轻量`DAG`与`resource`模板无缝驱动`Kubeflow TrainJob`、`KubeRay RayJob`与扇出并发评测。
+1. **采用[`Argo Workflows`](https://github.com/argoproj/argo-workflows) `v4.0+`原生`resource`异构委托架构**：避免单容器直跑多机训练或引入沉重外围调度栈，用轻量`DAG`与`resource`模板无缝驱动`VolcanoJob`、`KubeRay RayJob`与扇出并发评测。
 2. **坚持共享网盘中间零拷贝与定稿`CAS`归档双层分工**：集群内流水线阶段间依托`XSKY MeshFS`原位共享百`GB`检查点、仅传递轻量目录指针并支持步骤幂等缓存跳过；唯有最终达标模型才分片持久化至`XSKY XEOS`对象底座。
 3. **跨模块委托独立评测守住交付出口**：流水线自身不兼任裁判，强制串联公开基准、企业私域防注水盲测与安全红队一票否决门禁，将完整评测证据永久锚定在`Released`模型版本的不可变血缘链上。
 

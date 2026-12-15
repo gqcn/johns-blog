@@ -768,6 +768,38 @@ function emitInlinedImageToBuild(doc, decodedRelPath, outDir) {
   return `/assets/images/${fileName}`;
 }
 
+function stripNowrapWrappersInLine(line) {
+  let cur = line;
+  let prev;
+  // Inline code spans match first and are kept verbatim so docs mentioning
+  // `<NW>` or `<span style={{whiteSpace: 'nowrap'}}>` inside backticks stay intact.
+  const tokenRe =
+    /(`+)(?!`)[^\n]*?\1|<NW(\s+[^>]*)?>((?:(?!<\/?NW\b)[\s\S])*?)<\/NW>|<span\s+(?:style=\{\{\s*whiteSpace:\s*['"]nowrap['"]\s*\}\}|className=["'][^"']*\bmd-nowrap\b[^"']*["'])\s*>((?:(?!<\/?span\b)[\s\S])*?)<\/span>/g;
+  const singleStrongRe = /^\s*<strong>((?:(?!<\/?strong\b)[\s\S])*)<\/strong>\s*$/i;
+
+  do {
+    prev = cur;
+    cur = cur.replace(
+      tokenRe,
+      (match, codeTicks, nwAttrs, nwInner, spanInner) => {
+        if (codeTicks) {
+          return match;
+        }
+        if (nwInner !== undefined) {
+          const isBold = /\b(?:b|bold)(?:\s*=\s*\{\s*true\s*\})?(?=[\s/>]|$)/.test(
+            nwAttrs || '',
+          );
+          return isBold ? `**${nwInner}**` : nwInner;
+        }
+        const strongMatch = singleStrongRe.exec(spanInner);
+        return strongMatch ? `**${strongMatch[1]}**` : spanInner;
+      },
+    );
+  } while (cur !== prev);
+
+  return cur;
+}
+
 function cleanMarkdownBody({
   doc,
   rawBody,
@@ -917,8 +949,12 @@ function cleanMarkdownBody({
       continue;
     }
 
+    // Unwrap MDX nowrap tags (`<NW>`, `<NW b>`, `<span style={{whiteSpace: 'nowrap'}}>`)
+    // outside inline code spans so standalone Markdown stays clean for LLMs.
+    let transformed = stripNowrapWrappersInLine(line);
+
     // Rewrite Markdown images (outside code fences)
-    let transformed = line.replace(
+    transformed = transformed.replace(
       /!\[([^\]]*)\]\((<[^>]+>|[^)\s]+)(\s+"[^"]*")?\)/g,
       (_match, alt, target, titlePart) => {
         const resolved = resolveImageUrl(target);

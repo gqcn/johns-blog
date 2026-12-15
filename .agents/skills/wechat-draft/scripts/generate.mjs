@@ -111,12 +111,15 @@ function compactForWechat(html) {
     .replace(/\n+/g, ' ');
 }
 
-// Docusaurus tables use this MDX span to keep a cell on one line.
-// Marked does not treat the JSX style as HTML, so WeChat shows the tag as text.
-// Preserve the nowrap hint as a neutral HTML attribute for table-to-image
-// rendering, and unwrap any leftovers outside tables before writing WeChat HTML.
-const MDX_NOWRAP_SPAN =
-  /<span\s+style=\{\{\s*whiteSpace:\s*['"]nowrap['"]\s*\}\}\s*>([\s\S]*?)<\/span>/gi;
+// Docusaurus tables may use `<NW>...</NW>`, `<NW b>...</NW>`, or legacy
+// `<span style={{whiteSpace: 'nowrap'}}>...</span>` to keep a cell on one line.
+// Marked does not treat JSX components or JSX style objects as HTML, so WeChat
+// would show raw tags as text. Preserve the nowrap hint as a neutral HTML
+// attribute for table-to-image rendering, and unwrap any leftovers outside
+// tables before writing WeChat HTML. Inline code spans match first so backtick
+// examples like `` `<NW>` `` remain untouched.
+const MDX_NOWRAP_TOKEN =
+  /(`+)(?!`)[^\n]*?\1|<NW(\s+[^>]*)?>((?:(?!<\/?NW\b)[\s\S])*?)<\/NW>|<span\s+(?:style=\{\{\s*whiteSpace:\s*['"]nowrap['"]\s*\}\}|className=["'][^"']*\bmd-nowrap\b[^"']*["'])\s*>((?:(?!<\/?span\b)[\s\S])*?)<\/span>/g;
 
 const MDX_TABLE_WRAPPER_OPEN =
   /<div\b(?:[^>]*\bclassName=["'][^"']*\btable-scroll\b[^"']*["']|[^>]*\bstyle=\{\{\s*overflowX:\s*['"]auto['"]\s*\}\})[^>]*>/gi;
@@ -137,7 +140,21 @@ function normalizeMdxNowrapSpans(md) {
     let prev;
     do {
       prev = cur;
-      cur = cur.replace(MDX_NOWRAP_SPAN, '<span data-wx-nowrap="1">$1</span>');
+      cur = cur.replace(
+        MDX_NOWRAP_TOKEN,
+        (match, codeTicks, nwAttrs, nwInner, spanInner) => {
+          if (codeTicks) return match;
+          if (nwInner !== undefined) {
+            const isBold = /\b(?:b|bold)(?:\s*=\s*\{\s*true\s*\})?(?=[\s/>]|$)/.test(
+              nwAttrs || '',
+            );
+            return isBold
+              ? `<span data-wx-nowrap="1"><strong>${nwInner}</strong></span>`
+              : `<span data-wx-nowrap="1">${nwInner}</span>`;
+          }
+          return `<span data-wx-nowrap="1">${spanInner}</span>`;
+        },
+      );
     } while (cur !== prev);
     return cur;
   });

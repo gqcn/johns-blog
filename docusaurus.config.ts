@@ -15,15 +15,18 @@ import {
 } from './src/sidebarConstants';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { buildSitemapMetadata } = require('./src/plugins/article-dates.js');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const remarkTableAutoNowrap = require('./src/plugins/remark-table-auto-nowrap.js');
 
 
 // CommonMark treats CJK letters as neither spaces nor punctuation, so ** fails
 // to open or close when one side is Chinese and the other is a symbol
 // (backtick, fullwidth bracket, period, quote). These plugins only relax that
 // flanking rule. Docs, blog, and pages each own their Markdown pipeline.
-const cjkFriendlyRemarkPlugins = [
+const sharedRemarkPlugins = [
   remarkCjkFriendly,
   remarkCjkFriendlyGfmStrikethrough,
+  remarkTableAutoNowrap,
 ];
 
 // Bundled okaidia/dracula omit token types Prism's own CSS colors.
@@ -129,16 +132,16 @@ const config: Config = {
             'docs/1000-AI技术/800-基础架构/350-基础组件/**',
           ],
           sidebarItemsGenerator,
-          remarkPlugins: cjkFriendlyRemarkPlugins,
+          remarkPlugins: sharedRemarkPlugins,
         },
         // Will be passed to @docusaurus/plugin-content-blog (false to disable)
         blog: {
           blogSidebarCount: 100,
-          remarkPlugins: cjkFriendlyRemarkPlugins,
+          remarkPlugins: sharedRemarkPlugins,
         },
         // Will be passed to @docusaurus/plugin-content-pages (false to disable)
         pages: {
-          remarkPlugins: cjkFriendlyRemarkPlugins,
+          remarkPlugins: sharedRemarkPlugins,
         },
         // Will be passed to @docusaurus/theme-classic.
         theme: {

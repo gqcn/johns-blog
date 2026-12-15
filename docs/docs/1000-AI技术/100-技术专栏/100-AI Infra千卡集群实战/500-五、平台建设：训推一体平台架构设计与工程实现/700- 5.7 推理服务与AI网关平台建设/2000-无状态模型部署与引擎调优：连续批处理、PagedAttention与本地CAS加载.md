@@ -32,8 +32,6 @@ last_update:
 
 在上一篇通过`BuildAdmittedServicePlan`完成`Released`模型准入校验与`Model Card`基线回填后，紧接着便进入`model-serving`核心业务模块的第一项实战任务：**将几十至上百`GB`的定稿模型权重部署为高吞吐、低尾延迟的单节点无状态推理服务**。若直接拿原生[`PyTorch`](https://github.com/pytorch/pytorch) [`HuggingFace Transformers`](https://github.com/huggingface/transformers) `generate()`循环去承载生产请求，单张旗舰加速卡连十几个并发都会严重排队——要做好模型部署与参数调优，首先必须看透自回归生成内部截然分立的**两阶段物理特征**。
 
-### Prefill算力受限与Decode显存带宽受限
-
 一次完整的大模型对话请求在底层严格经历两个计算访存比（`Arithmetic Intensity`）天差地别的阶段：
 
 1. **预填充阶段（`Prefill Phase`）——重度算力受限（`Compute-Bound`）**：模型一次性并行读取用户输入的全部提示词（如`4096`个`Token`），通过稠密的**矩阵乘矩阵（`GEMM`）**运算算出首个输出词，并将每一层注意力机制产生的键（`Key`）与值（`Value`）张量存入显存形成`KV Cache`。此时算术强度极高，加速卡`Tensor Core`利用率瞬间拉满，直接决定了用户的**首字延迟（`TTFT`）**。
