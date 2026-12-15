@@ -23,7 +23,7 @@ description: "整卡独占分配在交互开发与轻量推理中极易造成算
 toc_max_heading_level: 3
 date: "2026-12-03"
 last_update:
-  date: "2026-12-11"
+  date: "2026-12-15"
 ---
 
 ## 细粒度分卡诉求与评估标尺
@@ -93,6 +93,8 @@ last_update:
 ![广泛用于轻量级推理与视频处理的NVIDIA L4半高半长单槽PCIe加速卡实物：配备金色被动散热鳍片与72W低功耗PCIe接口，硬件不支持MIG物理拆卡，需依赖Time-Slicing、MPS或软件vGPU实现多容器共享](<assets/GPU虚拟化与共享方案：分层拦截、五大路线对比与Time-Slicing/image-1.webp>)
 
 这就决定了异构千卡集群绝不能用单一方案通吃全场，必须**因卡制宜、按池分级**。
+
+对应上述分池互补定位，**本专栏在`GPU`虚拟化切分与动态资源分配专题中按“由轻到重、按池覆盖”的路线逐一展开实操**：本篇后半段先落地零侵入基线**`Time-Slicing`**，后续专题文章依次单篇拆解**`CUDA MPS`**、**`NVIDIA MIG`**、**`CNCF HAMi`**与原生**`Kubernetes DRA`**；商业许可虚机级`NVIDIA vGPU`与云厂商闭源内核态方案（`cGPU / qGPU`）在本专栏仅作架构对照，不展开实操。
 
 :::info 延伸阅读
 若需进一步查阅各方案在算力、显存与故障三维度星级评分与早期方案调研细节，可参考站内总结文档[GPU Share常见技术方案](/ai/gpu-share-solutions)与[vGPU介绍及主流方案对比](/ai/vgpu-introduction-and-comparison)。

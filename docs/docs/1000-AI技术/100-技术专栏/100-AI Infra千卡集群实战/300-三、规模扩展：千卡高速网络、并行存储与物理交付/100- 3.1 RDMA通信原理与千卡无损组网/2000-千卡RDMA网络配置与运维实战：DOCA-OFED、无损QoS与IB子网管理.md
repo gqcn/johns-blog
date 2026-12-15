@@ -354,7 +354,7 @@ numactl --cpunodebind=0 --membind=0 \
 # 客户端：numactl --cpunodebind=0 --membind=0 ib_write_lat -d mlx5_0 -x 3 -s 2 -n 10000 -F 10.200.0.11
 ```
 
-扣除底层协议报头开销，健康网卡有效载荷应达到标称线速的`94% ~ 98%`（如需叠加验证`GPUDirect RDMA`显存直通与`BIOS IOMMU / ACS`状态，按[第10篇四步核验法](/ai/thousand-gpu-cluster/gpudirect-zero-copy-p2p-rdma-gds)追加`--use_cuda=0 --use_cuda_dmabuf`执行即可）：
+扣除底层协议报头开销，健康网卡有效载荷应达到标称线速的`94% ~ 98%`（如需叠加验证`GPUDirect RDMA`显存直通与`BIOS IOMMU / ACS`状态，按[GPUDirect零拷贝四步核验法](/ai/thousand-gpu-cluster/gpudirect-zero-copy-p2p-rdma-gds)追加`--use_cuda=0 --use_cuda_dmabuf`执行即可）：
 
 | 端口代际规格 | 标称线速 | `ib_write_bw`健康有效带宽 | 同`Leaf`下`2B`典型延迟（`t_avg`） | 未达标高频根因 |
 | :---: | :---: | :---: | :---: | :--- |

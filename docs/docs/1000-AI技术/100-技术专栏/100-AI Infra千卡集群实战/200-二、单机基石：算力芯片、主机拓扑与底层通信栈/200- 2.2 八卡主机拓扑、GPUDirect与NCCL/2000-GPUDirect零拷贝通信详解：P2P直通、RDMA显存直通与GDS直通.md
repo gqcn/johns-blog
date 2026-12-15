@@ -31,7 +31,7 @@ description: "大模型分布式训推中，哪怕配齐高性能显卡与四百
 toc_max_heading_level: 3
 date: "2026-11-27"
 last_update:
-  date: "2026-12-11"
+  date: "2026-12-15"
 ---
 
 ## 为何高规格硬件会被“内存中转税”拖垮
@@ -219,6 +219,8 @@ flowchart TD
 | **软硬件版本门槛** | 依赖配套编译的`MLNX_OFED / DOCA-OFED`与传统驱动栈 | 要求`Linux Kernel >= 5.12`（建议`6.1+`）、`CUDA >= 11.7`、`NCCL >= 2.13.4`及**开源内核模块`nvidia-open`** |
 | <span style={{whiteSpace: 'nowrap'}}><strong>升级与运维痛点</strong></span> | **强耦合易碎**：升级宿主内核或网卡`OFED`驱动极易因符号不匹配导致模块加载失败；新内核（`6.8+`）逐步弃用 | **原生解耦**：无需额外编译或`modprobe`第三方胶水模块，`GPU Operator`现代版本开箱即用 |
 | **性能表现** | 线速零拷贝（两者数据面均直接走`PCIe P2P`硬件通道） | 与`nvidia-peermem`持平跑满线速，初始化路径更标准干净 |
+
+依托本专栏采用的`Ubuntu 26.04 LTS`高版本内核与`nvidia-open`开源驱动基线，**后续实战环境优先启用内核原生`DMA-BUF`零拷贝路径**；考虑到部分传统测试工具与老版本驱动组件兼容性，后续`RDMA`网络配置、`Operator`自运维与多平面容器网络实战中亦会同步核验`DMA-BUF`与`nvidia-peermem`就绪状态。
 
 ### 进阶演进：GPUDirect Async（IBGDA）打破控制面CPU代理瓶颈
 

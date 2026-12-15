@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting"
-title: "57 | 智算FinOps成本与运营平台建设：卡时计量、低效治理与百万Token核算"
+title: "62 | 智算FinOps成本与运营平台建设：卡时计量、低效治理与百万Token核算"
 hide_title: true
 keywords:
   - 千卡集群实战
@@ -23,7 +23,7 @@ description: "千卡智算集群折旧与电费高昂，若混淆硬件物理台
 toc_max_heading_level: 3
 date: "2026-12-04"
 last_update:
-  date: "2026-12-14"
+  date: "2026-12-15"
 ---
 
 :::tip 阅读提示
@@ -107,6 +107,8 @@ flowchart TB
 | **共享推理池成本透明度** | 完全黑盒 | 仅知推理池总花费，不知单次调用成本 | **实时产出单百万`Token`真实成本与部门分摊** |
 | **核心适用边界** | **极早期静态独占机房** | **以研发训练为主的内部算力池** | **企业级大规模训推一体与公共模型服务平台** |
 
+针对同时承载多池训练与公共模型在线推理的千卡训推一体平台，**本专栏后文设计与参考实现均围绕第三种「底层卡时账本 + 网关`Token`双层穿透归因」架构展开**；若企业当前处于早期静态独占机房或纯内部研发训练阶段，则可分别对应采用前两种轻量形态起步。
+
 ### 开源云原生成本方案选型与FinOps功能矩阵
 
 在落地选型前，很多团队会评估是否直接部署云原生社区知名的成本监控项目（如**[`CNCF OpenCost`](https://github.com/opencost/opencost)**或商业双核版**[`Kubecost`](https://github.com/kubecost/kubecost)**）。下表横向对比主流开源方案与平台自研`finops`模块的适配边界：
@@ -116,6 +118,8 @@ flowchart TB
 | **核心采集与定价机制** | 结合[`Prometheus`](https://github.com/prometheus/prometheus) + [`DCGM Exporter`](https://github.com/NVIDIA/dcgm-exporter)采集容器`GPU`分配与利用率，按节点小时单价分摊 | 基于`OpenCost`内核叠加成本可视化看板、预算告警与存储网络分摊视图 | 基于控制面`Informer`与[`VictoriaMetrics`](https://github.com/VictoriaMetrics/VictoriaMetrics)执行`5`分钟时间桶幂等游标落账，耦合`AI`网关`MySQL`流水 |
 | **智算特色场景适配度** | 原生缺乏[`Volcano`](https://github.com/volcano-sh/volcano)潮汐可抢占队列折扣、[`HAMi`](https://github.com/Project-HAMi/HAMi) `vGPU`双维切分折算及网关`Token`穿透归因 | 单集群体验好，但跨集群聚合与高级企业报表受商业授权限制，同样不含`LLM Token`级成本核算 | **原生支持整卡/`vGPU`/潮汐三态折算，实时穿透计算共享推理池单百万等效`Token`真实硬件成本** |
 | **适用场景定位** | 通用云主机与常规`K8s`容器集群成本基线参考 | 单集群轻量容器成本看板参考 | **需要多池折算与`Token`穿透归因的大规模训推一体平台** |
+
+综合上表差异，由于通用云原生成本组件（`OpenCost / Kubecost`）原生缺少`Volcano`潮汐折扣、`HAMi vGPU`双维切分折算以及与`AI`网关流式`Token`的实时穿透对账能力，**本专栏后续工程落地选用「大仓自研`finops`双层穿透模块」方案展开**；对于以常规无状态微服务为主的通用`Kubernetes`集群，直接部署开源`OpenCost`或`Kubecost`则会更具投入产出比。
 
 围绕**“算清每一张卡的真实产出、消灭静默空烧浪费、穿透度量每一次模型调用的单位经济效益”**的核心建设目标，平台`finops`系统划分为**五大核心功能模块**与**十二个二级子模块**：
 

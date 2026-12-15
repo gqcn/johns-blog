@@ -23,7 +23,7 @@ description: "双路八卡节点若忽视非一致访存边界，跨插槽锁页
 toc_max_heading_level: 3
 date: "2026-12-03"
 last_update:
-  date: "2026-12-11"
+  date: "2026-12-15"
 ---
 
 ## 双路八卡主板的非一致访存边界
@@ -107,6 +107,8 @@ flowchart TB
 | **暴露的拓扑`CRD`** | `NodeResourceTopology`（`topology.node.k8s.io/v1alpha2`） | `Numatopo`（`nodeinfo.volcano.sh/v1alpha1`） |
 | **中心调度过滤插件** | `scheduler-plugins`中的**`NodeResourceTopologyMatch`** | `vc-scheduler`内置的**`numa-aware`**插件 |
 | **业务工作负载接入** | 自动读取节点`Kubelet`策略在绑定前预演`NUMA`位掩码匹配 | 在`Volcano Job`的`spec.tasks.topologyPolicy`声明`restricted`或`single-numa-node` |
+
+结合本专栏前文已落地的`Volcano`批调度底座，**中心调度侧配套选用`Volcano`原生路线（`resource-exporter` + `Numatopo` + `numa-aware`）**（采用原生默认调度器的独立推理池可对应选用上游`NodeResourceTopologyMatch`）；下文实操先聚焦最易触发性能掉底的单机侧`Kubelet`四大`Manager`对称预留与四维同域对齐验收。
 
 ## Ubuntu 26.04四维NUMA同域对齐落地实战
 

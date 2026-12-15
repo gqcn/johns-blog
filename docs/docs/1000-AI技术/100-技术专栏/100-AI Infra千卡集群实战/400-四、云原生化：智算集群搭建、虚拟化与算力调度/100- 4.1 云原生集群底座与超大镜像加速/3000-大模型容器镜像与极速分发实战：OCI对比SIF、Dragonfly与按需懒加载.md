@@ -25,7 +25,7 @@ description: "百台节点并发拉取数十GB大模型镜像极易打爆中心�
 toc_max_heading_level: 3
 date: "2026-12-02"
 last_update:
-  date: "2026-12-11"
+  date: "2026-12-15"
 ---
 
 ## 千卡大镜像冷启动风暴
@@ -93,6 +93,8 @@ apptainer exec --nv ./cuda_2604.sif nvidia-smi -L
 | **容器启动前置条件** | 无需解压，挂上并行存储即启动 | **必须`100%`拉完并全量解压所有层** | **仅拉完几`MB`索引即刻秒级启动进程** |
 | <span style={{whiteSpace: 'nowrap'}}><strong>`K8s`云原生集成度</strong></span> | 弱（非标准`CRI`原生形态） | **原生标准，零转换成本** | **标准`OCI`兼容，挂接`Snapshotter`即用** |
 | **最契合适用场景** | 纯`Slurm`超算集群与单文件归档 | 常规小体积服务或预热充分的静态池 | **千卡数十`GB`大模型训练与推理秒级扩容** |
+
+综合`Kubernetes`云原生标准兼容度与数十`GB`级大模型镜像冷启动耗时，**本专栏后文及后续统一`AI`资产平台均采用「标准`OCI`兼容底座（常规小镜像开启`Zstd`压缩）+ `Nydus RAFS v6`块级按需懒加载」方案展开实战**；`Apptainer SIF`则更适合纯`Slurm`超算集群或共享并行存储只读直挂等特定场景。
 
 :::info 延伸阅读
 若想深入了解`Apptainer SIF`内部二进制结构与`Loop`直挂原理、`OCI`流式解包引发大镜像冷启动的四大底层瓶颈，以及`Nydus`（`RAFS v6`与`EROFS over fscache`）、`OverlayBD`、`eStargz`、`SOCI`等按需加载方案与“轻量化`OCI`底座挂载共享`SquashFS`/`SIF`”过渡架构的全面拆解，可参考站内专题文章：[云原生大模型训练平台镜像对比与加速方案：Apptainer SIF与Docker OCI](/ai/llm-training-platform-image-apptainer-sif-vs-oci-acceleration)。

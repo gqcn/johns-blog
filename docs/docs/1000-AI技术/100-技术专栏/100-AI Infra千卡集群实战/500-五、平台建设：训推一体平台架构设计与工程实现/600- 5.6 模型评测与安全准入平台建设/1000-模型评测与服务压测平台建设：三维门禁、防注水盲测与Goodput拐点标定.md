@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation"
-title: "52 | 模型评测与服务压测平台建设：三维门禁、防注水盲测与Goodput拐点标定"
+title: "55 | 模型评测与服务压测平台建设：三维门禁、防注水盲测与Goodput拐点标定"
 hide_title: true
 keywords:
   - 千卡集群实战
@@ -25,7 +25,7 @@ description: "训练与推理自测放行易致刷分注水与越狱风险外溢
 toc_max_heading_level: 3
 date: "2026-12-09"
 last_update:
-  date: "2026-12-14"
+  date: "2026-12-15"
 ---
 
 :::tip 阅读提示
@@ -97,6 +97,8 @@ flowchart TB
 | **客观与综合能力评测** | • **[`lm-evaluation-harness`](https://github.com/EleutherAI/lm-evaluation-harness)**：覆盖数百项推理、数学、代码基准，原生支持`vLLM`与`OpenAI`远程接口<br/>• **[`EvalScope`](https://github.com/modelscope/evalscope)** / **[`OpenCompass`](https://github.com/open-compass/opencompass)**：中文与多模态企业基准丰富，支持主观`LLM-as-a-Judge`与竞技场盲测 | 社区事实标准尺子，扩展自定义业务数据集便捷；公开题库需配合企业私域加密盲测集防范刷榜污染 | **适用于训练流水线产出准入、量化压缩精度损耗核验与多版本横向能力对比的常用评测引擎** |
 | **内容安全与红队扫描** | • **[`NVIDIA Garak`](https://github.com/NVIDIA/garak)**：大模型漏洞与红队扫描器，内置越狱诱导、提示词注入、毒性输出与幻觉探针库<br/>• **[`Microsoft PyRIT`](https://github.com/Azure/PyRIT)**：支持多轮自适应红队攻击编排与风险打分 | 自动化探针覆盖面广，易于封装为无状态批作业；需叠加企业行业合规敏感词与专属拒答集 | **模型晋升`Released`前的安全合规一票否决门禁与定期红队回归巡检** |
 | **高并发流式性能压测** | • **[`vllm bench serve`](https://docs.vllm.ai/en/latest/cli/bench/serve/)**：[`vLLM`](https://github.com/vllm-project/vllm)原生内置，直接支持`--goodput ttft:X tpot:Y`双门槛测算与变长分布<br/>• **[`NVIDIA AIPerf`](https://github.com/ai-dynamo/aiperf)**（`GenAI-Perf`演进版）：多进程架构消除客户端`Python GIL`瓶颈，支持泊松到达率与多轮前缀缓存仿真 | `vllm bench serve`轻量开箱即用（超`500 QPS`需留意单进程客户端瓶颈）；`AIPerf`高并发施压能力强、统计严谨 | **`vllm bench serve`用于日常上线前单池阶梯扫描；`AIPerf`用于大规模集群网关高并发压测** |
+
+综合三类维度的工程成熟度与集成成本，**本专栏`eval`平台在底座工具上锁定如下组合**：客观能力评测以`lm-evaluation-harness`作为基础引擎（中文与多模态场景按需对接`EvalScope`），安全红队扫描选用`NVIDIA Garak`（需多轮自适应攻击编排时可扩展`PyRIT`），流式性能压测日常门禁与下文`Ubuntu 26.04`实战脚本采用`vllm bench serve`（大规模高并发网关压测按需切换至`NVIDIA AIPerf`）。
 
 基于上述引擎底座，`apps/backend/internal/service/eval`模块在平台内收敛为**五大核心功能子模块**：
 
