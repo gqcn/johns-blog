@@ -1,6 +1,6 @@
 ---
 slug: "/observability/kubernetes-internal-metrics"
-title: "Kubernetes 内部组件指标：API Server、Kubelet 与运行时 Label 说明"
+title: "Kubernetes内部组件指标：API Server、Kubelet与运行时Label说明"
 hide_title: true
 keywords:
   ["Kubernetes", "Prometheus", "API Server", "Kubelet", "client-go", "Go 运行时", "Workqueue", "Label"]

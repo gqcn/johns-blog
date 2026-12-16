@@ -49,7 +49,7 @@ last_update:
 
 ![OpenAI大规模Kubernetes训练实践全景：涵盖批调度定位与混合云机房架构、2500至7500节点控制面与网络演进、Preflight主动体检与协同调度机制、以及PB级日志治理与MRC超算网络](<assets/OpenAI：基于Kubernetes的AI大规模训练实践/image.webp>)
 
-## 为什么OpenAI将Kubernetes作为批处理调度底座
+## OpenAI为何用Kubernetes做批处理底座
 
 在传统高性能计算（`HPC`）领域，`Slurm`长期占据批处理作业调度的主流地位。`OpenAI`在早期选型中并未沿用传统超算栈，而是将`Kubernetes`主要作为面向深度学习研究的**批处理调度系统**（`Batch-Scheduling System`）使用。这一决策根植于研究型组织的迭代模式、跨云与自建机房的混合算力形态，以及训练负载的独特物理特征。
 
@@ -115,7 +115,7 @@ timeline
          : OCP发布MRC规范 发表静态SRv6论文
 ```
 
-## 控制面与存储扩展：从500节点到7500节点的攻坚
+## 控制面与存储扩展：500到7500节点攻坚
 
 在`Kubernetes`集群规模向数千节点推进的过程中，最早触及天花板的并非计算节点本身，而是承担全局状态存储与事件分发职责的控制面（`etcd`与`kube-apiserver`），以及新节点入场时的重型容器镜像分发链路。
 
@@ -198,7 +198,7 @@ flowchart TB
 | <span style={{whiteSpace: 'nowrap'}}><strong>并发下载与超时阈值</strong></span> | 设置`kubelet`的`--image-pull-progress-deadline=30m`；调整`Docker`守护进程`max-concurrent-downloads=10` | 加快排队镜像的并行下载速度，防止慢速拉取中途被超时取消 |
 | **虚拟机母盘预加载** | 构建节点镜像时执行`docker image save -o /opt/preloaded_docker_images.tar`，实例启动阶段执行`docker image load` | 规避`gcr.io`单`IP`的`NAT`配额限制，提前预热`pause`及`Dota`等高频内部镜像 |
 
-## 大规模集群网络演进：从Overlay绕行到20万IP原生直通
+## 集群网络演进：从Overlay到20万IP直通
 
 对于高度依赖`MPI`跨机通信的分布式训练任务而言，容器网络不仅决定了节点间数据交换吞吐，还在数千节点与约`200,000`个在用`IP`规模下直接考验着`Linux`内核邻居表与集群`DNS`服务的承载极限。
 

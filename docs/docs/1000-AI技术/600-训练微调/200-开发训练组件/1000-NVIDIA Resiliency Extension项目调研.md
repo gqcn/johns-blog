@@ -1,6 +1,6 @@
 ---
 slug: "/ai/nvidia-resiliency-ext"
-title: "NVIDIA Resiliency Extension项目调研：大规模PyTorch训练的容错与恢复"
+title: "NVIDIA Resiliency Extension：大规模PyTorch训练容错与恢复"
 hide_title: true
 keywords:
   [

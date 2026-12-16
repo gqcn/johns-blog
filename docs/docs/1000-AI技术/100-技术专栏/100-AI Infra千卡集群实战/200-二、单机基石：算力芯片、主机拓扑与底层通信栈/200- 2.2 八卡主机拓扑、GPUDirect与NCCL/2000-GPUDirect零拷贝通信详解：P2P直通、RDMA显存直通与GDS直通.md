@@ -34,7 +34,7 @@ last_update:
   date: "2026-12-15"
 ---
 
-## 为何高规格硬件会被“内存中转税”拖垮
+## 硬件为何会被“内存中转税”拖垮
 
 ![GPUDirect零拷贝技术家族全景：对比主机内存Bounce Buffer二次跨PCIe中转开销与BAR1窗口DMA一步直通，统览P2P、RDMA、GDS与IBGDA四大分支及锁页内存互补边界](<assets/GPUDirect零拷贝通信详解：P2P直通、RDMA显存直通与GDS直通/image.webp>)
 

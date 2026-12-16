@@ -19,7 +19,7 @@ last_update:
   date: "2024-04-27"
 ---
 
-## select、poll、epoll与kqueue简介
+## 四种IO多路复用模型简介
 
 |     |     |
 | --- | --- |
@@ -33,7 +33,7 @@ last_update:
 *   水平触发（level-triggered）：只要满足条件，就触发一个事件(只要有数据没有被获取，内核就不断通知你)。
 *   边缘触发（edge-triggered）：每当状态变化时，触发一个事件。
 
-## select、poll、epoll与kqueue区别
+## 四种IO多路复用模型区别
 
 |     |     |     |     |     |
 | --- | --- | --- | --- | --- |

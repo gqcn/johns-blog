@@ -54,7 +54,7 @@ last_update:
 
 ![云原生集群下Pod间RDMA通信实现全景：双通道模型、四道隔离高墙、软硬件驱动协同、四大主流架构方案、RoCEv2与IB底层机制差异及容器运行时调优](<assets/云原生集群下Pod间RDMA通信实现指南：从底层原理到IB与RoCE落地实践/image.webp>)
 
-## 前置基石：Linux下RDMA的“双通道模型”与容器化困局
+## 前置基石：RDMA双通道模型与容器化困局
 
 ![RDMA通信双通道协同模型与容器化四道隔离高墙：控制寻址通道与直通数据通道的分离机制，以及网络命名空间、设备文件、锁页内存与跨界驱动的深度拆解](<assets/云原生集群下Pod间RDMA通信实现指南：从底层原理到IB与RoCE落地实践/image-1.webp>)
 
@@ -291,7 +291,7 @@ flowchart TB
 
 > **工程避坑提示**：在`Kubernetes`节点上，如果只打通了`Pod`间的普通主机内存`RDMA`，但宿主机未加载`nvidia_peermem`（或未启用开源`GPU`驱动的`DMA-BUF`支持），`NCCL`并不会报错停止，而是会悄悄回退到“先把数据从`GPU`显存经`PCIe`拷回宿主机`CPU`内存，再由`RDMA`网卡从`CPU`内存发出”的降级路径，导致跨机多卡通信带宽暴跌`50%`以上。
 
-## 网络与设备插件层：云原生Pod间RDMA的四大主流架构
+## 网络与设备插件层：Pod间RDMA四大架构
 
 ![云原生Pod间RDMA四大主流架构对比：双平面多网卡架构、HostNetwork直通、Macvlan/IPoIB共享、SR-IOV硬件虚拟化独占与Host-Device整卡直通](<assets/云原生集群下Pod间RDMA通信实现指南：从底层原理到IB与RoCE落地实践/image-3.webp>)
 
@@ -458,7 +458,7 @@ flowchart LR
 | **是否需要开启硬件`SR-IOV`** | 否 | **否** | **是**（需`BIOS`与固件开启`VF`） | 否 |
 | **典型生产适用场景** | 早期单租户整机独占训练、快速概念验证（`PoC`） | 推理服务、微调任务、少网卡节点的多`Pod`共享集群 | 多租户智算云平台、需要严格安全隔离与带宽保障的集群 | `8GPU+8NIC`轨道路由（`Rail-Optimized`）大规模分布式训练集群 |
 
-## 协议差异深潜：RoCEv2与InfiniBand在Pod通信中的底层机制
+## 协议差异：RoCEv2与IB的Pod通信机制
 
 ![RoCEv2与InfiniBand在Pod通信中的底层机制与配置差异：动态GID表映射与无损流控，对比IPoIB握手、LID寻址与SR-IOV动态PKey分区](<assets/云原生集群下Pod间RDMA通信实现指南：从底层原理到IB与RoCE落地实践/image-4.webp>)
 
@@ -567,7 +567,7 @@ flowchart TB
 | **外部控制面依赖** | 全分布式控制面（交换机运行`BGP`/`PFC`/`ECN`，无需中心控制器参与`Pod`生命周期） | 集中式控制面（强依赖子网管理器`SM`；若使用`IB-SRIOV`动态分区，还需部署`ib-kubernetes`对接`UFM`） |
 | **容器与节点调优重心** | 必须确保`GID Index`正确匹配、容器内配置`NCCL_IB_TC`/`SL`对齐交换机无损队列、关闭`ARP`串扰 | 链路层天生基于信用流控无损传输，无需配置`PFC`/`ECN`，重心在于`SM`状态与`IPoIB`接口连通性 |
 
-## 容器运行时与节点级调优：解锁内存锁页、CDI与拓扑亲和
+## 运行时与节点调优：内存锁页、CDI与拓扑亲和
 
 ![容器运行时与节点级调优实践：RLIMIT_MEMLOCK三层拦截与containerd解禁方案、CDI规范设备注入及Kubelet Topology Manager硬件拓扑对齐](<assets/云原生集群下Pod间RDMA通信实现指南：从底层原理到IB与RoCE落地实践/image-5.webp>)
 
@@ -709,7 +709,7 @@ flowchart TB
 | **主板`BIOS`设置** | `PCIe ACS`（访问控制服务） | **必须关闭（`Disable ACS`）**。若开启`ACS`，`PCIe Switch`会强制把所有点对点（`P2P`）流量重定向到`CPU Root Complex`绕一圈，导致`GPUDirect RDMA`延迟飙升甚至完全失效 |
 | **宿主机内核启动参数** | `/etc/default/grub`中的`GRUB_CMDLINE_LINUX` | 添加`iommu=pt`（`Pass-Through`透传模式）。既保留了`SR-IOV`所需的`IOMMU`中断重映射能力，又避免了每次`RDMA DMA`操作都触发高昂的`IOMMU`页表转换开销 |
 
-## 生产级实战：基于NVIDIA Network Operator落地与验证
+## Network Operator生产落地与验证
 
 ![基于NVIDIA Network Operator落地与四步标准化验证排障：NicClusterPolicy全局编排、NV-IPAM地址池、业务Pod配置、四步验证法与故障排查速查](<assets/云原生集群下Pod间RDMA通信实现指南：从底层原理到IB与RoCE落地实践/image-6.webp>)
 

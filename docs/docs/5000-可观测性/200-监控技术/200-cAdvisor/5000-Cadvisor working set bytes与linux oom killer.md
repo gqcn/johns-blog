@@ -28,7 +28,7 @@ last_update:
 
 其中`container_memory_working_set_bytes`包含了`pagecache`内存，如果容器使用了较多的`pagecache`，计算出来的内存使用率会比较偏高。那么我们需要关心的指标应该是哪些呢？这需要解答`linux`内核`oom killer`依赖哪些具体的`cgroup`指标项来执行`oom kill`。
 
-## container\_memory\_working\_set\_bytes的具体实现
+## `working_set_bytes`指标的具体实现
 
 `cadvisor`中的源码计算如下：
 

@@ -1,6 +1,6 @@
 ---
 slug: "/programming/golang-sigsegv-error"
-title: "unexpected fault address 0x0 fatal error: fault signal SIGSEGV: segmentation violation"
+title: "Go SIGSEGV段错误：unexpected fault address 0x0"
 hide_title: true
 keywords:
   ["SIGSEGV", "段错误", "内存访问错误", "并发Bug", "错误分析", "进程崩溃"]

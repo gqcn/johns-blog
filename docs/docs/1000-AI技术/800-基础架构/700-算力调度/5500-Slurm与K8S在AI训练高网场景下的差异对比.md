@@ -435,7 +435,7 @@ nvidia.com/gpu.clique=<GPUFabric-ClusterUUID.CliqueID>
 | <span style={{whiteSpace: 'nowrap'}}><strong> 未来方向</strong></span> | 功能稳定，持续改进 | `DRA API`已稳定，`GPU`拓扑调度实现仍在演进 |
 | <span style={{whiteSpace: 'nowrap'}}><strong> 生产成熟度</strong></span> | 高，生产广泛部署 | 传统模型较低，`DRA`方案需按厂商实现验证 |
 
-## OpenAI的K8S AI训练实践：如何规避拓扑调度短板
+## OpenAI的K8S训练实践：规避拓扑调度短板
 
 `OpenAI`公开资料显示，其大规模训练平台长期使用`Kubernetes`作为批调度和工作负载管理系统。这个案例经常被用来说明`K8S`可以承载超大规模`AI`训练，但需要注意：`OpenAI`的实践并不是“直接使用原生`kube-scheduler`解决所有高网拓扑调度问题”，而是通过**整节点调度、非阻塞高性能网络、自研平台能力和调度器插件**，把许多`K8S`原本不擅长的问题转化为更简单的工程约束。
 

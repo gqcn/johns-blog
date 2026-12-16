@@ -10,7 +10,7 @@ last_update:
   date: "2024-01-31"
 ---
 
-## 删除`ns`失败，`ns`一直处于`Terminating`状态
+## 删除`ns`卡在`Terminating`状态
 
 首先，保证`ns`下所有的`pod`已经删除，如果`pod`未删除完毕，那么保证`pod`删除完毕后再看`ns`是否删除。
 

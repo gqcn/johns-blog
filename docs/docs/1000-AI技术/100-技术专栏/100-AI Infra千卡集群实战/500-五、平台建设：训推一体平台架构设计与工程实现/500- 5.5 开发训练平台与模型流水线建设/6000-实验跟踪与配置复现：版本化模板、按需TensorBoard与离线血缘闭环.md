@@ -86,7 +86,7 @@ last_update:
 flowchart TB
     subgraph TrainWrite ["<span style='white-space:nowrap'><b>① 训练运行期规范目录自动落盘（零伴生 Sidecar）</b></span>"]
         direction LR
-        Jobs["<b>多组历史与在跑训练作业</b><br/>服务端统一注入 PLATFORM_TENSORBOARD_DIR<br/>与 WANDB_DIR / SWANLAB_LOG_DIR"] ==>|"Rank-0 写入"| ExpFS["<b>XSKY MeshFS 规范实验根路径</b><br/>/workspace/.platform-experiments/&lt;job-id&gt;/<br/>├── tb_logs/ · ├── tracker_offline/ · └── ckpts/"]
+        Jobs["<b>多组历史与在跑训练作业</b><br/>服务端统一注入 PLATFORM_TENSORBOARD_DIR<br/>与 WANDB_DIR / SWANLAB_LOG_DIR"] ==>|"Rank-0 写入"| ExpFS["<b>XSKY MeshFS 规范实验根路径</b><br/>/workspace/.platform-experiments/&lt;job-id&gt;/<br/>子目录：tb_logs/ · tracker_offline/ · ckpts/"]
     end
 
     subgraph OnDemand ["<span style='white-space:nowrap'><b>② 按需唤醒只读共享代理与 30 分钟空闲缩零</b></span>"]
