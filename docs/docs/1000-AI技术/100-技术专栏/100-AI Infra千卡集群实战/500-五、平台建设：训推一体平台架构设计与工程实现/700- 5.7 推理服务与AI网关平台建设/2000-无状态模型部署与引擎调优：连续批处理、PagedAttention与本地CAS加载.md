@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/llm-inference-engines-continuous-batching-pagedattention-and-quantization"
-title: "57 | 无状态模型部署与引擎调优：连续批处理、PagedAttention与本地CAS加载"
+title: "58 | 无状态模型部署与引擎调优：连续批处理、PagedAttention与本地CAS加载"
 hide_title: true
 keywords:
   - 千卡集群实战

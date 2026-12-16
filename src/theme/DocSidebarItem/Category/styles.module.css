@@ -2,3 +2,23 @@
   min-width: 0;
   flex: 1 1 auto;
 }
+
+.sectionIcon {
+  display: block;
+  flex: none;
+  margin-right: 0.45rem;
+  opacity: 0.72;
+  transition: opacity var(--ifm-transition-fast)
+    var(--ifm-transition-timing-default);
+}
+
+.categoryItemWithIcon > :global(.menu__list-item-collapsible:hover) .sectionIcon,
+.categoryLinkWithIcon:global(.menu__link--active) .sectionIcon {
+  opacity: 1;
+}
+
+/* Align level-2 indentation guide with the optical center of the level-1 icon. */
+:global(.theme-doc-sidebar-menu.menu__list) > .categoryItemWithIcon > :global(.menu__list) {
+  margin-left: 1.1875rem;
+  padding-left: 0.2rem;
+}

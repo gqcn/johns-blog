@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/enterprise-ai-gateway-streaming-billing-quota-and-canary-practice"
-title: "60 | 企业级AI网关流式治理：多租虚拟密钥、两阶段Token计费与合规回流"
+title: "61 | 企业级AI网关流式治理：多租虚拟密钥、两阶段Token计费与合规回流"
 hide_title: true
 keywords:
   - 千卡集群实战

@@ -46,6 +46,8 @@ last_update:
 
 ## 背景与痛点
 
+![AI编程的工程纪律困境与Process over Prompt破局：六大工程痛点、典型翻车反例与强制技能流程约束](assets/Superpowers：为AI编程智能体赋予工程化超能力/image-5.webp)
+
 ### AI编程工具的工程管理困境
 
 当前主流的`AI`编程工具在代码生成层面已经相当出色，但在**工程管理层面**却普遍存在以下问题：
@@ -84,7 +86,7 @@ last_update:
 
 ## 什么是Superpowers
 
-![什么是Superpowers](assets/Superpowers：为AI编程智能体赋予工程化超能力/image-4.webp)
+![Superpowers四大核心工程设计原则与生态支持：强制技能触发、可组合性、子智能体驱动开发与证据优先](assets/Superpowers：为AI编程智能体赋予工程化超能力/image-4.webp)
 
 `Superpowers`是一个完整的软件开发工作流框架，构建于一套可组合的"技能"（`Skills`）之上。其官方定义是：
 
@@ -156,6 +158,8 @@ last_update:
 ## 完整工作流
 
 `Superpowers`的核心工作流按照以下步骤依次触发：
+
+![Superpowers七阶段自动工作流与14项核心技能库全景：头脑风暴、独立工作树、细粒度计划、TDD红绿重构与实证验收收尾](assets/Superpowers：为AI编程智能体赋予工程化超能力/image-6.webp)
 
 
 1. **阶段一：头脑风暴与设计（brainstorming）**

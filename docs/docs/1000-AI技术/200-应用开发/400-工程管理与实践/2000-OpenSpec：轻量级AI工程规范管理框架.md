@@ -45,7 +45,7 @@ last_update:
 
 ## 什么是OpenSpec
 
-![什么是OpenSpec](assets/2000-OpenSpec：轻量级AI工程规范管理框架/image-3.webp)
+![OpenSpec轻量级AI工程规范管理框架全景：核心定位、双目录架构与同类SDD工具横向对比](assets/2000-OpenSpec：轻量级AI工程规范管理框架/image-3.webp)
 
 `OpenSpec`的官方定义是：
 
@@ -75,6 +75,8 @@ last_update:
 ## 核心概念
 
 理解`OpenSpec`的工作原理，需要掌握以下几个核心概念。
+
+![OpenSpec四大核心概念与增量规范机制：Specs与Changes双区隔离、Artifacts工件依赖链、Delta Specs行为合同与天然上下文分片](assets/2000-OpenSpec：轻量级AI工程规范管理框架/image-4.webp)
 
 ### Specs（规范，系统的事实来源）
 
@@ -178,6 +180,8 @@ proposal ──► specs ──► design ──► tasks ──► implement
 ## 核心工作流命令
 
 `OpenSpec`通过 **`Profile`（配置模式）** 控制安装哪些斜杠命令，共有两种`Profile`。
+
+![OpenSpec工作流模式、配置注入与多工具生态：双Profile命令切换、config.yaml隐性约束注入与20+主流AI助手集成](assets/2000-OpenSpec：轻量级AI工程规范管理框架/image-5.webp)
 
 :::warning 注意
 由于不同`AI`工具对斜杠命令的命名规范有所差异，在`VSCode Github Copilot`中的斜杠命令名称与`Claude Code`下的略有不同。

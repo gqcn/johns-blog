@@ -43,7 +43,7 @@ last_update:
 
 ## 传统开发范式的痛点
 
-![传统开发范式的痛点](assets/SDD规范驱动开发：AI时代的软件工程新范式/image.webp)
+![传统开发范式的痛点与权力倒置根源：Vibe Coding四大失控危机、传统SDLC五大局限与规范实现鸿沟](assets/SDD规范驱动开发：AI时代的软件工程新范式/image.webp)
 
 ### "凭感觉编码"的危机
 
@@ -72,7 +72,7 @@ last_update:
 
 ## 什么是SDD规范驱动开发
 
-![什么是SDD规范驱动开发](assets/SDD规范驱动开发：AI时代的软件工程新范式/image-1.webp)
+![SDD规范驱动开发核心范式：权力倒置思想、三大落地条件、六大核心原则、四阶段闭环工作流与效率对比](assets/SDD规范驱动开发：AI时代的软件工程新范式/image-1.webp)
 
 ### 核心思想：权力的倒置
 
@@ -163,6 +163,8 @@ flowchart TD
 ## SDD相关工具
 
 在目前开源实践中，有多个团队推出了支持`SDD`方法论的工具，其中最具代表性的三款是`OpenSpec`、`Spec-kit`和`Superpowers`。它们都以结构化规范和工程化流程为核心，解决`AI`编程中的上下文漂移与质量失控问题，但在设计哲学、触发机制和适用场景上各有侧重。
+
+![主流SDD工具横向对比与选型决策树：OpenSpec轻量规范、Spec-kit宪法门禁与Superpowers自动技能架构选型](assets/SDD规范驱动开发：AI时代的软件工程新范式/image-2.webp)
 
 ### OpenSpec
 

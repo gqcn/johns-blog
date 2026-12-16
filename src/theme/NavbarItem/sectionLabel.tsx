@@ -1,59 +1,11 @@
 import React from 'react';
 import {
-  Activity,
-  Bot,
-  Box,
-  Code,
-  FileText,
-  GitBranch,
-  History,
-  Layers,
-  LayoutGrid,
-  Mountain,
-  Network,
-  Notebook,
-  User,
-  type LucideIcon,
-} from 'lucide-react';
+  getSectionIcon,
+  sectionIconForPath,
+  type SectionIconName,
+} from '@site/src/sectionIcons';
 
-const icons = {
-  ai: Bot,
-  box: Box,
-  cluster: Network,
-  notes: Notebook,
-  programming: Code,
-  architecture: Layers,
-  observability: Activity,
-  life: Mountain,
-  more: LayoutGrid,
-  about: User,
-  blog: FileText,
-  updates: History,
-  source: GitBranch,
-} satisfies Record<string, LucideIcon>;
-
-export type SectionIconName = keyof typeof icons;
-
-const iconByPath: Record<string, SectionIconName> = {
-  '/cloud-native': 'box',
-  '/notes': 'notes',
-  '/programming': 'programming',
-  '/architecture': 'architecture',
-  '/observability': 'observability',
-  '/life': 'life',
-  '/aboutme': 'about',
-  '/blog': 'blog',
-  '/updates': 'updates',
-};
-
-export function sectionIconForPath(
-  to: string | undefined,
-): SectionIconName | undefined {
-  if (!to) {
-    return undefined;
-  }
-  return iconByPath[to];
-}
+export {sectionIconForPath, type SectionIconName};
 
 export function SectionLabel({
   name,
@@ -62,7 +14,7 @@ export function SectionLabel({
   name: SectionIconName;
   text: string;
 }): JSX.Element {
-  const Icon = icons[name];
+  const Icon = getSectionIcon(name);
   return (
     <>
       <Icon

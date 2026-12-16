@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/experiment-tracking-templates-tensorboard-and-lineage"
-title: "53 | 实验跟踪与配置复现：版本化模板、按需TensorBoard与离线血缘闭环"
+title: "54 | 实验跟踪与配置复现：版本化模板、按需TensorBoard与离线血缘闭环"
 hide_title: true
 keywords:
   - 千卡集群实战
@@ -29,7 +29,7 @@ last_update:
 
 ![大模型高频算法迭代三大实验失溯痛点、五大主流实验跟踪工具横向选型对比及平台开放双模跟踪架构收敛定位](<assets/实验跟踪与配置复现：版本化模板、按需TensorBoard与离线血缘闭环/image.webp>)
 
-上一篇解决了单次百卡训练作业“跑得通、查得清”的排障诊断问题。但在真实的大模型算法迭代中，**好模型从来不是跑一次跑出来的，而是从几十乃至上百组不同学习率退火策略、语料混合配比（`Data Mixing`）、`LoRA Rank`与`GRPO`奖励权重的对比实验中筛选出来的**。
+上一篇解决了单次多机分布式训练作业“跑得通、查得清”的排障诊断问题。但在真实的大模型算法迭代中，**好模型从来不是跑一次跑出来的，而是从几十乃至上百组不同学习率退火策略、语料混合配比（`Data Mixing`）、`LoRA Rank`与`GRPO`奖励权重的对比实验中筛选出来的**。
 
 ### 高频迭代中的三类实验失溯痛点
 

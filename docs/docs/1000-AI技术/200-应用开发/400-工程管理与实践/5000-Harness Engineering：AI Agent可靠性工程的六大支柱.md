@@ -47,7 +47,7 @@ last_update:
 
 ## 什么是Harness Engineering
 
-![Harness Engineering](<assets/5000-Harness Engineering：AI Agent可靠性工程的六大支柱/image.webp>)
+![Harness Engineering全景：Agent等于Model加Harness核心等式、模型中心论五大困局与六大工程支柱闭环](<assets/5000-Harness Engineering：AI Agent可靠性工程的六大支柱/image.webp>)
 
 `Harness Engineering`（驾驭工程）是`AI Agent`开发领域中一个关键的工程方法论，其核心理念是：
 
@@ -101,7 +101,7 @@ Agent = Model + Harness
 
 ### 上下文架构（Context Architecture）
 
-![上下文架构（Context Architecture）](<assets/5000-Harness Engineering：AI Agent可靠性工程的六大支柱/image-1.webp>)
+![上下文架构支柱：突破40%上下文性能墙、化解静默上下文焦虑与精准上下文重置策略](<assets/5000-Harness Engineering：AI Agent可靠性工程的六大支柱/image-1.webp>)
 
 **核心理念**：精准设计进入模型上下文的信息，避免信息过载。
 
@@ -138,7 +138,7 @@ Agent = Model + Harness
 
 ### 架构约束（Architectural Constraints）
 
-![架构约束（Architectural Constraints）](<assets/5000-Harness Engineering：AI Agent可靠性工程的六大支柱/image-2.webp>)
+![架构约束支柱：用代码、权限与工具边界取代脆弱Prompt劝说，构建纵深硬约束防护](<assets/5000-Harness Engineering：AI Agent可靠性工程的六大支柱/image-2.webp>)
 
 **核心理念**：用工具和代码强制执行规则，而非依赖`prompt`软约束。
 
@@ -182,7 +182,7 @@ Agent = Model + Harness
 
 ### 自验证循环（Self-Validation Loops）
 
-![自验证循环（Self-Validation Loops）](<assets/5000-Harness Engineering：AI Agent可靠性工程的六大支柱/image-3.webp>)
+![自验证循环支柱：内置检查点与执行预算防死循环，通过生成者与评估者分离治理静默失败](<assets/5000-Harness Engineering：AI Agent可靠性工程的六大支柱/image-3.webp>)
 
 **核心理念**：在`Agent`执行流程中内置验证检查点，防止死循环与静默失败。
 
@@ -257,7 +257,7 @@ flowchart TD
 
 ### 上下文隔离（Context Isolation）
 
-![上下文隔离（Context Isolation）](<assets/5000-Harness Engineering：AI Agent可靠性工程的六大支柱/image-4.webp>)
+![上下文隔离支柱：用精简任务契约取代共享历史，阻断多Agent协作中的信息污染与级联故障](<assets/5000-Harness Engineering：AI Agent可靠性工程的六大支柱/image-4.webp>)
 
 **核心理念**：多`Agent`协作时，保持每个`Agent`上下文的纯净性，防止跨越边界的信息污染。
 
@@ -298,7 +298,7 @@ flowchart TD
 
 ### 熵治理（Entropy Governance）
 
-![熵治理（Entropy Governance）](<assets/5000-Harness Engineering：AI Agent可靠性工程的六大支柱/image-5.webp>)
+![熵治理支柱：定期蒸馏结论、丢弃过程噪声并像数据库VACUUM一样自洁，守护Agent长期健康度](<assets/5000-Harness Engineering：AI Agent可靠性工程的六大支柱/image-5.webp>)
 
 **核心理念**：建立自维护机制，对抗`Agent`系统中上下文和状态的自然熵增趋势。
 
@@ -360,7 +360,7 @@ flowchart TD
 
 ### 可拆卸性（Detachability）
 
-![可拆卸性（Detachability）](<assets/5000-Harness Engineering：AI Agent可靠性工程的六大支柱/image-6.webp>)
+![可拆卸性支柱：三层解耦与薄适配层架构，让Harness核心资产优雅拥抱底层模型快速迭代](<assets/5000-Harness Engineering：AI Agent可靠性工程的六大支柱/image-6.webp>)
 
 **核心理念**：以模块化设计构建`Harness`系统，使其能够随着模型的迭代进化而优雅适配。
 
@@ -434,6 +434,8 @@ flowchart TD
 ```
 
 ## Harness Engineering最佳实践
+
+![Harness Engineering最佳实践：问题驱动渐进建设、精选高质量工具集、三层可观测度量与随模型演进动态裁剪](<assets/5000-Harness Engineering：AI Agent可靠性工程的六大支柱/image-7.webp>)
 
 ### 以问题为导向，不要过度预防
 

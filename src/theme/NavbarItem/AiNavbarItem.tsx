@@ -4,7 +4,7 @@ import {useLocation} from '@docusaurus/router';
 import DefaultNavbarItem from '@theme/NavbarItem/DefaultNavbarItem';
 import {thousandGpuSidebarId} from '@site/src/thousandGpuColumn';
 import {useEffectiveSidebarName} from '@site/src/sidebarContext';
-import {SectionLabel} from './sectionLabel';
+import {SectionLabel, sectionIconForPath} from './sectionLabel';
 
 type Props = {
   mobile?: boolean;
@@ -33,7 +33,12 @@ export default function AiNavbarItem({
   return (
     <DefaultNavbarItem
       mobile={mobile}
-      label={<SectionLabel name="ai" text={label ?? 'AI技术'} />}
+      label={
+        <SectionLabel
+          name={sectionIconForPath(aiSectionPath) ?? 'ai'}
+          text={label ?? 'AI技术'}
+        />
+      }
       to={aiSectionPath}
       className={clsx('navbar-column-link', className)}
       isActive={() => !inColumn && isAiSectionPath(pathname)}

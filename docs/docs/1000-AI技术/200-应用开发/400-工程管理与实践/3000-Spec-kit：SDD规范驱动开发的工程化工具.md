@@ -42,7 +42,7 @@ last_update:
 
 ## 什么是Spec-kit
 
-![Spec-kit](assets/Spec-kit：SDD规范驱动开发的工程化工具/image.webp)
+![Spec-kit工程化工具包全景：项目宪法、规范模板门禁、特性分支隔离与主流AI助手支持生态](assets/Spec-kit：SDD规范驱动开发的工程化工具/image.webp)
 
 `Spec-kit`的官方定义是：
 
@@ -84,6 +84,8 @@ last_update:
 ## 核心功能与文档体系
 
 `Spec-kit`的工作流围绕一系列规范文档展开，每类文档有其特定的职责和生成方式。
+
+![Spec-kit核心文档体系与六步工程流水线：项目宪法统领下的规范、技术方案、任务拆解与四道人工审核门控](assets/Spec-kit：SDD规范驱动开发的工程化工具/image-2.webp)
 
 ### 项目目录结构
 
@@ -466,6 +468,8 @@ specify init my-project --ai gemini --no-git
 ## 应用场景
 
 `Spec-kit`并非适用于所有情境，以下场景能够最大化发挥其价值。
+
+![Spec-kit典型应用场景与适用边界矩阵：Greenfield、Brownfield、团队协作、高频变更与不适用场景权衡](assets/Spec-kit：SDD规范驱动开发的工程化工具/image-3.webp)
 
 ### 从零构建新项目（Greenfield）
 

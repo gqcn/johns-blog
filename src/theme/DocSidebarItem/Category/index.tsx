@@ -12,13 +12,15 @@ import {
   isActiveSidebarItem,
   findFirstSidebarItemLink,
   useDocSidebarItemsExpandedState,
+  useDocsSidebar,
 } from '@docusaurus/plugin-content-docs/client';
 import Link from '@docusaurus/Link';
 import {translate} from '@docusaurus/Translate';
 import useIsBrowser from '@docusaurus/useIsBrowser';
 import DocSidebarItems from '@theme/DocSidebarItems';
 import type OriginalCategory from '@theme-original/DocSidebarItem/Category';
-import {useSidebarAwareHref} from '@site/src/sidebarContext';
+import {getSectionIcon, sectionIconForPath} from '@site/src/sectionIcons';
+import {mainSidebarId, useSidebarAwareHref} from '@site/src/sidebarContext';
 import DraftBadge from '@site/src/components/DraftBadge';
 import styles from './styles.module.css';
 
@@ -105,6 +107,14 @@ export default function DocSidebarItemCategory({
 }: Props): JSX.Element {
   const {items, label, collapsible, className, href, customProps} = item;
   const isDraft = customProps?.draft === true;
+  const sidebar = useDocsSidebar();
+  const sectionIconName =
+    level === 1 && sidebar?.name === mainSidebarId
+      ? sectionIconForPath(href)
+      : undefined;
+  const SectionIcon = sectionIconName
+    ? getSectionIcon(sectionIconName)
+    : undefined;
   const {
     docs: {
       sidebar: {autoCollapseCategories},
@@ -147,6 +157,7 @@ export default function DocSidebarItemCategory({
         'menu__list-item',
         {
           'menu__list-item--collapsed': collapsed,
+          [styles.categoryItemWithIcon]: Boolean(SectionIcon),
         },
         className,
       )}>
@@ -159,6 +170,7 @@ export default function DocSidebarItemCategory({
             'menu__link--sublist': collapsible,
             'menu__link--sublist-caret': !href && collapsible,
             'menu__link--active': isActive,
+            [styles.categoryLinkWithIcon]: Boolean(SectionIcon),
           })}
           onClick={
             collapsible
@@ -180,7 +192,20 @@ export default function DocSidebarItemCategory({
           aria-expanded={collapsible && !href ? !collapsed : undefined}
           href={collapsible ? targetHref ?? '#' : targetHref}
           {...props}>
-          {isDraft ? (
+          {SectionIcon ? (
+            <>
+              <SectionIcon
+                className={styles.sectionIcon}
+                size={15}
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span className={styles.categoryLabel}>
+                {label}
+                {isDraft && <DraftBadge />}
+              </span>
+            </>
+          ) : isDraft ? (
             <span className={styles.categoryLabel}>
               {label}
               <DraftBadge />

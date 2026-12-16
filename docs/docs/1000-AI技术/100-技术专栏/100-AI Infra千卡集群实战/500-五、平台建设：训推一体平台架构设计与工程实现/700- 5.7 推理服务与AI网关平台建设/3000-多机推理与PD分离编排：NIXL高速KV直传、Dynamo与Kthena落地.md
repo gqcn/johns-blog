@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling"
-title: "58 | 多机推理与PD分离编排：NIXL高速KV直传、Dynamo与Kthena落地"
+title: "59 | 多机推理与PD分离编排：NIXL高速KV直传、Dynamo与Kthena落地"
 hide_title: true
 keywords:
   - 千卡集群实战

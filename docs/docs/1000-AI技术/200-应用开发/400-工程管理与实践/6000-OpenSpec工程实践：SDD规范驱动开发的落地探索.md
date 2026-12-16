@@ -39,7 +39,7 @@ last_update:
   date: "2026-04-07"
 ---
 
-![OpenSpec工程实践：SDD规范驱动开发的落地探索](assets/6000-OpenSpec工程实践：SDD规范驱动开发的落地探索/image-2.webp)
+![OpenSpec工程实践全景：五步SDD开发闭环、模型分层降本与三大扩展技能体系](assets/6000-OpenSpec工程实践：SDD规范驱动开发的落地探索/image-2.webp)
 
 ## 前言
 
@@ -91,6 +91,8 @@ last_update:
 ## 开发工具配置：Claude Code
 
 `AI`代码开发工具选择的是`Claude Code` - 目前业内公认综合开发能力最强的`AI Agent`开发工具，在复杂系统理解、长上下文记忆、多步骤任务执行等方面均有出色表现，能够很好地支持`SDD`的工程化落地实践。
+
+![Claude Code与OpenSpec工程化工具链及分层配置：基础插件能力、领域技能与config.yaml全局约束](assets/6000-OpenSpec工程实践：SDD规范驱动开发的落地探索/image-14.webp)
 
 ### 已安装插件
 
@@ -275,7 +277,7 @@ openspec/changes/feature-name/
 
 ## 实践中的问题与改进方案
 
-![OpenSpec工程实践：实践中的问题与改进方案](assets/6000-OpenSpec工程实践：SDD规范驱动开发的落地探索/image-1.webp)
+![OpenSpec落地六大工程难题与系统性改进闭环：架构约束、强制E2E测试、反馈流、四维审查、上下文治理、熵治理与跨工具约束映射](assets/6000-OpenSpec工程实践：SDD规范驱动开发的落地探索/image-1.webp)
 
 真正落地后才会发现，框架工具只解决了功能"有无"的问题，但功能质量却需要在工程实践中不断打磨。以下是实践过程中遇到的核心工程难题及对应的改进方案。
 

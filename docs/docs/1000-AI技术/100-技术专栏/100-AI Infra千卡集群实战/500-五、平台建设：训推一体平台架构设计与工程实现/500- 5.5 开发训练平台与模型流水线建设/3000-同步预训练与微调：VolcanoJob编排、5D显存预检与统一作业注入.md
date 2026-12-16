@@ -63,7 +63,7 @@ last_update:
 | <span style={{whiteSpace: 'nowrap'}}>**抢占回收与容错止损**</span> | **原生`spec.policies`一步原子响应**（`PodEvicted / PodFailed -> RestartJob / TerminateJob`），天然契合跨队列`Reclaim`与`HyperNode`演进 | 驱逐与失败信号需跨`vc-scheduler → K8s Job → JobSet → Trainer`多层异步传导，`Volcano`新字段依赖上游`CRD Schema`适配 |
 | **工程适用边界** | **已建自研控制面、深度依赖`Volcano`队列/抢占/`HyperNode`及共享并行存储的平台，统一承载`PyTorch / Megatron / DeepSpeed / LLaMA-Factory`同步训练、原生`MPI`及`NCCL`压测** | **无自研控制面（直接向算法开放`kubectl`或`TrainerClient SDK`）、底层走`kube-scheduler + Kueue`标准`SIGs`生态、或依赖内置`Initializer`与多框架预置配方的团队** |
 
-结合本专栏“自研薄控制面统一转译注入 + 深度复用`Volcano v1.15+`队列抢占与`HyperNode`拓扑 + `XSKY MeshFS`高速共享网盘”的整体架构，为最大限度减少冗余`CRD`维护成本、缩短百机排障与状态监听链路，**本专栏同步预训练与微调主线及后文转译代码、集群部署实操均以原生`VolcanoJob`（单同构`worker`任务 + `env / svc`基础插件）为落地路线展开**；若团队未构建自研控制面，或采用`kube-scheduler + Kueue`调度栈，则可依托`WorkloadOrchestrator`防腐层无缝对接`Kubeflow Trainer v2`路线。
+结合本专栏“自研薄控制面统一转译注入 + 深度复用`Volcano v1.15+`队列抢占与`HyperNode`拓扑 + `XSKY MeshFS`高速共享网盘”的整体架构，为最大限度减少冗余`CRD`维护成本、缩短多机排障与状态监听链路，**本专栏同步预训练与微调主线及后文转译代码、集群部署实操均以原生`VolcanoJob`（单同构`worker`任务 + `env / svc`基础插件）为落地路线展开**；若团队未构建自研控制面，或采用`kube-scheduler + Kueue`调度栈，则可依托`WorkloadOrchestrator`防腐层无缝对接`Kubeflow Trainer v2`路线。
 
 ## 多机Rank映射与两阶段双平面通信
 
@@ -147,7 +147,7 @@ sequenceDiagram
 
 ![提交前单卡峰值显存定量测算与5D并行拓扑预检门禁：三端同源纯函数与PoolTopology解耦、16Ψ与ZeRO静态分片、长序列激活重计算、Scale-Up物理域红线及72B 64卡干跑验证](<assets/同步预训练与微调：VolcanoJob编排、5D显存预检与统一作业注入/image-1.webp>)
 
-理顺了多机`Rank`坐标与两阶段双平面通信，作业便具备了在集群中拉起并建立高速互联的条件。但**“任务能成功拉起”并不代表“显存装得下、多机跑得快”**。在多租户共享的百卡乃至千卡算力池中，同步训练强依赖`Volcano`整机成组调度（`Gang Scheduling`），作业从提交到凑齐全部物理节点往往需要等待数十分钟甚至数小时。如果平台缺乏入队前的定量校验，仅凭人工经验填单提交，生产环境极易集中爆发三类高代价问题：
+理顺了多机`Rank`坐标与两阶段双平面通信，作业便具备了在集群中拉起并建立高速互联的条件。但**“任务能成功拉起”并不代表“显存装得下、多机跑得快”**。在多租户共享的大规模算力池中，同步训练强依赖`Volcano`整机成组调度（`Gang Scheduling`），作业从提交到凑齐全部物理节点往往需要等待数十分钟甚至数小时。如果平台缺乏入队前的定量校验，仅凭人工经验填单提交，生产环境极易集中爆发三类高代价问题：
 
 - **隐性显存算不清，苦等排完队却在第`1`步秒级`OOM`**：算法人员估算显存时，往往容易只盯着模型权重本身的体积（例如`72B`模型按`BF16`每参数`2`字节估算仅约`144 GiB`），却忽略了两笔远超权重本身的隐性开销——一是混合精度`AdamW`训练时，权重、梯度与`FP32`优化器状态叠加形成的**静态状态显存**（未分片`DDP`下高达`16Ψ`字节，其中`Ψ`即模型总参数量，前序基础篇章亦记作`N`）；二是上下文拉长至`32K ~ 128K`后，随层数、微批大小与序列长度急剧膨胀的**动态激活张量（`Activation`）**，以及`CUDA / NCCL`运行时缓存与显存碎片。一旦算漏，数十上百张卡好不容易凑齐整机、拉完大镜像并完成`Rendezvous`握手，刚进入首个`Step`前反向传播就会全员`CUDA OOM`崩盘，此前消耗的排队时间与点火卡时彻底归零。
 - **`5D`并行切分与物理拓扑错配，不报错却沦为低效“算力黑洞”**：大规模模型训练通常会联合切分五个并行维度（简称**`5D`并行**）——数据并行（`DP`）、张量并行（`TP`，常配合序列并行`SP`切分非矩阵层激活）、流水线并行（`PP`）、上下文并行（`CP`）与专家并行（`EP`）。这五类并行的通信频率差异悬殊，而底层集群天然存在**机内`Scale-Up`高速全互联域**（如常规八卡主机`NVLink`或超节点高速互联域）与**跨机`Scale-Out RDMA`参数网**两级带宽落差，部分调试或推理队列甚至未配备无损`RDMA`。一旦配置违背物理边界，例如把每层前反向都要阻塞同步的`TP`跨机铺设（八卡机设`TP=16`，或设无法整除`8`的`TP=6`导致某组横跨两机）、在无`RDMA`队列误提跨机同步任务、层数不能整除`PP`或微批数偏小造成严重流水线空等气泡（`Bubble`），亦或在多机规模下盲目开启全局`ZeRO-3`引发跨机`AllGather`风暴，作业往往不会立刻报错退出，而是静默跑在极低的算力利用率（`MFU`）下，白白吞噬昂贵算力。
@@ -523,7 +523,7 @@ func RenderVolcanoJob(spec SPMDTrainSpec) (*unstructured.Unstructured, error) {
 :::warning 生产启用Volcano svc插件必知三项避坑参数
 1. **必开`--publish-not-ready-addresses=true`**：`Headless Service`默认仅发布已通过`Readiness`检查的`Pod IP`；多机训练容器在`Rendezvous`签到阶段尚未对外就绪，若不开启此参数，从节点查询`{job-name}-worker-0.{job-name}`会出现间歇性`DNS NXDOMAIN`解析超时。
 2. **按需配置`--disable-network-policy=true`**：`Volcano svc`插件默认会为每个作业自动创建同名`Ingress NetworkPolicy`，仅放行本作业内部`Pod`互访，在启用[`Calico`](https://github.com/projectcalico/calico)或[`Cilium`](https://github.com/cilium/cilium)的集群中会直接拦截`Prometheus`指标抓取、平台诊断探针或外部服务访问（详细源码排查路径可参阅站内[Volcano Job Plugin详解](/cloud-native/volcano-job-plugin)）。
-3. **百机规模建议加`--inject-hosts-env=false`**：`svc`插件默认向容器注入包含全部节点域名的`VC_WORKER_HOSTS`环境变量，超大节点规模下易触碰环境变量长度限制；单同构`torchrun`作业仅依赖`worker-0`主域名，关闭后仍保留`/etc/volcano/worker.host`挂载文件供`MPI`脚本按需读取。
+3. **大规模多机作业（如`32`节点及以上）建议加`--inject-hosts-env=false`**：`svc`插件默认向容器注入包含全部节点域名的`VC_WORKER_HOSTS`环境变量，节点规模较大时易触碰环境变量长度限制；单同构`torchrun`作业仅依赖`worker-0`主域名，关闭后仍保留`/etc/volcano/worker.host`挂载文件供`MPI`脚本按需读取。
 :::
 
 接着核验集群`Volcano`队列与`HyperNode`拓扑就绪状态，并下发经控制面转译注入后的双机`16`卡同步微调`VolcanoJob`清单：
@@ -634,7 +634,7 @@ kubectl logs -n ws-llm qwen-sft-2x8-worker-0 -f
 2. **将`16Ψ`显存账本与`5D`拓扑红线前置固化为代码门禁**：通过无副作用`estimator`子包在任务入队前精确拦下长序列激活`OOM`、跨机`TP`错配与高流水线气泡配置，消除无效成组排队浪费。
 3. **服务端强制覆盖五道安全通信基线**：严格区分宿主机`cgroup`内存与设备显存双账本，统一注入只读影子资产卷、非`root`数字身份、按卡扩容`/dev/shm`、成对`RDMA`资源与镜像`@sha256`不可变摘要，并在启用`svc`插件时按生产规范避开默认`NetworkPolicy`与未就绪解析陷阱。
 
-模型完成监督微调（`SFT`）与常规离线偏好对齐、具备基础指令遵循能力后，若需进一步通过在线交互试错激发长思维链推理与复杂任务规划能力，便要进入打破同构`SPMD`假设的多角色异构训练深水区——下一篇我们将聚焦**强化学习异构后训练模块**，详解`KubeRay`成组编排、混合引擎显存复用、权重在线热同步与沙箱判题器（`Verifier`）协同。
+模型完成监督微调（`SFT`）与常规离线偏好对齐、具备基础指令遵循能力后，若需进一步通过在线交互试错激发长思维链推理与复杂任务规划能力，便要进入打破同构`SPMD`假设的多角色异构训练深水区——接下来我们将用两篇专章纵向拆解**强化学习异构后训练**：下一篇先聚焦**混合引擎与跨池分离范式、`KubeRay`成组编排与控制面转译实战**，再进一步深挖权重在线热同步、长尾治理与外置`Verifier`安全判题沙箱。
 
 ## 参考资料
 
