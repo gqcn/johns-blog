@@ -439,7 +439,7 @@
             {
               "id": "a5-5-1",
               "title": "48 | 开发训练架构设计与队列治理：分层蓝图、开源选型与整机防碎片准入",
-              "summary": "绘出开发训练四层协同架构、六层开源方案选型策略与六大核心业务功能模块矩阵；在复用多租队列同步底座之上落地全局四类队列防碎片准入契约、跨机整机倍数强校验与“整机可用数/零散碎卡数”双视图实现。",
+              "summary": "绘出开发训练四层协同架构、六层开源方案选型策略与核心业务功能模块矩阵；在复用多租队列同步底座之上落地全局四类队列防碎片准入契约、跨机整机倍数强校验与“整机可用数/零散碎卡数”双视图实现。",
               "href": "/ai/thousand-gpu-cluster/training-architecture-selection-and-queue-governance",
               "featured": true
             },
@@ -467,20 +467,20 @@
             {
               "id": "a5-5-5",
               "title": "52 | 强化学习后训练运行期治理：权重热同步、长尾削峰与外置Verifier沙箱",
-              "summary": "直击强化学习多步迭代的三大运行期深水区高墙，拆解vLLM Sleep Mode与跨池StatelessProcessGroup NCCL权重热广播、Long-CoT长思维链三层长尾治理、无网CPU外置Verifier安全判题沙箱与框架/平台职责边界，落地最坏KV Cache预检、限流熔断网关代码与零出站隔离清单。",
+              "summary": "直击强化学习运行期深水区高墙，拆解vLLM Sleep Mode与跨池StatelessProcessGroup权重热广播、Long-CoT三层长尾治理、无网CPU外置Verifier沙箱及防奖励投机/KL漂移/策略熵坍缩稳定性防线，落地预检与限流清单。",
               "href": "/ai/thousand-gpu-cluster/rlhf-runtime-weight-sync-straggler-and-verifier-sandbox",
               "featured": true
             },
             {
               "id": "a5-5-6",
               "title": "53 | 作业可观测与排障诊断：四阶段耗时、多Rank日志与受控排障终端",
-              "summary": "划清与集群SRE监控的角色边界，面向算法自服务拆解排队与冷启动四阶段耗时归因，构建运行态Kubelet流与终态VictoriaLogs/Loki透明双通道日志路由、降权NCCL陪死噪声的首错Rank置顶、创建人审计WebShell及异常根因诊断卡。",
+              "summary": "划清与集群SRE监控边界，拆解阶段耗时与10秒K8s事件快照持久化、双通道多Rank日志与首错置顶、创建人审计WebShell、异常诊断卡，以及四类训练动力学早停改进与面向责任人的两阶段异步智能排障闭环。",
               "href": "/ai/thousand-gpu-cluster/training-job-observability-multirank-logs-and-diagnostics"
             },
             {
               "id": "a5-5-7",
               "title": "54 | 实验跟踪与配置复现：版本化模板、按需TensorBoard与离线血缘闭环",
-              "summary": "横向对比TensorBoard、SwanLab、MLflow、Aim与W&B，设计带Schema约束的版本化模板与五元组复现快照以支撑结构化超参Diff与一键克隆重跑，落地30分钟空闲自动缩零的按需只读共享看板、断网池offline同步及最优权重血缘固化。",
+              "summary": "对比主流实验跟踪方案，设计版本化模板、五元组快照与Project/Run两层模型，落地按需缩零共享看板与tfevents无侵入标量异步解析、跨基座不可比预警、有界超参搜索预算熔断及Agent实验闭环。",
               "href": "/ai/thousand-gpu-cluster/experiment-tracking-templates-tensorboard-and-lineage"
             },
             {
@@ -488,6 +488,12 @@
               "title": "55 | 端到端模型生产流水线（Pipeline）：语料衔接、微调对齐与评测准入",
               "summary": "对比主流工作流引擎，基于Argo Workflows原生resource模板与高速共享网盘原位零拷贝交接串联VolcanoJob微调、RayJob对齐及步骤幂等缓存断点续跑，并在出口跨模块委托独立评测平台（eval）执行三维门禁准入闭环。",
               "href": "/ai/thousand-gpu-cluster/end-to-end-model-production-pipeline-dag-and-quality-gate"
+            },
+            {
+              "id": "a5-5-9",
+              "title": "56 | 训练平台AI Native协同与受控自治：CLI契约、进程内小助手与规格推荐",
+              "summary": "对比主流AI Native操作面接入路线，落地platform-cli双流隔离与0~8语义退出码、Agent Skill护栏、控制面进程内Eino小助手与版本化知识中心、Plan-Confirm-Apply参数哈希单次令牌确认门禁、历史运行画像规格推荐及三端行为漏斗。",
+              "href": "/ai/thousand-gpu-cluster/training-ai-native-cli-agent-assistant-and-rightsizing"
             }
           ]
         },
@@ -497,7 +503,7 @@
           "children": [
             {
               "id": "a5-6-1",
-              "title": "56 | 模型评测与服务压测平台建设：三维门禁、防注水盲测与Goodput拐点标定",
+              "title": "57 | 模型评测与服务压测平台建设：三维门禁、防注水盲测与Goodput拐点标定",
               "summary": "终结训练与推理自测自发的“运动员兼裁判”及裸吞吐均值陷阱，建设独立模型评测与安全准入平台（eval模块），选配能力基准（lm-evaluation-harness/EvalScope）、安全红队（Garak/PyRIT）与流式压测（vllm bench serve/AIPerf）工具链，结合Ubuntu 26.04落地私域盲测防注水、Goodput拐点标定及Released晋升裁决。",
               "href": "/ai/thousand-gpu-cluster/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation",
               "featured": true
@@ -510,40 +516,40 @@
           "children": [
             {
               "id": "a5-7-1",
-              "title": "57 | 推理与网关架构设计：端到端请求链路、全栈开源选型与核心功能矩阵",
+              "title": "58 | 推理与网关架构设计：端到端请求链路、全栈开源选型与核心功能矩阵",
               "summary": "自顶向下绘出“边缘接入→企业级AI网关→双层智能路由→纯无状态推理池”四层业务请求流向全景，统一梳理五层开源技术栈选型、后端推理服务与前端AI网关核心功能模块矩阵，并落地Released准入校验与CertifiedMaxQPS基线自动回填。",
               "href": "/ai/thousand-gpu-cluster/inference-and-ai-gateway-architecture-and-capability-matrix",
               "featured": true
             },
             {
               "id": "a5-7-2",
-              "title": "58 | 无状态模型部署与引擎调优：连续批处理、PagedAttention与本地CAS加载",
+              "title": "59 | 无状态模型部署与引擎调优：连续批处理、PagedAttention与本地CAS加载",
               "summary": "剖析Prefill算力受限与Decode显存带宽受限双阶段特征，拆解连续批处理、PagedAttention、前缀复用、FP8量化与投机采样，对比vLLM/SGLang/TRT-LLM，在Ubuntu 26.04落地免挂共享网盘的本地NVMe CAS并发加载与单基座多LoRA热挂载。",
               "href": "/ai/thousand-gpu-cluster/llm-inference-engines-continuous-batching-pagedattention-and-quantization",
               "featured": true
             },
             {
               "id": "a5-7-3",
-              "title": "59 | 多机推理与PD分离编排：NIXL高速KV直传、Dynamo与Kthena落地",
+              "title": "60 | 多机推理与PD分离编排：NIXL高速KV直传、Dynamo与Kthena落地",
               "summary": "攻克超大模型单机显存超限与长提示词穿插打断解码的吐词毛刺，详解PD分离与NIXL/Mooncake跨机GPUDirect RDMA零拷贝KV直传机理，对比LWS/AIBrix/Dynamo/Kthena编排方案，结合ISL/OSL配比落地同叶交换机拓扑聚拢部署。",
               "href": "/ai/thousand-gpu-cluster/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling"
             },
             {
               "id": "a5-7-4",
-              "title": "60 | 在线推理弹性伸缩、灰度发布与自愈：复合水位扩缩、组级升级与优雅排水",
+              "title": "61 | 在线推理弹性伸缩、灰度发布与自愈：复合水位扩缩、组级升级与优雅排水",
               "summary": "衔接混部池删除成本底座，设计融合日历潮汐护栏与等待队列/KV显存双水位的复合弹性控制器，落地ServingGroup组级原子金丝雀升级、真实前向推理预热探针、解码步进停滞假死自动摘流以及在途SSE归零无损优雅排水。",
               "href": "/ai/thousand-gpu-cluster/inference-autoscaling-canary-release-and-self-healing"
             },
             {
               "id": "a5-7-5",
-              "title": "61 | 企业级AI网关流式治理：多租虚拟密钥、两阶段Token计费与合规回流",
+              "title": "62 | 企业级AI网关流式治理：多租虚拟密钥、两阶段Token计费与合规回流",
               "summary": "对比Envoy AI Gateway、Higress、LiteLLM与Bifrost开源路线，落地单向摘要虚拟密钥与三维白名单、两阶段SSE流式Token预冻冲正与缓存折扣、首包前安全重试、客户端断连级联取消、双向PII合规护栏及线上脱敏Badcase数据飞轮回流。",
               "href": "/ai/thousand-gpu-cluster/enterprise-ai-gateway-streaming-billing-quota-and-canary-practice",
               "featured": true
             },
             {
               "id": "a5-7-6",
-              "title": "62 | 大模型智能推理路由：KVCache前缀亲和路由与混合模型语义路由",
+              "title": "63 | 大模型智能推理路由：KVCache前缀亲和路由与混合模型语义路由",
               "summary": "构建“语义选模+缓存选点”双层接力智能路由管线，基于Envoy ExtProc与vLLM Semantic Router实现私密不出域硬约束先行与复杂度分级选模，结合ZMQ KV块事件与多信号Fail-Open软亲和评分规避热点雪崩并最大化前缀命中率。",
               "href": "/ai/thousand-gpu-cluster/intelligent-inference-routing-kvcache-affinity-and-semantic-router-practice",
               "featured": true
@@ -556,7 +562,7 @@
           "children": [
             {
               "id": "a5-8-1",
-              "title": "63 | 智算FinOps成本与运营平台建设：卡时计量、低效治理与百万Token核算",
+              "title": "64 | 智算FinOps成本与运营平台建设：卡时计量、低效治理与百万Token核算",
               "summary": "划清横向FinOps运营大脑同5.2节物理硬件CMDB及5.4节AI数字资产平台的职责分工，对比OpenCost/Kubecost与三大成本分摊模型，汇聚硬件TCO、多池卡时、冷热存储与网关Token四路事实，设计5分钟时间桶卡时账本、低效治理周报及单百万等效Token真实硬件成本穿透归因。",
               "href": "/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting"
             }
@@ -575,14 +581,14 @@
           "children": [
             {
               "id": "a6-1-1",
-              "title": "64 | 智算集群五维监控体系建设：基础资源、DCGM遥测、RDMA与调度拓扑大盘",
+              "title": "65 | 智算集群五维监控体系建设：基础资源、DCGM遥测、RDMA与调度拓扑大盘",
               "summary": "整合Node/cAdvisor基础监控、DCGM Exporter GPU精细指标（SM活跃度/温度功耗/ECC）、光模块光衰、RoCE暂停帧与Volcano指标，剖析MPS（止步MPS Server）、MIG（GI/CI直达Pod与DCP指标）及DRA动态资源监控实现，并在平台侧研发物理交换机拓扑与作业诊断大盘。",
               "href": "",
               "featured": true
             },
             {
               "id": "a6-1-2",
-              "title": "65 | 训推与AI网关追踪实践：eBPF/NCCL毛刺剖析与OpenTelemetry审计",
+              "title": "66 | 训推与AI网关追踪实践：eBPF/NCCL毛刺剖析与OpenTelemetry审计",
               "summary": "深入请求与通信耗时黑盒，利用eBPF与NCCL剖析工具非侵入捕获跨机集合通信阻塞毛刺，并在AI网关与推理服务层落地OpenTelemetry GenAI语义追踪与租户级Token审计。",
               "href": ""
             }
@@ -594,15 +600,15 @@
           "children": [
             {
               "id": "a6-2-1",
-              "title": "66 | NVIDIA GPU Xid与RDMA硬件故障全景排障及平台自动化隔离顶替闭环研发",
-              "summary": "系统拆解生产高频Xid错误码、ECC双比特错误、掉卡与光模块闪断成因及处置建议，研发节点健康守护Agent联动平台自动执行Cordon打污点、优雅驱逐、热备替换与自检重入池。",
+              "title": "67 | NVIDIA GPU Xid与RDMA硬件故障全景排障及平台自动化隔离顶替闭环研发",
+              "summary": "系统拆解生产高频Xid分级字典、ECC双比特错误、掉卡与光模块闪断成因，落地任务启动前秒级Preflight硬件快检与节点健康守护Agent，联动平台自动执行白名单无损Cordon、冻结任务快照、优雅驱逐、热备替换与自检重入池。",
               "href": "",
               "featured": true
             },
             {
               "id": "a6-2-2",
-              "title": "67 | 千卡训练高可用容错：慢节点检测与NVRx秒级异步Checkpoint续训",
-              "summary": "攻克拖垮整群的亚健康慢卡/慢网“木桶效应”，研发基于同步屏障等待偏离度的慢节点实时检测服务，并结合NVIDIA Resiliency Extension与多级内存异步快照实现剔除坏节点后的秒级无感续训。",
+              "title": "68 | 千卡训练高可用容错：慢节点检测与NVRx秒级异步Checkpoint续训",
+              "summary": "攻克拖垮整群的亚健康降频慢卡/慢网“木桶效应”，研发基于同步屏障偏离度与带宽矩阵的慢节点实时巡检服务，并融合PyTorch TorchFT瞬态原位免排队自愈与NVIDIA Resiliency Extension（NVRx）两阶段异步分层断点续训。",
               "href": ""
             }
           ]
@@ -620,13 +626,13 @@
           "children": [
             {
               "id": "a7-1-1",
-              "title": "68 | 从大模型到自主AI Agent：认知机制、八大编排架构与Prefix上下文工程",
+              "title": "69 | 从大模型到自主AI Agent：认知机制、八大编排架构与Prefix上下文工程",
               "summary": "厘清纯LLM调用、确定性Workflow与自主Agent三阶边界，拆解ReAct、规划执行、路由技能、黑板与状态图等八大主流架构，并结合多轮循环特征设计对齐底层网关Prefix Caching的上下文与记忆机制。",
               "href": ""
             },
             {
               "id": "a7-1-2",
-              "title": "69 | 企业级Agent能力中台研发：MCP工具网关、Skills中心与高吞吐RAG",
+              "title": "70 | 企业级Agent能力中台研发：MCP工具网关、Skills中心与高吞吐RAG",
               "summary": "标准化连接外部工具与企业私域数据，编码研发具备细粒度鉴权审计的MCP工具网关与渐进式披露Skills仓库，并依托自建训推平台部署文档解析、Embedding/Rerank推理池与混合向量检索底座。",
               "href": "",
               "featured": true
@@ -639,14 +645,14 @@
           "children": [
             {
               "id": "a7-2-1",
-              "title": "70 | 云原生AI Agent安全沙箱基础设施：主流运行时解析与万级并发微虚机快照池研发",
+              "title": "71 | 云原生AI Agent安全沙箱基础设施：主流运行时解析与万级并发微虚机快照池研发",
               "summary": "针对Agent动态执行不可信代码与操控终端浏览器的逃逸风险，剖析OpenShell、Daytona与OpenSandbox架构设计，基于K8s与Kata/Firecracker研发毫秒级快照克隆唤醒与出口管控的沙箱调度平台。",
               "href": "",
               "featured": true
             },
             {
               "id": "a7-2-2",
-              "title": "71 | 长周期Agent运行时与可靠性工程：SDD规范驱动、Harness护栏与评测门禁",
+              "title": "72 | 长周期Agent运行时与可靠性工程：SDD规范驱动、Harness护栏与评测门禁",
               "summary": "研发支持跨小时级异步断点恢复与人工审批拦截（HITL）的智能体宿主引擎，并将SDD规范驱动与Harness Engineering可靠性六大支柱工程化为轨迹录制回放与线上发布评测门禁平台。",
               "href": ""
             }
@@ -658,7 +664,7 @@
           "children": [
             {
               "id": "a7-3-1",
-              "title": "72 | 千卡智算集群AIOps运维智能体研发：告警智能降噪、根因推演与自动化诊断编排",
+              "title": "73 | 千卡智算集群AIOps运维智能体研发：告警智能降噪、根因推演与自动化诊断编排",
               "summary": "基于智能体平台的RAG引擎、MCP工具网关与受控安全沙箱，对接集群全栈监控遥测与硬件故障处置规范，研发支持7×24小时告警智能降噪、跨层根因推演与自动化诊断修复编排的运维智能体。",
               "href": ""
             }

@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation"
-title: "56 | 模型评测与服务压测平台建设：三维门禁、防注水盲测与Goodput拐点标定"
+title: "57 | 模型评测与服务压测平台建设：三维门禁、防注水盲测与Goodput拐点标定"
 hide_title: true
 keywords:
   - 千卡集群实战

@@ -356,6 +356,8 @@ func EvaluateAndPromote(
 2. **坚持共享网盘中间零拷贝与定稿`CAS`归档双层分工**：集群内流水线阶段间依托`XSKY MeshFS`原位共享百`GB`检查点、仅传递轻量目录指针并支持步骤幂等缓存跳过；唯有最终达标模型才分片持久化至`XSKY XEOS`对象底座。
 3. **跨模块委托独立评测守住交付出口**：流水线自身不兼任裁判，强制串联公开基准、企业私域防注水盲测与安全红队一票否决门禁，将完整评测证据永久锚定在`Released`模型版本的不可变血缘链上。
 
+把队列准入、交互开发、同步与强化学习训练、排障早停、实验跟踪与自动化模型流水线全部拉通后，最后一步是从“功能完备”走向“人机协同顺手且持续自进化”——下一篇收官专章我们将介绍[训练平台AI Native协同与受控自治](/ai/thousand-gpu-cluster/training-ai-native-cli-agent-assistant-and-rightsizing)，拆解`CLI`双流契约、进程内小助手、`Plan-Confirm-Apply`写门禁以及基于历史运行画像的规格优化与三端运营飞轮。
+
 ## 参考资料
 
 - [Argo Workflows: Cloud-Native Container & Kubernetes Resource DAG Engine](https://github.com/argoproj/argo-workflows)

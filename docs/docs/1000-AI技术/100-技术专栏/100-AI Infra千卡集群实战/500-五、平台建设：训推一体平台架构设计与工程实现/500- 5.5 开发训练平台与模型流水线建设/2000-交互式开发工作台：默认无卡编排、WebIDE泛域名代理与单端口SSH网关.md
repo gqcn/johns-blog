@@ -26,7 +26,7 @@ description: "粗暴分配常驻带卡容器与静态NodePort极易耗尽端口�
 toc_max_heading_level: 3
 date: "2026-12-04"
 last_update:
-  date: "2026-12-15"
+  date: "2026-12-16"
 ---
 
 ## 在线交互研发痛点与工作台边界
@@ -174,7 +174,7 @@ flowchart LR
 
 - **端口临时化，避免耗尽端口池**：`NodePort`并非静态绑定在每个用户的长期配置上，而是在开发机新建或从休眠唤醒进入运行态时，由`devbox`控制器动态创建一条指向目标`Pod:2222`的临时`NodePort Service`；**一旦用户主动停止实例，或四维判闲器将其切入`Hibernated`休眠态，控制器立即删除该`Service`并秒级回收端口**。按`Kubernetes`默认`30000 ~ 32767`端口段计算，动态回收机制可同时承载两千余个在线活跃实例，足以覆盖常规企业研发团队的并发开发规模。
 - **链路最短、零代理瓶颈且抗发版断连**：真实数据面为`本地IDE → 节点内核kube-proxy / Cilium eBPF → 开发容器sshd(:2222)`（其中[`Cilium`](https://github.com/cilium/cilium) `eBPF`数据面可直接完成内核态`DNAT`），完全省去`NGINX`与用户态`Go`代理的二次加解密与内存拷贝，不仅交互延迟最低、`SFTP`大文件传输与端口转发可直接跑满节点网卡，而且平台业务控制面高频发版重启完全不会影响已建立的`SSH`长连接。
-- **配套安全、体验与判闲适配**：容器内`sshd`强制关闭密码登录（`PasswordAuthentication no`），仅向创建人的非`root`账户注入平台公钥账本中的授权公钥；针对休眠唤醒后临时端口可能变化的问题，控制台提供一键复制连接串并配套`platform-cli`命令自动更新本地`~/.ssh/config`；由于流量不经`SSH`网关层，四维复合判闲中的“人类交互静默”维度改由容器内轻量探针采集`/dev/pts/*`终端活跃时间戳与`tmux`客户端活动时间（天然过滤无`PTY`的`VSCode Server`后台轮询）。
+- **配套安全、体验与判闲适配**：容器内`sshd`强制关闭密码登录（`PasswordAuthentication no`），仅向创建人的非`root`账户注入平台公钥账本中的授权公钥；针对休眠唤醒后临时端口可能变化的问题，控制台提供一键复制连接串并配套`platform-cli devbox ssh <instance> --sync-config`命令自动刷新本地`~/.ssh/config`主机映射；由于流量不经`SSH`网关层，四维复合判闲中的“人类交互静默”维度改由容器内轻量探针采集`/dev/pts/*`终端活跃时间戳与`tmux`客户端活动时间（天然过滤无`PTY`的`VSCode Server`后台轮询）。
 
 ### 方案二：四层单端口SSH复用网关
 
@@ -236,6 +236,7 @@ sequenceDiagram
 :::warning 关键工程避坑：非特权SSHD启动、HostKey持久化与动态环境变量保留
 1. **非`root`用户态运行`sshd`与双场景`HostKey`持久化**：开发容器严禁以`root（UID 0）`运行守护进程，应在容器入口脚本中于共享网盘个人隐藏目录（如`~/.platform-sshd/`）一次性生成专属`HostKey`与独立监听`:2222`端口的`sshd_config`（同时强制`PasswordAuthentication no`仅允许创建人公钥登录）。在**临时`NodePort`直连模式**下，即使开发机经历休眠重建`Pod`再唤醒，客户端校验的容器主机指纹依然保持一致，避免误报`REMOTE HOST IDENTIFICATION HAS CHANGED`；若切换至**单端口`SSH`网关模式**，客户端直接校验的是网关自身指纹，因此还需通过`Kubernetes Secret`让网关多副本共享同一份持久化网关`HostKey`（容器侧持久化`HostKey`则用于网关开启上游严格指纹校验时防误报）。
 2. **防止`OpenSSH`登录会话清空`Kubelet`动态注入变量**：[`OpenSSH`](https://www.openssh.org/)在拉起用户登录`Shell`时会默认重置并丢弃`PID 1`父进程的环境变量！容器入口脚本必须在启动用户态`sshd`前，将`Kubelet`与设备插件动态注入的`CUDA_VISIBLE_DEVICES`、`NVIDIA_VISIBLE_DEVICES`、`LD_LIBRARY_PATH`、`NCCL_*`及代理配置导出写入`~/.platform_env.sh`并由`~/.bashrc`自动加载，否则用户通过`Remote-SSH`连入后执行`torch.cuda.is_available()`会异常返回`False`。
+3. **开发容器预装`platform-cli`与受限短期身份注入**：为保障“工作台编码调试 → 分布式作业提单与日志排查”的黑屏连续体验，基础开发镜像预装与控制面契约版本对齐的`platform-cli`，并在容器启动时由控制面挂载绑定当前创建人与所属工作空间的短期受限上下文凭证（严禁向开发容器挂载高权集群`Kubeconfig`），开发者连入`Web`终端或`Remote-SSH`后无需二次登录即可直接执行干跑预检与提单。
 :::
 
 ## 三态无损休眠与四维复合判闲
