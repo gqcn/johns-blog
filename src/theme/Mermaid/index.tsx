@@ -42,6 +42,20 @@ import styles from './styles.module.css';
 const TAP_CLOSE_MAX_MS = 400;
 const TAP_CLOSE_MAX_MOVE_PX = 12;
 const VIEWPORT_PREFETCH_MARGIN_PX = 400;
+const MIN_SCALE = 0.5;
+const MAX_SCALE = 8;
+
+type ZoomBounds = {
+  canZoomOut: boolean;
+  canZoomIn: boolean;
+};
+
+function zoomBoundsFor(scale: number): ZoomBounds {
+  return {
+    canZoomOut: scale > MIN_SCALE + 0.001,
+    canZoomIn: scale < MAX_SCALE - 0.001,
+  };
+}
 
 type TapGesture = {
   pointerId: number;
@@ -91,9 +105,11 @@ function MermaidViewer({
   onClose: () => void;
 }): JSX.Element {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const gestureRef = useRef<TapGesture | null>(null);
   const viewerIdRef = useRef<string | null>(null);
+  const [zoomBounds, setZoomBounds] = useState<ZoomBounds>(() =>
+    zoomBoundsFor(1),
+  );
   if (viewerIdRef.current === null) {
     viewerIdRef.current = allocateInstanceId();
   }
@@ -102,13 +118,21 @@ function MermaidViewer({
     [cachedResult],
   );
 
+  const syncZoomBounds = useCallback((scale: number) => {
+    const next = zoomBoundsFor(scale);
+    setZoomBounds((prev) =>
+      prev.canZoomIn === next.canZoomIn && prev.canZoomOut === next.canZoomOut
+        ? prev
+        : next,
+    );
+  }, []);
+
   useEffect(() => {
     const dialog = dialogRef.current!;
     const previousOverflow = document.body.style.overflow;
 
     dialog.showModal();
     document.body.style.overflow = 'hidden';
-    closeButtonRef.current?.focus();
 
     return () => {
       document.body.style.overflow = previousOverflow;
@@ -189,52 +213,21 @@ function MermaidViewer({
       }}>
       <TransformWrapper
         initialScale={1}
-        minScale={0.5}
-        maxScale={8}
+        minScale={MIN_SCALE}
+        maxScale={MAX_SCALE}
         centerOnInit
         centerZoomedOut
         limitToBounds={false}
         wheel={{step: 0.12}}
-        doubleClick={{disabled: true}}>
+        doubleClick={{disabled: true}}
+        onInit={(ref) => {
+          syncZoomBounds(ref.state.scale);
+        }}
+        onTransform={(ref) => {
+          syncZoomBounds(ref.state.scale);
+        }}>
         {({zoomIn, zoomOut, resetTransform}) => (
           <div className={styles.viewerLayout}>
-            <div className={styles.toolbar}>
-              <button
-                type="button"
-                className={styles.iconButton}
-                aria-label="放大"
-                title="放大"
-                onClick={() => zoomIn()}>
-                <ZoomIn aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={styles.iconButton}
-                aria-label="缩小"
-                title="缩小"
-                onClick={() => zoomOut()}>
-                <ZoomOut aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={styles.iconButton}
-                aria-label="复位"
-                title="复位"
-                onClick={() => resetTransform()}>
-                <RotateCcw aria-hidden="true" />
-              </button>
-              <span className={styles.toolbarDivider} aria-hidden="true" />
-              <button
-                ref={closeButtonRef}
-                type="button"
-                className={styles.iconButton}
-                aria-label="关闭"
-                title="关闭"
-                onClick={onClose}>
-                <X aria-hidden="true" />
-              </button>
-            </div>
-
             <div
               className={styles.canvas}
               onPointerDown={onCanvasPointerDown}
@@ -249,6 +242,46 @@ function MermaidViewer({
                   className={styles.viewerDiagram}
                 />
               </TransformComponent>
+            </div>
+
+            <div
+              className={styles.toolbar}
+              role="toolbar"
+              aria-label="图表查看菜单">
+              <button
+                type="button"
+                className={styles.iconButton}
+                aria-label="缩小"
+                title="缩小"
+                disabled={!zoomBounds.canZoomOut}
+                onClick={() => zoomOut()}>
+                <ZoomOut aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={styles.iconButton}
+                aria-label="放大"
+                title="放大"
+                disabled={!zoomBounds.canZoomIn}
+                onClick={() => zoomIn()}>
+                <ZoomIn aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={styles.iconButton}
+                aria-label="复位"
+                title="复位"
+                onClick={() => resetTransform()}>
+                <RotateCcw aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={styles.iconButton}
+                aria-label="关闭"
+                title="关闭"
+                onClick={onClose}>
+                <X aria-hidden="true" />
+              </button>
             </div>
           </div>
         )}

@@ -23,7 +23,7 @@ description: "平台直连轮询千卡集群易打垮APIServer，而起步一刀
 toc_max_heading_level: 3
 date: "2026-12-04"
 last_update:
-  date: "2026-12-15"
+  date: "2026-12-17"
 ---
 
 ## 高并发状态同步痛点与架构选型
@@ -47,7 +47,7 @@ last_update:
 
 ### 中心控制面裁剪版SharedInformer汇聚架构
 
-在大仓控制面的`apps/backend/internal/service/kube`模块内，为每座已纳管的数据面集群建立基于`client-go`的长连接**裁剪版`SharedInformerFactory`（含监听开源`CRD`的`DynamicSharedInformerFactory`）**本地内存缓存：工作负载编排直接复用社区成熟算子（如`VolcanoJob`、`KubeRay RayJob`、`Argo Workflow`、`Kthena ModelServing`），通过`Server-Side Apply`声明式下发；前端与`CLI`的列表筛选与资源概览`100%`命中进程内存`O(1)`索引（零`APIServer`实时网络请求），并由控制面`master_only`主副本经**`300ms`时间窗防抖与双层限流队列**统一将聚合状态跃迁落库：
+在大仓控制面的`apps/backend/internal/service/kube`模块内，为每座已纳管的数据面集群建立基于`client-go`的长连接**裁剪版`SharedInformerFactory`（含监听开源`CRD`的`DynamicSharedInformerFactory`）**本地内存缓存：工作负载编排直接复用社区成熟算子（如`VolcanoJob`、`KubeRay RayJob`、`Kthena ModelServing`及通用`batch/v1 Job`），通过`Server-Side Apply`声明式下发；前端与`CLI`的列表筛选与资源概览`100%`命中进程内存`O(1)`索引（零`APIServer`实时网络请求），并由控制面`master_only`主副本经**`300ms`时间窗防抖与双层限流队列**统一将聚合状态跃迁落库：
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#475569", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}, "flowchart": {"curve": "basis", "wrappingWidth": 520, "nodeSpacing": 20, "rankSpacing": 56, "padding": 16, "subGraphTitleMargin": {"top": 10, "bottom": 16}}}}%%
@@ -59,7 +59,7 @@ flowchart TB
 
     subgraph DP ["<span style='white-space:nowrap'><b>数据面智算 Kubernetes 集群</b>（直接复用成熟开源调度与训推算子）</span>"]
         direction LR
-        OpenCRD["<b>标准云原生工作负载与开源 CRD</b><br/>VolcanoJob · KubeRay RayJob<br/>Argo Workflow · Kthena ModelServing"] <--> Pods["<b>百机计算 Pod 实例群与 Volcano 队列</b><br/>由社区成熟控制器就近管理生命周期"]
+        OpenCRD["<b>标准云原生工作负载与开源 CRD</b><br/>VolcanoJob · KubeRay RayJob<br/>Kthena ModelServing · K8s Job"] <--> Pods["<b>百机计算 Pod 实例群与 Volcano 队列</b><br/>由社区成熟控制器就近管理生命周期"]
     end
 
     CP <==>|"<span style='white-space:nowrap'>下行：Server-Side Apply 幂等下发标准工作负载与队列对象</span><br/><span style='white-space:nowrap'>上行：单条长连接 Watch 增量流（服务端标签过滤无关系统容器）</span>"| DP
@@ -74,7 +74,7 @@ flowchart TB
 ```
 
 - **架构特点**：**对数据面集群零自定义`CRD`侵入**，无需承担多集群自研控制器的版本兼容、灰度升级与排障链路拉长成本；仅用百余行`Go`代码即可同时获得亚秒级状态推送、全局跨集群`O(1)`内存读取与防雪崩限流能力，在中等规模场景下具备**较高的工程落地性价比**。唯当单个自研任务需要强耦合串联十余种非标子资源且面临跨网频繁闪断时，纯远端多步协调才可能出现短暂中间态。
-- **适用场景**：**适用于多数百卡至千卡级企业训推一体平台的常规生产架构（直接编排`VolcanoJob / RayJob / Workflow / ModelServing`等标准算子并汇聚全局状态）**。
+- **适用场景**：**适用于多数百卡至千卡级企业训推一体平台的常规生产架构（直接编排`VolcanoJob / RayJob / ModelServing / Job`等标准算子并汇聚全局状态）**。
 
 ### 数据面下沉自研Operator加控制面极简Informer架构
 
@@ -94,7 +94,7 @@ flowchart TB
 | **写放大与防雪崩能力** | 弱（需靠短缓存与`SingleFlight`兜底） | **强（控制面`Transform`瘦身 + `300ms`防抖限流）** | **更强（子`Pod`高频事件在数据面本地折叠）** |
 | **核心定位** | **早期百卡原型过渡 / 低频单点读取** | **百卡至千卡训推平台常规同步底座** | **万卡超大规模或复杂多子资源自治演进方案** |
 
-从上表可以看出，三种架构各有清晰的成本收益边界，**工程落地必须拒绝“一刀切”思维**。决定平台何时从轻量化方案向下一阶段演进，不能仅凭主观偏好，而应同时评估**“数据量与跨网事件压力（`Scale`）”**与**“子资源编排复杂度（`Complexity`）”**两个正交维度——只要平台主要复用`VolcanoJob`、`RayJob`、`Argo Workflow`与`Kthena`等成熟开源算子，即便单集群达到千卡规模，经过裁剪与防抖优化的**控制面`SharedInformer`架构**也完全游刃有余，无需为了扛量而强行包一层壳式自研`Operator`。
+从上表可以看出，三种架构各有清晰的成本收益边界，**工程落地必须拒绝“一刀切”思维**。决定平台何时从轻量化方案向下一阶段演进，不能仅凭主观偏好，而应同时评估**“数据量与跨网事件压力（`Scale`）”**与**“子资源编排复杂度（`Complexity`）”**两个正交维度——只要平台主要复用`VolcanoJob`、`RayJob`与`Kthena`等成熟开源算子，即便单集群达到千卡规模，经过裁剪与防抖优化的**控制面`SharedInformer`架构**也完全游刃有余，无需为了扛量而强行包一层壳式自研`Operator`。
 
 工程实践中，可结合平台生命周期参考以下**三阶段渐进演进路线**：
 

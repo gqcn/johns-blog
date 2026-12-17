@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation"
-title: "57 | 模型评测与服务压测平台建设：三维门禁、防注水盲测与Goodput拐点标定"
+title: "58 | 模型评测与服务压测平台建设：三维门禁、防注水盲测与Goodput拐点标定"
 hide_title: true
 keywords:
   - 千卡集群实战
@@ -25,7 +25,7 @@ description: "训练与推理自测放行易致刷分注水与越狱风险外溢
 toc_max_heading_level: 3
 date: "2026-12-09"
 last_update:
-  date: "2026-12-15"
+  date: "2026-12-17"
 ---
 
 :::tip 阅读提示
@@ -163,7 +163,7 @@ flowchart TB
 
 1. **压测负载必须拟真线上输入输出分布**：严禁用全员固定`128`输入、`128`输出且内容完全相同的假字符串做容量终审（否则`100%`命中同一块`Prefix Cache`，测出的虚假高吞吐上线即崩）！必须使用关闭或按真实比例混入公共前缀的随机合成词表或脱敏线上真实长度分布（`ISL / OSL`直方图）进行压测。
 2. **客户端与被测服务物理隔离并强制预热（`Warmup`）**：压测发压容器严禁与被测推理`Pod`调度在同一台宿主机抢占`CPU`与网卡软中断；正式计时前先发送`20 ~ 50`条预热请求完成算子即时编译与稳态缓存建池。
-3. **私域动态黄金盲测集与安全红队双门禁**：平台维护一套按月轮换、训练研发与外部供应商均不可见明文的私域业务金标集（涵盖多步工具调用`JSON Schema`校验、长文档事实抽取与幻觉诱导题）及`Garak`越狱攻击探针集；每次切换`FP8 / INT4`量化、升级推理引擎或新权重提测时，依托[`Argo Workflows`](https://github.com/argoproj/argo-workflows) `v4.0+`自动触发并发回归比对，任一安全红线越界即一票否决。
+3. **私域动态黄金盲测集与安全红队双门禁**：平台维护一套按月轮换、训练研发与外部供应商均不可见明文的私域业务金标集（涵盖多步工具调用`JSON Schema`校验、长文档事实抽取与幻觉诱导题）及`Garak`越狱攻击探针集；每次切换`FP8 / INT4`量化、升级推理引擎或新权重提测时，依托平台控制面内置轻量`DAG`流水线引擎自动触发并发回归比对，任一安全红线越界即一票否决。
 4. **输出长度分布与对数概率指纹常态巡检**：针对外部商业`API`及混合路由后端，定时投递固定随机种子（`seed`、`temperature=0`）探针题并将时序指标上报[`VictoriaMetrics`](https://github.com/VictoriaMetrics/VictoriaMetrics)（压测期间同步对照[`DCGM Exporter`](https://github.com/NVIDIA/dcgm-exporter) `v4.x`硬件遥测），监控思维链步长与结构化工具调用错误率（要求`Tool Call`格式错误率`<= 1%`），一旦检出供应商在高峰期静默降级至缩水小模型，立即经[`Alertmanager`](https://github.com/prometheus/alertmanager) `v0.28+`触发网关熔断摘流。
 
 ## 阶梯压测与准入裁决参考实现
