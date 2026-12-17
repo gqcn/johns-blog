@@ -513,8 +513,7 @@
               "id": "a5-6-1",
               "title": "58 | 模型评测与安全准入架构设计：评测价值、主流Benchmark与开源选型",
               "summary": "剖析模型评测在选型回归、安全否决、资源核算与防注水路由中的四大核心价值，梳理六大维度行业主流Benchmark谱系，划清训练内嵌验证/RLVR判题与独立评测平台的开环边界，对比三种评测架构与四类开源框架（lm-evaluation-harness/EvalScope/Promptfoo/Ragas/Garak/GuideLLM/AIPerf）选型并落地同构沙箱编排。",
-              "href": "/ai/thousand-gpu-cluster/model-evaluation-platform-architecture-benchmarks-and-selection",
-              "featured": true
+              "href": "/ai/thousand-gpu-cluster/model-evaluation-platform-architecture-benchmarks-and-selection"
             },
             {
               "id": "a5-6-2",
@@ -526,8 +525,7 @@
               "id": "a5-6-3",
               "title": "60 | 流式性能压测与容量规划：Goodput拐点标定、资源核算与准入裁决",
               "summary": "摒弃裸吞吐均值陷阱，拆解TTFT/TPOT/ITL/E2EL四维分位与Goodput帕累托拐点，建立从业务日均流量与ISL/OSL分布推导单副本并行规格、生产GPU总卡数与弹性扩容阈值的四步定量模型，结合Ubuntu 26.04落地阶梯压测、固定种子指纹防注水巡检及Released晋升裁决。",
-              "href": "/ai/thousand-gpu-cluster/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation",
-              "featured": true
+              "href": "/ai/thousand-gpu-cluster/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation"
             }
           ]
         },
