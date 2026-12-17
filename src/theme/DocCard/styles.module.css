@@ -1,24 +1,443 @@
-.cardShell {
+/* ==========================================================================
+   DocCard Styles (CSS Modules)
+   Aligned with homepage & updates editorial design tokens.
+   Uses stretched-link ::after so full card is clickable without nesting <a>/<button>.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Grid Card Mode (Categories / Mixed Grid)
+   -------------------------------------------------------------------------- */
+.card {
+  --dc-primary: var(--ifm-color-primary, #2f80ed);
+  --dc-primary-soft: #eff6ff;
+  --dc-text-main: #0f172a;
+  --dc-text-sub: #334155;
+  --dc-text-muted: #64748b;
+  --dc-text-subtle: #94a3b8;
+  --dc-border: #e2e8f0;
+  --dc-divider: #f1f5f9;
+  --dc-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, monospace;
+
   position: relative;
+  display: flex;
+  flex-direction: column;
   height: 100%;
+  padding: 18px 20px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--dc-border);
+  background: #ffffff;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.03),
+    0 4px 12px rgba(15, 23, 42, 0.025);
+  transition:
+    transform 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
-/* Reserve horizontal room on the bottom description row so the llms.txt badge never collides */
-.cardShellWithGeo :global(.card) p {
-  padding-right: 112px;
+.card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(47, 128, 237, 0.4);
+  box-shadow:
+    0 6px 16px -4px rgba(15, 23, 42, 0.06),
+    0 14px 26px -12px rgba(47, 128, 237, 0.16);
 }
 
-.geoBadge {
+.card:has(.cardLink:focus-visible) {
+  outline: 2px solid var(--dc-primary);
+  outline-offset: 2px;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cardIconBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid rgba(47, 128, 237, 0.16);
+  background: var(--dc-primary-soft);
+  color: var(--dc-primary);
+  flex-shrink: 0;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.cardIconBoxDoc {
+  border-color: #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+}
+
+.card:hover .cardIconBox {
+  background: rgba(47, 128, 237, 0.13);
+  border-color: rgba(47, 128, 237, 0.3);
+  color: #1d4ed8;
+}
+
+.cardIndexBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(47, 128, 237, 0.2);
+  background: var(--dc-primary-soft);
+  color: #2563eb;
+  font-family: var(--dc-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.card:hover .cardIndexBadge {
+  background: #2f80ed;
+  border-color: #2f80ed;
+  color: #ffffff;
+}
+
+.cardLink {
+  flex: 1 1 0;
+  min-width: 0;
+  color: inherit !important;
+  text-decoration: none !important;
+  outline: none;
+}
+
+.cardLink::after {
+  content: '';
   position: absolute;
-  right: 24px;
-  bottom: 28px;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.cardTitle {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 15.5px;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  color: var(--dc-text-main);
+  padding-top: 4px;
+}
+
+.titleLead {
+  font-weight: 650;
+  color: var(--dc-text-main);
+  transition: color 0.16s ease;
+}
+
+.titleRest {
+  font-weight: 450;
+  color: var(--dc-text-sub);
+  transition: color 0.16s ease;
+}
+
+.card:hover .titleLead,
+.listRow:hover .titleLead {
+  color: var(--dc-primary);
+}
+
+.card:hover .titleRest,
+.listRow:hover .titleRest {
+  color: #1e40af;
+}
+
+.cardDescription {
+  margin: 11px 0 0 !important;
+  font-size: 13.5px;
+  line-height: 1.62;
+  color: var(--dc-text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.descriptionPreview {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.cardBody {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 14px;
+  min-width: 0;
+}
+
+.cardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--dc-divider);
+}
+
+.cardMeta {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dc-text-subtle);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cardFooterActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.arrowIcon {
+  color: #cbd5e1;
+  flex-shrink: 0;
+  transition:
+    color 0.16s ease,
+    transform 0.16s ease;
+}
+
+.card:hover .arrowIcon,
+.listRow:hover .arrowIcon {
+  color: var(--dc-primary);
+  transform: translateX(3px);
+}
+
+/* --------------------------------------------------------------------------
+   2. Editorial List Mode (Articles / Syllabus Directories)
+   -------------------------------------------------------------------------- */
+.listRow {
+  --dc-primary: var(--ifm-color-primary, #2f80ed);
+  --dc-primary-soft: #eff6ff;
+  --dc-text-main: #0f172a;
+  --dc-text-sub: #334155;
+  --dc-text-muted: #64748b;
+  --dc-text-subtle: #94a3b8;
+  --dc-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, monospace;
+
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 20px;
+  background: #ffffff;
+  border-bottom: 1px solid #f1f5f9;
+  transition: background-color 0.15s ease;
+}
+
+.listRow:last-child {
+  border-bottom: none;
+}
+
+.listRow:hover {
+  background: #f8fafc;
+}
+
+.listRow:has(.listLink:focus-visible) {
+  outline: 2px solid var(--dc-primary);
+  outline-offset: -2px;
+}
+
+.listIndex {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 26px;
+  padding: 0 7px;
+  margin-top: 1px;
+  border-radius: 7px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #64748b;
+  font-family: var(--dc-mono);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.listIndexExplicit {
+  border-color: rgba(47, 128, 237, 0.2);
+  background: var(--dc-primary-soft);
+  color: #2563eb;
+  font-weight: 700;
+}
+
+.listRow:hover .listIndex {
+  border-color: rgba(47, 128, 237, 0.35);
+  background: var(--dc-primary-soft);
+  color: #1d4ed8;
+}
+
+.listRow:hover .listIndexExplicit {
+  border-color: #2f80ed;
+  background: #2f80ed;
+  color: #ffffff;
+}
+
+.listIconBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 26px;
+  margin-top: 1px;
+  border-radius: 7px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #64748b;
+  flex-shrink: 0;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.listRow:hover .listIconBox {
+  border-color: rgba(47, 128, 237, 0.3);
+  background: var(--dc-primary-soft);
+  color: var(--dc-primary);
+}
+
+.listBody {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.listLink {
+  display: block;
+  color: inherit !important;
+  text-decoration: none !important;
+  outline: none;
+}
+
+.listLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.listTitle {
+  display: inline;
+  font-size: 15.5px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  color: var(--dc-text-main);
+}
+
+.listDescription {
+  margin: 5px 0 0 !important;
+  font-size: 13.5px;
+  line-height: 1.62;
+  color: var(--dc-text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.listAside {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  align-self: center;
+  padding-left: 4px;
+}
+
+.listMetaChip {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dc-text-subtle);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   3. Inline Badges (Featured Star, Draft, External)
+   -------------------------------------------------------------------------- */
+.featuredBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 8px;
+  padding: 1px 7px 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: #fffbeb;
+  color: #b45309;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+
+.featuredStarIcon {
+  color: #d97706;
+  fill: #f59e0b;
+  flex-shrink: 0;
+}
+
+.inlineDraftBadge {
+  margin-left: 7px !important;
+  vertical-align: 1px !important;
+}
+
+.externalTitleIcon {
+  display: inline-block;
+  margin-left: 5px;
+  color: #94a3b8;
+  vertical-align: -2px;
+}
+
+/* --------------------------------------------------------------------------
+   4. Column GEO llms.txt Pill (Interactive layer z-index: 2 above card link)
+   -------------------------------------------------------------------------- */
+.geoBadge {
+  position: relative;
   z-index: 2;
   display: inline-flex;
   align-items: stretch;
   height: 24px;
   border: 1px solid rgba(23, 43, 77, 0.1);
   border-radius: 999px;
-  background: rgba(248, 250, 252, 0.94);
+  background: #f8fafc;
   color: #5e6c84;
   font-size: 11px;
   line-height: 1;
@@ -28,8 +447,9 @@
     box-shadow 140ms ease;
 }
 
-.cardShell:hover .geoBadge {
-  background: #fff;
+.card:hover .geoBadge,
+.listRow:hover .geoBadge {
+  background: #ffffff;
   border-color: rgba(47, 128, 237, 0.28);
 }
 
@@ -109,6 +529,7 @@
 .geoOpenLink:hover {
   color: var(--ifm-color-primary) !important;
   background: rgba(47, 128, 237, 0.07);
+  text-decoration: none !important;
 }
 
 .geoCopyBtn:focus-visible,
@@ -117,19 +538,60 @@
   outline-offset: -2px;
 }
 
-@media (max-width: 576px) {
-  .geoBadge {
-    right: 20px;
-    bottom: 26px;
+/* --------------------------------------------------------------------------
+   5. Responsive & Print
+   -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  .card {
+    padding: 15px 16px 13px;
+    border-radius: 12px;
   }
 
-  .cardShellWithGeo :global(.card) p {
-    padding-right: 102px;
+  .cardTitle {
+    font-size: 15px;
+  }
+
+  .cardDescription {
+    font-size: 13px;
+  }
+
+  .cardBody {
+    padding-bottom: 12px;
+  }
+
+  .listRow {
+    padding: 14px 15px;
+    gap: 11px;
+  }
+
+  .listIndex {
+    min-width: 30px;
+    height: 24px;
+    font-size: 11.5px;
+  }
+
+  .listTitle {
+    font-size: 14.5px;
+  }
+
+  .listDescription {
+    font-size: 13px;
+  }
+
+  .listAside .arrowIcon {
+    display: none;
   }
 }
 
 @media print {
-  .geoBadge {
+  .geoBadge,
+  .arrowIcon {
     display: none !important;
+  }
+
+  .card,
+  .listRow {
+    box-shadow: none !important;
+    break-inside: avoid;
   }
 }

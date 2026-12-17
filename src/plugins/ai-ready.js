@@ -1333,6 +1333,7 @@ function buildColumnGeoGlobalData(columnGeoState) {
       slug: col.slug,
       title: col.title,
       shortLabel: col.shortLabel,
+      description: col.description || '',
       llmsPath: col.llmsPath,
       landingPermalink: col.landingPermalink,
       parentId: col.parentId,

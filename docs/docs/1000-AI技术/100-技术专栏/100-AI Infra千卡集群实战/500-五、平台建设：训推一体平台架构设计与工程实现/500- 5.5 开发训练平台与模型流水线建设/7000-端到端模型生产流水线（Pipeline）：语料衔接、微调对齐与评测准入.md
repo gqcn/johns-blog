@@ -82,8 +82,6 @@ last_update:
 
 #### 控制面内置轻量DAG状态机架构
 
-![控制面内置轻量DAG状态机架构：platform-cli与控制台同源提交极简pipeline.yaml，Go与GoFrame控制面依托MySQL四张表、SlimInformer事件唤醒与master_only gcron双驱动无状态Reconciler，通过两段式乐观锁幂等键与统一StepExecutor白名单积木进程内直调asset、training与eval模块并由XSKY MeshFS原位零拷贝交接](<assets/端到端模型生产流水线（Pipeline）建设：串联语料、微调对齐与评测准入/builtin-dag-arch.webp>)
-
 回归问题本质，重新审视企业大模型生产流水线的真实业务载荷，会发现它与通用大数据工作流截然不同：
 
 - **小静态`DAG`、极低`QPS`、超长单步耗时**：每条模型生产流水线通常只有`4 ~ 8`个节点，单步耗时动辄数十分钟至数天，集群中并发活跃的流水线实例往往只有几十到数百条，状态推进`QPS`极低，关系型数据库轻松承载；
@@ -208,7 +206,7 @@ flowchart TB
 
 ![委托独立评测平台的三维质量门禁与模型制品血缘晋升：通用基准防遗忘、私域加密盲测防注水、安全红线一票否决与XEOS定稿入库](<assets/端到端模型生产流水线（Pipeline）建设：串联语料、微调对齐与评测准入/image-2.webp>)
 
-流水线的出口关卡是**自动化评测与质量门禁裁决**。为彻底杜绝训练侧“运动员兼裁判”主观放行或训练语料混入公开测试集引发的刷分虚高，`pipeline`模块**不在内部私设裁判题库，而是通过进程内显式契约委托下一节独立的[模型评测与安全准入平台](/ai/thousand-gpu-cluster/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation)（大仓`eval`模块）**并发执行三道刚性门禁：
+流水线的出口关卡是**自动化评测与质量门禁裁决**。为彻底杜绝训练侧“运动员兼裁判”主观放行或训练语料混入公开测试集引发的刷分虚高，`pipeline`模块**不在内部私设裁判题库，而是通过进程内显式契约委托下一节独立的[模型评测与安全准入平台](/ai/thousand-gpu-cluster/ai-platform-engineering/model-evaluation-and-safety-platform)（大仓`eval`模块）**并发执行三道刚性门禁：
 
 | 门禁核验维度 | 典型评测引擎与测试集 | 流水线质量门禁（`Quality Gate`）准入红线 |
 | :--- | :--- | :--- |

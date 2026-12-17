@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/enterprise-ai-gateway-streaming-billing-quota-and-canary-practice"
-title: "63 | 企业级AI网关流式治理：多租虚拟密钥、两阶段Token计费与合规回流"
+title: "65 | 企业级AI网关流式治理：多租虚拟密钥、两阶段Token计费与合规回流"
 hide_title: true
 keywords:
   - 千卡集群实战
@@ -119,7 +119,7 @@ sequenceDiagram
 1. **双向`PII`敏感隐私脱敏与流式违规截断（`guardrails`）**：
    - **入向请求防护**：当路由策略允许在极端高峰期溢出至外部商业公有云`API`，或准备将对话归档至日志库前，网关内置轻量正则校验和与实体识别器实时扫描手机号、身份证、银行卡、`AK/SK`密钥及内部源码特征，支持直接`400`阻断或替换为`<PII_PHONE_1>`双向占位符；
    - **出向流式滑动窗口审查**：针对面向公众的`C`端应用，旁路异步滑动窗口检测输出词流，一旦命中高危越狱或涉政暴恐红线，立即主动掐断上游连接并推送标准合规拒答尾帧。
-2. **线上脱敏`Badcase`自动反哺数据与评测双飞轮（`flywheel`）**：网关按[`OpenTelemetry GenAI`](https://github.com/open-telemetry/semantic-conventions-genai)标准语义记录每次调用的租户、`TTFT / TPOT`与缓存命中率（底层跨组件链路追踪详见后续集群监控与追踪专章）；同时，当捕获到**用户前端显式点踩（`Thumbs-Down`）、`30`秒内同会话连续重试改写`Prompt`、结构化`JSON / Tool Call`解析失败或触发安全护栏拦截**的四类高价值困难样本时，异步Worker自动完成`PII`不可逆脱敏后双路投递——一路推入[AI数据处理平台](/ai/thousand-gpu-cluster/ai-data-processing-platform-architecture-and-recipe-governance)的[`Argilla`](https://github.com/argilla-io/argilla)专家精修队列转化为下一版`SFT / DPO`增量语料，一路推入[独立评测平台](/ai/thousand-gpu-cluster/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation)扩充私域回归盲测集。
+2. **线上脱敏`Badcase`自动反哺数据与评测双飞轮（`flywheel`）**：网关按[`OpenTelemetry GenAI`](https://github.com/open-telemetry/semantic-conventions-genai)标准语义记录每次调用的租户、`TTFT / TPOT`与缓存命中率（底层跨组件链路追踪详见后续集群监控与追踪专章）；同时，当捕获到**用户前端显式点踩（`Thumbs-Down`）、`30`秒内同会话连续重试改写`Prompt`、结构化`JSON / Tool Call`解析失败或触发安全护栏拦截**的四类高价值困难样本时，异步Worker自动完成`PII`不可逆脱敏后双路投递——一路推入[AI数据处理平台](/ai/thousand-gpu-cluster/ai-data-processing-platform-architecture-and-recipe-governance)的[`Argilla`](https://github.com/argilla-io/argilla)专家精修队列转化为下一版`SFT / DPO`增量语料，一路推入[独立评测平台](/ai/thousand-gpu-cluster/model-business-evaluation-blind-testing-llm-judge-and-red-teaming)扩充私域回归盲测集。
 
 ## 网关流控部署与流式对账参考代码
 

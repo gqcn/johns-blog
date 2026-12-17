@@ -9,6 +9,7 @@ export interface ColumnGeoItem {
   slug: string;
   title: string;
   shortLabel: string;
+  description?: string;
   llmsPath: string;
   landingPermalink: string | null;
   parentId: string | null;
