@@ -1,0 +1,295 @@
+# John's Blog — 云原生
+
+> 深入探讨容器技术、容器编排、容器运行时等云原生技术，主要聚焦于 Docker 和 Kubernetes 的使用和实践
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：云原生
+- 栏目主页：https://johng.cn/cloud-native
+- 收录文章：58 篇（总计约 203,321 tokens，最近更新：2026-12-18）
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[云原生与调度](https://johng.cn/llms/cloud-native.txt)（59 篇，969 KB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 子栏目索引 (Sub-Column Indexes)
+
+- [容器技术 (Container)](https://johng.cn/cloud-native/container.llms.txt)（8 篇，约 4,665 tokens）：涵盖 Docker、containerd、镜像构建、容器运行时原理与权限安全实战
+- [Kubernetes](https://johng.cn/cloud-native/kubernetes.llms.txt)（19 篇，约 61,839 tokens）：涵盖 Kubernetes 生产使用笔记、CRD/Operator 扩展开发与线上故障排查实践
+- [Argo Workflow](https://johng.cn/cloud-native/argo-workflow.llms.txt)（6 篇，约 13,789 tokens）：涵盖 Argo Workflow 云原生工作流编排实战与常见问题排查
+- [Volcano 调度](https://johng.cn/cloud-native/volcano.llms.txt)（21 篇，约 113,778 tokens）：涵盖 Volcano Queue/Job、Actions & Plugins、层级队列、拓扑感知调度与自定义插件扩展开发
+
+## 收录文章 (Articles)
+
+### 本栏目直属文章
+
+- [Helm常用指令](https://johng.cn/cloud-native/helm.md)（更新：2024-10-31，约 3,242 tokens）
+  - 摘要：详细介绍Helm的背景、用途、安装配置以及常用指令的使用方法和示例
+  - 核心章节：什么是Helm？ | Helm的安装和配置 | Helm常用指令及使用示例 | 常见使用场景示例 | 最佳实践 | 总结
+  - 关键词：helm, kubernetes, 包管理, chart, 云原生, 容器编排
+
+### Container
+
+- [解决非root用户没有权限运行docker命令的问题](https://johng.cn/cloud-native/docker-permission-issue.md)（更新：2024-11-23，约 360 tokens）
+  - 摘要：解决非root用户没有权限运行docker命令的问题，包括添加用户到docker组的方法
+  - 核心章节：问题描述 | 原因（摘自docker手册） | 方法1 | 方法2
+  - 关键词：Docker, 权限, Unix socket, 用户组, Linux, 非root用户
+- [容器化下的GOMAXPROCS问题](https://johng.cn/cloud-native/container-gomaxprocs-issue.md)（更新：2024-05-29，约 428 tokens）
+  - 摘要：探讨在容器化环境下 Go 程序 GOMAXPROCS 设置的问题及其对性能的影响
+  - 核心章节：基本介绍 | 解决方案 | automaxprocs 解决了什么问题
+  - 关键词：Go, GOMAXPROCS, 容器化, 性能调优, 资源限制, 并发编程
+- [通过exec指令指定容器root进程](https://johng.cn/cloud-native/specify-root-process-using-exec.md)（更新：2024-11-02，约 855 tokens）
+  - 摘要：详细介绍容器中root进程的重要性，以及如何通过exec指令正确指定容器root进程，避免信号处理和僵尸进程问题
+  - 核心章节：背景 | 解决方案 | 使用示例
+  - 关键词：Docker, 容器技术, exec指令, root进程, PID 1, 信号处理, 僵尸进程, 容器最佳实践
+- [在K8S指定命名控制运行指定镜像](https://johng.cn/cloud-native/kubernetes-namespace-deployment.md)（更新：2024-06-29，约 43 tokens）
+  - 摘要：详细说明如何在 Kubernetes 集群中指定命名空间部署和运行特定的容器镜像
+  - 关键词：Kubernetes, K8S, 命名空间, 镜像部署, 容器编排, 运维管理
+- [Docker和Containerd常用命令对比](https://johng.cn/cloud-native/docker-containerd-commands.md)（更新：2024-02-23，约 293 tokens）
+  - 摘要：详细对比 Docker、Containerd (crictl) 和 ctr 的常用命令，帮助用户在不同容器运行时环境下进行容器操作和管理
+  - 关键词：Docker, Containerd, crictl, ctr, 容器命令, 命令对比, 容器运维, 容器管理
+- [Docker跨平台镜像构建](https://johng.cn/cloud-native/docker-cross-platform-build.md)（更新：2026-05-06，约 927 tokens）
+  - 摘要：详细介绍如何使用Docker buildx工具在单台机器上构建支持多种CPU架构的容器镜像，包括安装docker-buildx插件、创建并配置docker-container驱动的构建器、执行跨平台构建并将镜像推送至镜像仓库等完整操作流程，适用于需要同时支持amd64与arm64架构的业务场景。
+  - 核心章节：背景 | 安装docker-buildx插件 | 创建构建器 | 启动并检查构建器 | 执行跨平台构建 | 完整流程 等
+  - 关键词：Docker, buildx, 跨平台构建, 多平台镜像, docker buildx, linux/amd64, linux/arm64, 多架构镜像
+- [Docker删除无用的Image](https://johng.cn/cloud-native/docker-image-cleanup.md)（更新：2024-04-14，约 211 tokens）
+  - 摘要：介绍如何有效清理和管理Docker系统中的无用镜像，优化系统存储空间
+  - 核心章节：删除docker进程不再使用的image | 通过grep过滤批量删除image
+  - 关键词：Docker, 容器技术, 镜像管理, 系统清理, 存储优化, 运维技巧
+- [Ubuntu下安装Docker官方版支持docker-compose命令](https://johng.cn/cloud-native/ubuntu-install-docker-engine-with-compose.md)（更新：2026-05-18，约 1,548 tokens）
+  - 摘要：详细介绍在Ubuntu系统下通过Docker官方apt仓库安装Docker Engine的完整流程，解决使用社区版docker.io无法使用docker compose子命令的问题。内容涵盖问题根因分析、卸载旧版本、配置GPG密钥与官方apt源、安装docker-compose-plugin插件、验证安装结果、配置非root用户权限以及卸载方法，帮助用户在Ubuntu环境下实现完整的容器编排管理能力。
+  - 核心章节：问题背景 | 系统要求 | 安装流程概览 | 卸载旧版本 | 配置官方 apt 仓库 | 安装 Docker Engine 等
+  - 关键词：Docker, Ubuntu, docker compose, docker-compose-plugin, Docker Engine, apt仓库, containerd, docker.io
+
+### Kubernetes
+
+- [Kubelet驱逐Pod详细流程](https://johng.cn/cloud-native/kubernetes-kubelet-pod-eviction-process.md)（更新：2024-11-18，约 3,058 tokens）
+  - 摘要：深入解析Kubernetes中kubelet的Pod驱逐机制，包括驱逐信号、阈值配置、QoS级别分类、驱逐优先级逻辑等。详细说明requests和limits配置对驱逐顺序的影响，以及内存、磁盘、PID等不同资源压力下的驱逐策略。结合源码分析驱逐流程的具体实现。
+  - 核心章节：前言 | 驱逐信号和阈值：什么时候会驱逐 Pod? | 回收节点级资源 | 驱逐对象：哪些 Pod 会被驱逐 | 参考资料
+  - 关键词：Kubelet, Pod驱逐, 资源压力, 内存压力, 磁盘压力, QoS级别, Guaranteed, Burstable
+- [Kubernetes Device Plugin](https://johng.cn/cloud-native/kubernetes-device-plugin.md)（更新：2024-10-23，约 7,021 tokens）
+  - 摘要：本文详细介绍了Kubernetes中的Device Plugin机制，包括其工作原理和实现方法。通过Device Plugin，Kubernetes可以感知和管理GPU等特殊硬件资源，使容器能够像使用CPU和内存一样使用这些资源，特别适用于AI和高性能计算场景。
+  - 核心章节：背景 | 原理 | 实现 | 测试 | 小结 | 参考
+  - 关键词：Kubernetes, Device Plugin, GPU, 扩展资源, 硬件资源, 容器编排, AI, 资源管理
+- [Kubernetes NetworkPolicy](https://johng.cn/cloud-native/kubernetes-network-policy.md)（更新：2024-12-08，约 1,249 tokens）
+  - 摘要：详解Kubernetes NetworkPolicy的功能、配置方法、常见用法及业务场景实践。
+  - 核心章节：NetworkPolicy简介 | NetworkPolicy配置与YAML属性详解 | 常见NetworkPolicy功能配置 | 典型业务场景与实现示例 | 总结与最佳实践 | 参考资料
+  - 关键词：Kubernetes, NetworkPolicy, 网络策略, 安全, 云原生
+- [Kubernetes RuntimeClass](https://johng.cn/cloud-native/kubernetes-runtimeclass.md)（更新：2025-01-04，约 4,387 tokens）
+  - 摘要：深入解析Kubernetes RuntimeClass机制，介绍如何使用RuntimeClass为不同的Pod选择不同的容器运行时。详细讲解containerd、runc、Kata Containers、Firecracker等容器运行时的概念和关系，以及如何配置和使用RuntimeClass实现安全隔离和多租户场景。
+  - 核心章节：前言 | RuntimeClass是什么？ | 容器运行时技术栈详解 | RuntimeClass使用示例 | RuntimeClass的工作原理 | 最佳实践 等
+  - 关键词：Kubernetes, RuntimeClass, 运行时类, 容器运行时, containerd, runc, Kata Containers, Firecracker
+- [Kubernetes PVC持久化存储](https://johng.cn/cloud-native/kubernetes-pvc-persistent-volume.md)（更新：2025-01-08，约 6,269 tokens）
+  - 摘要：深入解析Kubernetes持久化存储机制PVC（PersistentVolumeClaim）和PV（PersistentVolume）的完整使用指南。详细讲解PVC的概念、生命周期、访问模式以及与Pod的关系。涵盖网络存储协议NFS、CIFS、iSCSI的配置方法和使用示例，展示如何在Kubernetes中挂载网盘。介绍StorageClass动态存储供应的实现原理和配置方案，提供Deployment和StatefulSet使用PVC的完整示例。适用于需要数据持久化、有状态应用部署的场景，助力实现灵活的存储管理和数据保护。
+  - 核心章节：前言 | PVC是什么？ | PVC基础使用 | 网络存储协议与使用 | StorageClass动态存储供应 | Deployment使用PVC 等
+  - 关键词：Kubernetes, PVC, PersistentVolumeClaim, PV, PersistentVolume, StorageClass, 存储类, 持久化存储
+- [Kubernetes CPU&NUMA亲和性调度](https://johng.cn/cloud-native/kubernetes-cpu-numa-affinity.md)（更新：2026-01-29，约 6,752 tokens）
+  - 摘要：深入解析Kubernetes中CPU和NUMA亲和性调度的完整实现方案。详细讲解Topology Manager、CPU Manager、Memory Manager和Device Manager四大核心组件的工作原理、配置方法和协同机制。涵盖kubelet完整配置示例、策略选项详解、NVIDIA GPU设备插件的NUMA感知功能、多种拓扑管理策略对比，以及实际测试案例和故障排查指南。适用于AI训练、推理等对CPU-GPU-内存局部性要求高的工作负载，助力性能优化和资源高效利用。
+  - 核心章节：背景与价值 | Kubernetes NUMA 亲和性关键组件 | 关键组件配置详解 | 关键组件配置更新 | 测试示例 | 故障排查 等
+  - 关键词：Kubernetes, CPU亲和性, NUMA亲和性, Topology Manager, CPU Manager, Memory Manager, Device Manager, GPU调度
+- [Node Feature Discovery](https://johng.cn/cloud-native/kubernetes-node-feature-discovery.md)（更新：2025-02-19，约 3,599 tokens）
+  - 摘要：深入介绍Kubernetes Node Feature Discovery（NFD）机制，包括其核心概念、工作原理和使用方法。NFD能够自动检测节点的硬件特性和系统配置，并将其转换为节点标签，帮助实现硬件感知的Pod调度。本文详细讲解NFD的架构组件、NodeFeatureRule的配置和使用、应用场景以及最佳实践，助力构建智能化的异构Kubernetes集群。
+  - 核心章节：前言 | Node Feature Discovery是什么？ | NFD核心架构 | 如何使用Node Feature Discovery | NodeFeatureRule使用 | 典型应用场景 等
+  - 关键词：Kubernetes, Node Feature Discovery, NFD, 节点特性发现, 硬件特性, 节点标签, 自动标注, GPU
+- [NodeFeatureRule配置使用](https://johng.cn/cloud-native/kubernetes-node-feature-discovery-nodefeaturerule.md)（更新：2025-02-25，约 7,156 tokens）
+  - 摘要：深入剖析Kubernetes Node Feature Discovery中的NodeFeatureRule自定义资源，详细介绍其工作原理、配置结构和使用方法。本文涵盖NodeFeatureRule的核心字段说明、所有可用的特性类型、匹配操作符、模板语法以及丰富的实战示例，帮助用户掌握如何通过规则引擎实现灵活的节点标签管理和硬件感知调度。
+  - 核心章节：前言 | NodeFeatureRule工作原理 | 基本结构 | 核心字段详解 | 匹配操作符 | 可用的特性类型 等
+  - 关键词：Kubernetes, Node Feature Discovery, NFD, NodeFeatureRule, CRD, 自定义资源, 节点标签规则, 特性匹配
+
+### Kubernetes / Kubernetes使用笔记
+
+- [Kubernetes常用命令](https://johng.cn/cloud-native/kubernetes-common-commands.md)（更新：2024-08-01，约 3,049 tokens）
+  - 摘要：详细介绍 Kubernetes 常用命令的使用方法，包括 create、edit、scale、port-forward 等关键操作的实践指南
+  - 核心章节：help | get | describe | create | replace | patch 等
+  - 关键词：Kubernetes, kubectl, 命令行, 集群管理, 常用命令, 运维操作
+- [Kubernetes krew常用插件](https://johng.cn/cloud-native/kubernetes-krew-plugins.md)（更新：2025-12-03，约 3,434 tokens）
+  - 摘要：详细介绍Kubernetes krew插件管理器的安装使用，以及ns、ctx、stern、view-allocations、tree、node-shell、images等常用插件的功能特性和使用示例，提高Kubernetes运维效率的必备工具集合。
+  - 核心章节：安装krew | 别名配置 | 常用插件
+  - 关键词：krew, kubectl插件, kubernetes插件管理器, ns插件, ctx插件, stern日志, view-allocations, kubectl-tree
+- [Kubernetes kustomize](https://johng.cn/cloud-native/kubernetes-kustomize.md)（更新：2024-04-08，约 44 tokens）
+  - 摘要：探索 Kubernetes Kustomize 工具的使用方法，学习如何通过声明式配置管理 Kubernetes 资源
+  - 关键词：Kubernetes, Kustomize, 配置管理, 资源定制, 声明式配置, YAML管理
+- [Kubernetes生成Bearer Token](https://johng.cn/cloud-native/kubernetes-generate-bearer-token.md)（更新：2025-01-26，约 561 tokens）
+  - 摘要：详细介绍如何从现有的admin权限kubeconfig文件生成可用于Bearer Token验证的内容。包括创建ServiceAccount、绑定RBAC权限、提取Token、生成新kubeconfig文件等完整流程，以及使用curl和kubectl进行验证的方法。
+  - 核心章节：创建ServiceAccount和相关资源 | 应用配置并获取Token | 生成新的kubeconfig文件 | 验证生成的Bearer Token kubeconfig | 使用curl验证Bearer Token
+  - 关键词：Kubernetes, Bearer Token, ServiceAccount, kubeconfig, 认证, 授权, RBAC, ClusterRole
+- [Kubernetes审计日志开启与查看](https://johng.cn/cloud-native/kubernetes-audit-log.md)（更新：2024-12-18，约 2,913 tokens）
+  - 摘要：详细介绍Kubernetes审计日志的背景、用途、开启方法和查看方式。包括审计策略配置、kube-apiserver参数设置、日志后端选择、审计事件格式解析等内容，帮助追踪资源删除等异常操作，提升集群安全性和可追溯性。
+  - 核心章节：背景与用途 | 如何开启审计日志 | 到哪里查看审计日志 | 审计日志的内容格式 | 常见问题排查 | 参考资料
+  - 关键词：Kubernetes, 审计日志, Audit Log, kube-apiserver, 审计策略, Audit Policy, 资源删除, 操作追踪
+
+### Kubernetes / Kubernetes扩展开发
+
+- [Kubernetes Informer及client-go资料](https://johng.cn/cloud-native/kubernetes-informer-client-go.md)（更新：2024-08-17，约 1,605 tokens）
+  - 摘要：深入分析 Kubernetes Informer 机制和 client-go 库的实现原理，包括 List-Watch、Reflector 等核心组件的详细解析
+  - 核心章节：基本架构 | 相关组件 | 源码示例 | 源码解析 | 参考资料
+  - 关键词：Kubernetes, Informer, client-go, List-Watch, Reflector, 事件监听, 源码分析
+- [Kubernetes Aggregation APIServer](https://johng.cn/cloud-native/kubernetes-aggregation-apiserver.md)（更新：2024-06-13，约 1,151 tokens）
+  - 摘要：详细说明 Kubernetes Aggregation APIServer 的原理和实现方法，包括如何创建和配置扩展 API
+  - 核心章节：基本介绍 | 开启 API Aggregation | 创建扩展 API | 参考示例 | 参考资料
+  - 关键词：Kubernetes, Aggregation Layer, APIServer, 扩展API, 自定义资源, 认证授权
+- [Kubernetes CRD, Controller, Operator](https://johng.cn/cloud-native/kubernetes-crd-controller-operator.md)（更新：2024-06-20，约 1,265 tokens）
+  - 摘要：详细介绍 Kubernetes 中的 CRD、Controller 和 Operator 概念，以及如何使用 KubeBuilder 开发自定义资源控制器
+  - 核心章节：基本介绍 | 项目开发 | 参考资料
+  - 关键词：Kubernetes, CRD, Controller, Operator, 自定义资源, KubeBuilder, 扩展开发
+- [Kubernetes Scheduler Framework](https://johng.cn/cloud-native/kubernetes-scheduler-framework.md)（更新：2024-09-21，约 6,757 tokens）
+  - 摘要：深入解析 Kubernetes Scheduler Framework 的架构和实现原理，包括如何开发自定义调度插件
+  - 核心章节：kube-scheduler | Schedule Framework | 参考资料
+  - 关键词：Kubernetes, Scheduler, 调度器, 调度插件, 资源调度, 扩展点
+
+### Kubernetes / Kubernetes问题排查
+
+- [Kubernetes 常见问题](https://johng.cn/cloud-native/kubernetes-common-issues.md)（更新：2024-01-31，约 204 tokens）
+  - 摘要：总结和解决 Kubernetes 中的常见问题，包括 namespace 删除失败、Pod 状态异常等问题的解决方案
+  - 核心章节：删除ns卡在Terminating状态
+  - 关键词：Kubernetes, 常见问题, namespace, Terminating, 问题排查, 运维经验
+- [Pod stuck in ContainerCreating/Terminating](https://johng.cn/cloud-native/kubernetes-pod-stuck-issues.md)（更新：2024-06-28，约 1,365 tokens）
+  - 摘要：分析和解决 Kubernetes Pod 卡在 ContainerCreating 或 Terminating 状态的问题，包括问题排查和解决方案
+  - 核心章节：问题描述 | 排查过程 | 解决问题 | 问题总结
+  - 关键词：Kubernetes, Pod, ContainerCreating, Terminating, 问题排查, 容器状态, Docker
+
+### Argo Workflow
+
+- [Argo Workflow介绍](https://johng.cn/cloud-native/argo-workflow-introduction.md)（更新：2023-12-02，约 2,788 tokens）
+  - 摘要：介绍 Argo Workflow 的基本概念、核心特性和使用场景，帮助读者理解这个基于 Kubernetes 的工作流引擎
+  - 核心章节：什么是流水线 | Argo是什么 | 级定义 | Sidecar | Inputs and Outputs | 流程控制功能 等
+  - 关键词：Argo Workflow, 工作流, 容器编排, Kubernetes, 流程自动化, 任务编排
+- [Argo Workflow源码解析](https://johng.cn/cloud-native/argo-workflow-source-code.md)（更新：2024-04-04，约 7,460 tokens）
+  - 摘要：深入分析 Argo Workflow 的源代码实现，探讨其核心组件、工作流程和关键功能的技术细节
+  - 核心章节：知识梳理 | 充满好奇 | 工程结构 | Workflow Controller | ArgoExec Container | 常见问题
+  - 关键词：Argo Workflow, 源码分析, 工作流引擎, Kubernetes, Go语言, 代码实现
+- [Argo Workflow开发环境搭建](https://johng.cn/cloud-native/argo-workflow-development-setup.md)（更新：2024-03-07，约 1,299 tokens）
+  - 摘要：详细介绍如何搭建 Argo Workflow 的本地开发环境，包括必要的工具安装、配置步骤和开发调试指南
+  - 核心章节：服务准备 | 设置hosts别名 | 编译运行服务 | 检查服务状态 | 构建Image镜像
+  - 关键词：Argo Workflow, 开发环境, 环境搭建, Kubernetes, 本地开发, 调试配置
+
+### Argo Workflow / Argo Workflow常见问题
+
+- [Argo Workflow的流程数据是如何实现上下文传递的](https://johng.cn/cloud-native/argo-workflow-context-passing.md)（更新：2023-12-10，约 1,012 tokens）
+  - 摘要：深入分析 Argo Workflow 中的数据流转机制，包括 Parameters 和 Artifacts 两种主要的上下文传递方式及其实现原理
+  - 核心章节：Parameters | Artifacts
+  - 关键词：Argo Workflow, 上下文传递, 数据流转, Parameters, Artifacts, 工作流通信
+- [Argo Workflow及Template数据是如何存储的](https://johng.cn/cloud-native/argo-workflow-template-storage.md)（更新：2023-12-13，约 717 tokens）
+  - 摘要：探讨 Argo Workflow 中的模板数据存储机制，包括模板定义的持久化方式和状态数据的管理策略
+  - 核心章节：本地环境 | 查看Kubernetes etcd | 已完成Workflow的数据存储
+  - 关键词：Argo Workflow, 模板存储, 数据持久化, Kubernetes, etcd, 状态管理
+- [Argo Workflow的GC策略，什么时候会去清理Pod](https://johng.cn/cloud-native/argo-workflow-gc-policy.md)（更新：2024-02-26，约 513 tokens）
+  - 摘要：详细说明 Argo Workflow 的垃圾回收策略，包括 Pod 的生命周期管理、清理时机和相关配置参数的解析
+  - 核心章节：TTLStrategy | PodGC
+  - 关键词：Argo Workflow, GC策略, Pod清理, 资源管理, 垃圾回收, 性能优化
+
+### Volcano
+
+- [Volcano基本介绍](https://johng.cn/cloud-native/volcano-introduction.md)（更新：2025-09-11，约 4,888 tokens）
+  - 摘要：Volcano是基于Kubernetes的高性能批处理系统，为机器学习、深度学习等大数据应用提供高级调度功能。
+  - 核心章节：基本介绍 | Scheduler | Volcano自定义资源 | 参考资料
+  - 关键词：Volcano, Kubernetes, 调度器, Gang Scheduling, 批处理, AI训练, 机器学习, 深度学习
+- [Volcano安装测试](https://johng.cn/cloud-native/volcano-installation-testing.md)（更新：2025-12-29，约 387 tokens）
+  - 摘要：本文介绍如何在Kubernetes集群上使用Helm安装Volcano批处理调度系统，并通过创建Volcano Job进行测试验证，确保调度功能正常运行。
+  - 核心章节：K8S集群搭建 | Volcano安装 | 测试验证
+  - 关键词：Volcano, Kubernetes, 安装部署, Helm, 调度器, Volcano Job, PodGroup, 测试验证
+- [Volcano启动参数](https://johng.cn/cloud-native/volcano-startup-parameters.md)（更新：2025-09-11，约 3,587 tokens）
+  - 摘要：详细介绍Volcano调度系统中scheduler、controller-manager和admission三个核心组件的所有启动参数，包括参数名称、类型、默认值和说明，帮助用户正确配置和部署Volcano组件。
+  - 核心章节：Scheduler | Controller Manager | Admission(Webhook Manager)
+  - 关键词：Volcano, 启动参数, scheduler, controller-manager, admission, webhook-manager, 配置参数, 命令行参数
+- [Volcano使用示例](https://johng.cn/cloud-native/volcano-examples.md)（更新：2025-09-01，约 483 tokens）
+  - 摘要：本文提供了Volcano在Kubernetes中的实际使用示例，包括Pod和Deployment如何使用队列进行调度，以及Gang调度的配置和使用方法，帮助用户快速上手Volcano调度器。
+  - 核心章节：pod/deployment使用队列 | gang调度
+  - 关键词：Volcano, Kubernetes, 使用示例, Queue, Gang调度, Pod, Deployment, Job
+- [Volcano常用注解](https://johng.cn/cloud-native/volcano-annotations.md)（更新：2025-12-09，约 3,222 tokens）
+  - 摘要：本文详细介绍了Volcano提供的各种注解（Annotations）及其在Pod和PodGroup资源上的应用，包括队列指定、资源预留、最小可用数量、优先级设置、QoS等级、SLA保障和资源组管理等，并提供了实际使用示例和最佳实践。
+  - 核心章节：常用注解概览 | 注解详细说明
+  - 关键词：Volcano, Kubernetes, Annotations, 注解, PodGroup, Pod, 调度器, queue-name
+- [Volcano调度器配置](https://johng.cn/cloud-native/volcano-scheduler-config.md)（更新：2025-12-03，约 2,754 tokens）
+  - 摘要：本文详细介绍了Volcano调度器的插件配置格式，包括volcano-scheduler.conf的整体结构、PluginOption配置项的作用和使用方法，以及各个插件的Arguments参数配置示例，为Volcano调度器配置提供完整的技术参考。
+  - 核心章节：配置文件概述 | 配置文件整体结构 | PluginOption 配置项 | 插件 Arguments 配置 | 完整配置示例 | 配置最佳实践
+  - 关键词：Volcano, Kubernetes, Plugins, 调度器, 插件配置, PluginOption, Arguments, volcano-scheduler.conf
+
+### Volcano / Volcano Queue&Job
+
+- [Volcano Queue详解](https://johng.cn/cloud-native/volcano-queue.md)（更新：2025-11-05，约 7,879 tokens）
+  - 摘要：深入解析Volcano Queue的核心功能与配置方法，包括三级资源管理机制(capability/deserved/guarantee)、优先级与权重策略、队列状态控制、资源抢占机制、层级队列结构、节点组亲和性配置等高级特性。详细介绍capacity和proportion两种插件的资源分配策略，帮助用户构建高效的多租户资源管理体系。
+  - 核心章节：资源管理机制 | 优先级与权重 | Queue状态 | 资源抢占机制 | 层级队列 | 队列亲和性（affinity） 等
+  - 关键词：Volcano Queue, Volcano, 资源管理, 多租户, 队列权重, 优先级, capability, deserved
+- [Volcano Job详解](https://johng.cn/cloud-native/volcano-job-task-podgroup-pod.md)（更新：2026-12-11，约 5,445 tokens）
+  - 摘要：原生Kubernetes Job缺乏成组调度与多角色编排，难以承载复杂分布式训练。详解Volcano Job基本结构、PodGroup状态流转、Gang批量调度、重试策略、插件默认NetworkPolicy隔离与任务依赖关系。
+  - 核心章节：基本结构 | Job、PodGroup、Task、Pod关系模型 | Job、PodGroup、Task状态 | 批量调度 | 重试策略 | Job Plugin 等
+  - 关键词：Volcano Job, Volcano, 批量调度, Gang Scheduling, 分布式训练, 重试策略, 任务依赖, minAvailable
+- [Volcano Job Plugin详解](https://johng.cn/cloud-native/volcano-job-plugin.md)（更新：2026-12-11，约 9,127 tokens）
+  - 摘要：多机分布式训练在Kubernetes上配置繁琐，易遇通信与隔离问题。拆解Volcano Job的SSH、SVC、Env及PyTorch、TensorFlow、MPI、Ray插件原理与参数，详解默认NetworkPolicy跨任务隔离控制。
+  - 核心章节：Plugin机制概述 | 基础插件 | 分布式框架插件 | 参考资料
+  - 关键词：Volcano Job Plugin, Volcano, SSH Plugin, SVC Plugin, Env Plugin, TensorFlow Plugin, PyTorch Plugin, MPI Plugin
+- [Volcano Queue&Job&Pod资源抢占设计](https://johng.cn/cloud-native/volcano-queue-job-pod-preemption.md)（更新：2025-09-02，约 2,873 tokens）
+  - 摘要：本文详细介绍了Volcano调度系统中Queue、Job和Pod三个层级的资源抢占设计与实现原理，以及它们之间的优先级关系和抢占机制。
+  - 核心章节：资源抢占的背景和用途 | Volcano资源抢占的设计与实现 | 资源抢占的层级关系
+  - 关键词：Volcano, 资源抢占, 优先级, Queue, Job, Pod, PriorityClass, Kubernetes
+
+### Volcano / Volcano Actions&Plugins
+
+- [Volcano Actions详解](https://johng.cn/cloud-native/volcano-scheduler-actions.md)（更新：2025-07-19，约 4,336 tokens）
+  - 摘要：深入解析Volcano调度器的6个核心Actions（enqueue、allocate、backfill、preempt、reclaim、shuffle）的工作原理、执行流程和配置方法，涵盖任务入队、资源分配、碎片资源利用、同队列优先级抢占、跨队列资源回收、负载重平衡等关键调度机制，为构建高效的批处理和AI训练调度系统提供完整的技术指南。
+  - 核心章节：enqueue（入队） | allocate（分配） | backfill（回填） | preempt（抢占） | reclaim（回收） | shuffle（重新分配）
+  - 关键词：Volcano, Kubernetes, Actions, 调度器, enqueue, allocate, backfill, preempt
+- [Volcano Plugins详解](https://johng.cn/cloud-native/volcano-scheduler-plugins.md)（更新：2026-12-18，约 20,702 tokens）
+  - 摘要：全面解析Volcano调度器的24个核心Plugins（priority、gang、conformance、drf、predicates、proportion、nodeorder、binpack、numaaware、task-topology、sla、tdm、deviceshare、overcommit、pdb、resourcequota、rescheduling、capacity、cdp、extender、nodegroup、usage、network-topology-aware、resource-strategy-fit）的功能特性、工作原理、参数配置和使用场景，涵盖优先级调度、Gang调度、资源公平分配、节点过滤打分、设备共享、时分复用、服务质量保障、网络拓扑感知、资源策略适配等关键调度能力，为构建高效的批处理和AI训练调度系统提供完整的插件配置指南。
+  - 核心章节：priority（优先级） | gang（成组） | conformance（一致性） | drf（主导资源公平性） | predicates（断言） | proportion（比例） 等
+  - 关键词：Volcano, Kubernetes, Plugins, 调度器插件, priority, gang, drf, predicates
+
+### Volcano / Volcano高级特性
+
+- [Volcano网络拓扑感知调度](https://johng.cn/cloud-native/volcano-network-topology-scheduling.md)（更新：2026-01-29，约 4,371 tokens）
+  - 摘要：深入介绍Volcano网络拓扑感知调度特性，包括HyperNode CRD定义、自动发现机制、调度策略以及在多机多卡AI训练场景中的实践应用，帮助优化InfiniBand和NVLINK等高性能网络环境下的任务调度效率。
+  - 核心章节：背景与价值 | Volcano网络拓扑感知调度实现原理 | 配置方式 | 使用示例 | 注意事项 | 扩展阅读 等
+  - 关键词：Volcano, Kubernetes, 网络拓扑感知调度, Network Topology, HyperNode, InfiniBand, NVLINK, RoCE
+- [Volcano网络拓扑感知调度测试](https://johng.cn/cloud-native/volcano-network-topology-scheduling-test.md)（更新：2025-12-25，约 6,258 tokens）
+  - 摘要：通过实际部署Kind集群、创建HyperNode、运行测试任务，真实验证Volcano网络拓扑感知调度能力。包含完整的环境搭建、配置示例、测试用例和结果分析，帮助理解和实践Volcano的网络拓扑调度特性。
+  - 核心章节：概述 | 测试环境拓扑 | 环境准备 | 配置Volcano调度器 | 创建HyperNode资源 | 测试网络拓扑感知调度 等
+  - 关键词：Volcano, Kubernetes, 网络拓扑感知调度, HyperNode, Kind, 调度测试, Network Topology, network-topology-aware
+- [Volcano网络拓扑感知调度案例](https://johng.cn/cloud-native/volcano-network-topology-scheduling-case.md)（更新：2025-12-23，约 5,743 tokens）
+  - 摘要：通过PD分离部署场景，详细演示如何使用Volcano网络拓扑感知调度功能，在IB网络环境下优化大模型推理服务的节点选择，降低网络延迟，提升带宽利用率。包含HyperNode配置、节点标签、Prefill和Decode服务部署的完整示例。
+  - 核心章节：场景背景 | 技术方案分析 | HyperNode拓扑设计 | 方案实施 | 总结 | 参考资料
+  - 关键词：Volcano, 网络拓扑感知调度, HyperNode, PD分离, Prefill-Decode, IB网络, InfiniBand, GPU调度
+
+### Volcano / Volcano扩展开发
+
+- [Volcano Session Plugins方法介绍](https://johng.cn/cloud-native/volcano-session-plugins-fns.md)（更新：2025-12-25，约 13,720 tokens）
+  - 摘要：本文详细介绍了Volcano调度器框架中Session对象的31个Add*Fn方法，包括排序、调度决策、抢占回收、作业状态检查等各类插件扩展点的作用、使用场景和代码示例，为Volcano插件开发提供完整的技术参考。
+  - 核心章节：动作与扩展函数关系概览 | 排序相关方法 | 抢占和回收相关方法 | 作业状态检查相关方法 | 高级调度功能方法 | 事件处理相关方法
+  - 关键词：Volcano, Kubernetes, Session, Plugins, 调度器, AddFn, 插件开发, 调度逻辑
+- [Volcano调度器支持智算卡Quota改进方案](https://johng.cn/cloud-native/volcano-accelerator-card-quota-improvement.md)（更新：2025-11-05，约 8,189 tokens）
+  - 摘要：详细介绍Volcano调度器支持智算卡配额管理的改进方案，包括卡维度配额设计、单实例多卡部署配额管控、capacity-card自定义插件实现、节点卡型号自动识别、调度器扩展点设计等核心内容。方案支持GPU、NPU等多种智算卡类型，支持MIG/MPS等GPU Share技术，实现了精确的卡型号级别配额控制，解决了Volcano原生配额管理无法区分不同卡型号的痛点。
+  - 核心章节：背景介绍 | 改进方案
+  - 关键词：Volcano, Kubernetes, 智算卡配额, GPU配额管理, NPU配额管理, capacity-card插件, 卡维度配额, 单实例多卡
+- [Volcano跨队列资源抢占驱逐改进设计](https://johng.cn/cloud-native/volcano-cross-queues-reclaim-design.md)（更新：2025-12-25，约 4,056 tokens）
+  - 摘要：详细阐述Volcano调度器跨队列资源抢占驱逐的改进设计方案,实现在线推理服务与离线训练任务间的智能资源调度,支持潮汐调度和Gang策略,提升GPU资源利用率。
+  - 核心章节：背景介绍 | 技术方案
+  - 关键词：Volcano, Kubernetes, 跨队列抢占, 资源驱逐, reclaim, 在线推理, 离线训练, 优先级调度
+- [Volcano跨队列资源抢占驱逐测试](https://johng.cn/cloud-native/volcano-cross-queues-reclaim-test.md)（更新：2025-11-17，约 816 tokens）
+  - 摘要：本文通过实际测试验证Volcano调度器的reclaim动作在跨队列资源抢占场景下的行为，重点测试在线推理服务和离线训练任务之间的资源抢占策略，包括不同优先级任务的抢占规则、资源回收机制以及使用自定义capacity-card插件实现GPU卡维度配额管理的实践经验。
+  - 核心章节：背景介绍 | 测试环境 | 相关配置 | 场景1：跨队列抢占策略 | 场景2：抢占多个任务资源 | 场景3：离线任务按照gang策略Aborted 等
+  - 关键词：Volcano, Kubernetes, 跨队列抢占, 资源驱逐, reclaim, 在线推理, 离线训练, 优先级调度
+
+### Volcano / Volcano使用笔记
+
+- [Volcano层级队列配置引发的调度器系统性故障问题](https://johng.cn/cloud-native/volcano-hierarchy-queue-scheduling-issue.md)（更新：2025-08-23，约 2,348 tokens）
+  - 摘要：详细分析Volcano调度器中层级队列配置不当导致的系统性故障问题，包括capacity插件的工作原理、问题根因分析、源码逻辑梳理以及完整的解决方案。涵盖PodGroup一直处于Pending状态、调度器panic crash等典型故障场景的排查和修复方法。
+  - 核心章节：背景 | 问题排查 | 解决方案 | 测试内容 | 参考资料
+  - 关键词：Volcano, Kubernetes, 层级队列, capacity插件, 调度器故障, PodGroup Pending, NotEnoughResources, 队列配额
+- [Volcano层级队列使用的一些笔记](https://johng.cn/cloud-native/volcano-hierarchy-queue-notes.md)（更新：2025-11-10，约 2,594 tokens）
+  - 摘要：基于Volcano源码分析和实践经验总结的层级队列使用笔记，涵盖root队列机制、capacity插件配置、guarantee与capability的区别、层级队列的配置规则、Pod状态与资源计算逻辑、以及常见调度问题的排查方法。
+  - 核心章节：默认root队列问题 | 层级队列的插件配置 | capability、deserved与guarantee介绍 | 层级队列的guarantee与capability配置 | Pod使用volcano队列 | 哪些状态的Pod会被计入队列使用量 等
+  - 关键词：Volcano, Kubernetes, 层级队列, capacity插件, hierarchy队列, 队列配额, root队列, guarantee配额
+
+### Kind
+
+- [Kubernetes Kind基本介绍](https://johng.cn/cloud-native/kubernetes-kind.md)（更新：2026-02-03，约 2,419 tokens）
+  - 摘要：本文详细介绍了如何使用Kind工具快速搭建Kubernetes本地测试集群，包括Kind的安装配置、基本使用方法以及常见问题解决方案，帮助开发者在本地高效进行Kubernetes应用开发和测试。
+  - 核心章节：Kind简介 | Kind与Minikube的对比 | Kind的安装和配置 | Kind的基本使用 | 高级配置示例 | 常见问题及解决方案 等
+  - 关键词：Kubernetes, Kind, 本地集群, 测试环境, Docker, 容器, k8s, minikube
+- [使用Kind快速创建K8S测试集群](https://johng.cn/cloud-native/kubernetes-kind-quick-usage.md)（更新：2026-02-02，约 588 tokens）
+  - 摘要：本文介绍如何使用Kind（Kubernetes in Docker）快速创建一个包含1个控制平面节点和4个工作节点的本地K8S测试集群，包括集群配置、创建、验证和删除的完整步骤。
+  - 核心章节：Kind配置 | 集群创建与查看 | 删除集群 | 其他常见操作
+  - 关键词：Kind, Kubernetes, K8S, 测试集群, Docker, 本地开发, 集群部署, kubectl
+- [使用Kubernetes Kind模拟AI算力测试集群](https://johng.cn/cloud-native/kubernettes-kind-mock-ai-test-cluster.md)（更新：2026-01-05，约 3,001 tokens）
+  - 摘要：本文详细介绍了如何使用Kind工具快速搭建模拟AI算力场景的Kubernetes本地测试集群，并安装Volcano调度器进行资源管理。适用于需要在本地环境中测试AI训练任务调度和资源抢占机制的开发者。
+  - 核心章节：示例项目 | 创建测试集群 | 安装 Volcano | 模拟NFD&GFD标签 | 模拟GPU资源类型 | 创建测试队列 等
+  - 关键词：Kubernetes, Kind, Volcano, AI算力, 资源调度, 测试集群, Docker, k8s

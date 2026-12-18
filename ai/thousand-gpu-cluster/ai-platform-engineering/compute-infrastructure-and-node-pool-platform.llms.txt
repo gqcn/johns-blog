@@ -1,0 +1,33 @@
+# John's Blog — 5.2 智算底座纳管与算力资源池平台建设
+
+> 物理集群就绪后，若控制面紧耦合单池、穿透轮询底座或手工维护硬件表格，极易引发APIServer雪崩、跨网失联、拓扑漂移与返修机带病入池。串联多集群解耦选型、瘦身Informer状态同步、双通道反向隧道与智算CMDB节点池建设。
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 技术专栏 / AI Infra千卡集群实战 / 五、平台建设：训推一体平台架构设计与工程实现 / 5.2 智算底座纳管与算力资源池平台建设
+- 栏目主页：https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/compute-infrastructure-and-node-pool-platform
+- 栏目导读 (Markdown)：https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/compute-infrastructure-and-node-pool-platform.md
+- 收录文章：4 篇（总计约 28,148 tokens，最近更新：2026-12-17）
+- 上级栏目索引：[五、平台建设：训推一体平台架构设计与工程实现](https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[专栏：AI Infra 千卡集群实战](https://johng.cn/llms/thousand-gpu-cluster.txt)（93 篇，2.48 MB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+- [40 | 多集群智算架构选型与控制面解耦设计：演进驱动力、主流方案对比与实践基线](https://johng.cn/ai/thousand-gpu-cluster/multi-cluster-architecture-selection-and-control-plane-decoupling.md)（更新：2026-12-15，约 6,147 tokens）
+  - 摘要：将平台控制面同单套算力集群紧耦合部署极易共享维护爆炸半径，而盲目照搬中心联邦层又会遮蔽训练本地共享网盘与单池拓扑细节。剖析多集群演进三大痛点，横向对比四类主流智算管控架构，确立控制面解耦选型准则与演进基线。
+  - 核心章节：多集群选型：业务规模与成本权衡 | 主流多集群管控架构选型深度对比 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 多集群架构选型, 控制面与数据面解耦, 单集群紧耦合, 有盘分布式训练集群, 无盘无状态推理集群, 故障爆炸半径, Karmada联邦对比
+- [41 | 高并发K8s状态同步：SharedInformer瘦身、防雪崩与Operator](https://johng.cn/ai/thousand-gpu-cluster/high-concurrency-k8s-informer-sync-and-custom-operator-design.md)（更新：2026-12-17，约 8,021 tokens）
+  - 摘要：平台直连轮询千卡集群易打垮APIServer，而起步一刀切自研Operator又会陷入高昂维护泥潭。结合规模与复杂度确立三阶段演进路线，以高性价比控制面裁剪版Informer与防抖限流同步为核心实现，并附Operator下沉参考。
+  - 核心章节：高并发状态同步痛点与架构选型 | 控制面状态同步底座模块设计概要 | SharedInformer内存瘦身与二级索引实现 | 控制面事件防抖与双层限流防雪崩实现 | 进阶演进：数据面下沉自研Operator设计 | 总结 等
+  - 关键词：千卡集群实战, Kubernetes状态同步, 渐进式架构演进, client-go设计, SharedInformer缓存, WatchList流式同步, TransformFunc内存裁剪, managedFields优化
+- [42 | 双通道多集群纳管底座与反向隧道实现：异构集群画像、对等网格与路由器设计](https://johng.cn/ai/thousand-gpu-cluster/dual-channel-multi-cluster-management-and-reverse-tunnel-router.md)（更新：2026-12-11，约 5,610 tokens）
+  - 摘要：跨机房纳管异构算力池时，有盘训练任务易误投无盘推理集群，外租池禁开6443入向端口导致无法直连，单座边缘集群断网更会拖垮全局查询。设计异构集群能力画像、remotedialer对等隧道网格与故障熔断，给出双模路由器实现。
+  - 核心章节：双通道纳管底座与异构集群画像设计 | 双模多集群客户端路由器参考实现 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 多集群双通道纳管, 异构集群能力画像, 反向隧道Agent, remotedialer, WebSocket多路复用, Konnectivity对比, Peer Mesh对等网格
+- [43 | 智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环](https://johng.cn/ai/thousand-gpu-cluster/ai-hardware-cmdb-and-node-pool-lifecycle-platform.md)（更新：2026-12-14，约 8,370 tokens）
+  - 摘要：手工维护设备表格易致叶脊线缆与集群拓扑漂移，带病返修机直入生产池及手工改标切卡更会炸毁千卡长训并令折旧成本失准。拆解智算CMDB五级台账与拓扑自动对账、节点七态RMA闭环、三池与切卡原子编排及参考实现。
+  - 核心章节：硬件台账失管痛点与三权分立边界 | 开源方案选型与平台分层架构 | 智算CMDB建模与叶脊拓扑自动对账 | 节点七态生命周期与RMA运维闭环 | 三池动态划拨与切卡规格声明式编排 | 关键模块核心代码参考实现 等
+  - 关键词：千卡集群实战, 平台建设, 智算CMDB, 硬件资产管理, 算力资源池管控, 叶脊拓扑自动对账, Volcano HyperNode, 裸金属准入门禁

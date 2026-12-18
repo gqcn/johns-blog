@@ -1,0 +1,101 @@
+# John's Blog — Kubernetes
+
+> 涵盖 Kubernetes 生产使用笔记、CRD/Operator 扩展开发与线上故障排查实践
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：云原生 / Kubernetes
+- 收录文章：19 篇（总计约 61,839 tokens，最近更新：2026-01-29）
+- 上级栏目索引：[云原生](https://johng.cn/cloud-native.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[云原生与调度](https://johng.cn/llms/cloud-native.txt)（59 篇，969 KB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+### 本栏目直属文章
+
+- [Kubelet驱逐Pod详细流程](https://johng.cn/cloud-native/kubernetes-kubelet-pod-eviction-process.md)（更新：2024-11-18，约 3,058 tokens）
+  - 摘要：深入解析Kubernetes中kubelet的Pod驱逐机制，包括驱逐信号、阈值配置、QoS级别分类、驱逐优先级逻辑等。详细说明requests和limits配置对驱逐顺序的影响，以及内存、磁盘、PID等不同资源压力下的驱逐策略。结合源码分析驱逐流程的具体实现。
+  - 核心章节：前言 | 驱逐信号和阈值：什么时候会驱逐 Pod? | 回收节点级资源 | 驱逐对象：哪些 Pod 会被驱逐 | 参考资料
+  - 关键词：Kubelet, Pod驱逐, 资源压力, 内存压力, 磁盘压力, QoS级别, Guaranteed, Burstable
+- [Kubernetes Device Plugin](https://johng.cn/cloud-native/kubernetes-device-plugin.md)（更新：2024-10-23，约 7,021 tokens）
+  - 摘要：本文详细介绍了Kubernetes中的Device Plugin机制，包括其工作原理和实现方法。通过Device Plugin，Kubernetes可以感知和管理GPU等特殊硬件资源，使容器能够像使用CPU和内存一样使用这些资源，特别适用于AI和高性能计算场景。
+  - 核心章节：背景 | 原理 | 实现 | 测试 | 小结 | 参考
+  - 关键词：Kubernetes, Device Plugin, GPU, 扩展资源, 硬件资源, 容器编排, AI, 资源管理
+- [Kubernetes NetworkPolicy](https://johng.cn/cloud-native/kubernetes-network-policy.md)（更新：2024-12-08，约 1,249 tokens）
+  - 摘要：详解Kubernetes NetworkPolicy的功能、配置方法、常见用法及业务场景实践。
+  - 核心章节：NetworkPolicy简介 | NetworkPolicy配置与YAML属性详解 | 常见NetworkPolicy功能配置 | 典型业务场景与实现示例 | 总结与最佳实践 | 参考资料
+  - 关键词：Kubernetes, NetworkPolicy, 网络策略, 安全, 云原生
+- [Kubernetes RuntimeClass](https://johng.cn/cloud-native/kubernetes-runtimeclass.md)（更新：2025-01-04，约 4,387 tokens）
+  - 摘要：深入解析Kubernetes RuntimeClass机制，介绍如何使用RuntimeClass为不同的Pod选择不同的容器运行时。详细讲解containerd、runc、Kata Containers、Firecracker等容器运行时的概念和关系，以及如何配置和使用RuntimeClass实现安全隔离和多租户场景。
+  - 核心章节：前言 | RuntimeClass是什么？ | 容器运行时技术栈详解 | RuntimeClass使用示例 | RuntimeClass的工作原理 | 最佳实践 等
+  - 关键词：Kubernetes, RuntimeClass, 运行时类, 容器运行时, containerd, runc, Kata Containers, Firecracker
+- [Kubernetes PVC持久化存储](https://johng.cn/cloud-native/kubernetes-pvc-persistent-volume.md)（更新：2025-01-08，约 6,269 tokens）
+  - 摘要：深入解析Kubernetes持久化存储机制PVC（PersistentVolumeClaim）和PV（PersistentVolume）的完整使用指南。详细讲解PVC的概念、生命周期、访问模式以及与Pod的关系。涵盖网络存储协议NFS、CIFS、iSCSI的配置方法和使用示例，展示如何在Kubernetes中挂载网盘。介绍StorageClass动态存储供应的实现原理和配置方案，提供Deployment和StatefulSet使用PVC的完整示例。适用于需要数据持久化、有状态应用部署的场景，助力实现灵活的存储管理和数据保护。
+  - 核心章节：前言 | PVC是什么？ | PVC基础使用 | 网络存储协议与使用 | StorageClass动态存储供应 | Deployment使用PVC 等
+  - 关键词：Kubernetes, PVC, PersistentVolumeClaim, PV, PersistentVolume, StorageClass, 存储类, 持久化存储
+- [Kubernetes CPU&NUMA亲和性调度](https://johng.cn/cloud-native/kubernetes-cpu-numa-affinity.md)（更新：2026-01-29，约 6,752 tokens）
+  - 摘要：深入解析Kubernetes中CPU和NUMA亲和性调度的完整实现方案。详细讲解Topology Manager、CPU Manager、Memory Manager和Device Manager四大核心组件的工作原理、配置方法和协同机制。涵盖kubelet完整配置示例、策略选项详解、NVIDIA GPU设备插件的NUMA感知功能、多种拓扑管理策略对比，以及实际测试案例和故障排查指南。适用于AI训练、推理等对CPU-GPU-内存局部性要求高的工作负载，助力性能优化和资源高效利用。
+  - 核心章节：背景与价值 | Kubernetes NUMA 亲和性关键组件 | 关键组件配置详解 | 关键组件配置更新 | 测试示例 | 故障排查 等
+  - 关键词：Kubernetes, CPU亲和性, NUMA亲和性, Topology Manager, CPU Manager, Memory Manager, Device Manager, GPU调度
+- [Node Feature Discovery](https://johng.cn/cloud-native/kubernetes-node-feature-discovery.md)（更新：2025-02-19，约 3,599 tokens）
+  - 摘要：深入介绍Kubernetes Node Feature Discovery（NFD）机制，包括其核心概念、工作原理和使用方法。NFD能够自动检测节点的硬件特性和系统配置，并将其转换为节点标签，帮助实现硬件感知的Pod调度。本文详细讲解NFD的架构组件、NodeFeatureRule的配置和使用、应用场景以及最佳实践，助力构建智能化的异构Kubernetes集群。
+  - 核心章节：前言 | Node Feature Discovery是什么？ | NFD核心架构 | 如何使用Node Feature Discovery | NodeFeatureRule使用 | 典型应用场景 等
+  - 关键词：Kubernetes, Node Feature Discovery, NFD, 节点特性发现, 硬件特性, 节点标签, 自动标注, GPU
+- [NodeFeatureRule配置使用](https://johng.cn/cloud-native/kubernetes-node-feature-discovery-nodefeaturerule.md)（更新：2025-02-25，约 7,156 tokens）
+  - 摘要：深入剖析Kubernetes Node Feature Discovery中的NodeFeatureRule自定义资源，详细介绍其工作原理、配置结构和使用方法。本文涵盖NodeFeatureRule的核心字段说明、所有可用的特性类型、匹配操作符、模板语法以及丰富的实战示例，帮助用户掌握如何通过规则引擎实现灵活的节点标签管理和硬件感知调度。
+  - 核心章节：前言 | NodeFeatureRule工作原理 | 基本结构 | 核心字段详解 | 匹配操作符 | 可用的特性类型 等
+  - 关键词：Kubernetes, Node Feature Discovery, NFD, NodeFeatureRule, CRD, 自定义资源, 节点标签规则, 特性匹配
+
+### Kubernetes使用笔记
+
+- [Kubernetes常用命令](https://johng.cn/cloud-native/kubernetes-common-commands.md)（更新：2024-08-01，约 3,049 tokens）
+  - 摘要：详细介绍 Kubernetes 常用命令的使用方法，包括 create、edit、scale、port-forward 等关键操作的实践指南
+  - 核心章节：help | get | describe | create | replace | patch 等
+  - 关键词：Kubernetes, kubectl, 命令行, 集群管理, 常用命令, 运维操作
+- [Kubernetes krew常用插件](https://johng.cn/cloud-native/kubernetes-krew-plugins.md)（更新：2025-12-03，约 3,434 tokens）
+  - 摘要：详细介绍Kubernetes krew插件管理器的安装使用，以及ns、ctx、stern、view-allocations、tree、node-shell、images等常用插件的功能特性和使用示例，提高Kubernetes运维效率的必备工具集合。
+  - 核心章节：安装krew | 别名配置 | 常用插件
+  - 关键词：krew, kubectl插件, kubernetes插件管理器, ns插件, ctx插件, stern日志, view-allocations, kubectl-tree
+- [Kubernetes kustomize](https://johng.cn/cloud-native/kubernetes-kustomize.md)（更新：2024-04-08，约 44 tokens）
+  - 摘要：探索 Kubernetes Kustomize 工具的使用方法，学习如何通过声明式配置管理 Kubernetes 资源
+  - 关键词：Kubernetes, Kustomize, 配置管理, 资源定制, 声明式配置, YAML管理
+- [Kubernetes生成Bearer Token](https://johng.cn/cloud-native/kubernetes-generate-bearer-token.md)（更新：2025-01-26，约 561 tokens）
+  - 摘要：详细介绍如何从现有的admin权限kubeconfig文件生成可用于Bearer Token验证的内容。包括创建ServiceAccount、绑定RBAC权限、提取Token、生成新kubeconfig文件等完整流程，以及使用curl和kubectl进行验证的方法。
+  - 核心章节：创建ServiceAccount和相关资源 | 应用配置并获取Token | 生成新的kubeconfig文件 | 验证生成的Bearer Token kubeconfig | 使用curl验证Bearer Token
+  - 关键词：Kubernetes, Bearer Token, ServiceAccount, kubeconfig, 认证, 授权, RBAC, ClusterRole
+- [Kubernetes审计日志开启与查看](https://johng.cn/cloud-native/kubernetes-audit-log.md)（更新：2024-12-18，约 2,913 tokens）
+  - 摘要：详细介绍Kubernetes审计日志的背景、用途、开启方法和查看方式。包括审计策略配置、kube-apiserver参数设置、日志后端选择、审计事件格式解析等内容，帮助追踪资源删除等异常操作，提升集群安全性和可追溯性。
+  - 核心章节：背景与用途 | 如何开启审计日志 | 到哪里查看审计日志 | 审计日志的内容格式 | 常见问题排查 | 参考资料
+  - 关键词：Kubernetes, 审计日志, Audit Log, kube-apiserver, 审计策略, Audit Policy, 资源删除, 操作追踪
+
+### Kubernetes扩展开发
+
+- [Kubernetes Informer及client-go资料](https://johng.cn/cloud-native/kubernetes-informer-client-go.md)（更新：2024-08-17，约 1,605 tokens）
+  - 摘要：深入分析 Kubernetes Informer 机制和 client-go 库的实现原理，包括 List-Watch、Reflector 等核心组件的详细解析
+  - 核心章节：基本架构 | 相关组件 | 源码示例 | 源码解析 | 参考资料
+  - 关键词：Kubernetes, Informer, client-go, List-Watch, Reflector, 事件监听, 源码分析
+- [Kubernetes Aggregation APIServer](https://johng.cn/cloud-native/kubernetes-aggregation-apiserver.md)（更新：2024-06-13，约 1,151 tokens）
+  - 摘要：详细说明 Kubernetes Aggregation APIServer 的原理和实现方法，包括如何创建和配置扩展 API
+  - 核心章节：基本介绍 | 开启 API Aggregation | 创建扩展 API | 参考示例 | 参考资料
+  - 关键词：Kubernetes, Aggregation Layer, APIServer, 扩展API, 自定义资源, 认证授权
+- [Kubernetes CRD, Controller, Operator](https://johng.cn/cloud-native/kubernetes-crd-controller-operator.md)（更新：2024-06-20，约 1,265 tokens）
+  - 摘要：详细介绍 Kubernetes 中的 CRD、Controller 和 Operator 概念，以及如何使用 KubeBuilder 开发自定义资源控制器
+  - 核心章节：基本介绍 | 项目开发 | 参考资料
+  - 关键词：Kubernetes, CRD, Controller, Operator, 自定义资源, KubeBuilder, 扩展开发
+- [Kubernetes Scheduler Framework](https://johng.cn/cloud-native/kubernetes-scheduler-framework.md)（更新：2024-09-21，约 6,757 tokens）
+  - 摘要：深入解析 Kubernetes Scheduler Framework 的架构和实现原理，包括如何开发自定义调度插件
+  - 核心章节：kube-scheduler | Schedule Framework | 参考资料
+  - 关键词：Kubernetes, Scheduler, 调度器, 调度插件, 资源调度, 扩展点
+
+### Kubernetes问题排查
+
+- [Kubernetes 常见问题](https://johng.cn/cloud-native/kubernetes-common-issues.md)（更新：2024-01-31，约 204 tokens）
+  - 摘要：总结和解决 Kubernetes 中的常见问题，包括 namespace 删除失败、Pod 状态异常等问题的解决方案
+  - 核心章节：删除ns卡在Terminating状态
+  - 关键词：Kubernetes, 常见问题, namespace, Terminating, 问题排查, 运维经验
+- [Pod stuck in ContainerCreating/Terminating](https://johng.cn/cloud-native/kubernetes-pod-stuck-issues.md)（更新：2024-06-28，约 1,365 tokens）
+  - 摘要：分析和解决 Kubernetes Pod 卡在 ContainerCreating 或 Terminating 状态的问题，包括问题排查和解决方案
+  - 核心章节：问题描述 | 排查过程 | 解决问题 | 问题总结
+  - 关键词：Kubernetes, Pod, ContainerCreating, Terminating, 问题排查, 容器状态, Docker

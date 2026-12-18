@@ -1,0 +1,96 @@
+# John's Blog — 日常笔记
+
+> 日常开发中的短笔记，按 Git 与 GitHub、开发工具、开发语言、系统网络等分类整理。
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：日常笔记
+- 栏目主页：https://johng.cn/notes
+- 收录文章：18 篇（总计约 24,979 tokens，最近更新：2026-12-07）
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[日常笔记、技术管理、生活笔记与个人博客](https://johng.cn/llms/notes-and-blog.txt)（50 篇，418 KB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+### 本栏目直属文章
+
+- [使用Docusaurus搭建静态网站笔记](https://johng.cn/notes/docusaurus-site-notes.md)（更新：2026-12-07，约 1,617 tokens）
+  - 摘要：详细记录使用Docusaurus搭建个人博客网站的完整流程，包括GitHub仓库搭建、GitHub Actions自动部署、压缩 gh-pages 历史、Linux服务器配置、SSL证书申请、Nginx配置和定时任务设置等实践经验
+  - 核心章节：docusaurus仓库搭建 | docusaurus静态页面构建 | 压缩仓库体积 | 服务器配置
+  - 关键词：docusaurus, 静态网站, github actions, gh-pages, force_orphan, nginx, ssl证书, certbot
+- [适合各类场景使用的Emoji](https://johng.cn/notes/emoji-usage-guide.md)（更新：2024-12-28，约 1,264 tokens）
+  - 摘要：整理了适用于技术文档、项目管理、开发协作等各类业务场景的Emoji使用指南，包括项目管理、开发流程、状态标识、文档编写等多个维度的Emoji参考
+  - 核心章节：项目管理 | 状态与进度 | 开发与代码 | 安全与权限 | 环境与部署 | 通知与提醒 等
+  - 关键词：emoji, 技术文档, 项目管理, 开发协作, markdown, 文档规范, 状态标识, 可视化标记
+- [MySQL 5.7 insert into on duplicate 死锁](https://johng.cn/notes/mysql-insert-duplicate-deadlock.md)（更新：2023-11-21，约 909 tokens）
+  - 摘要：分析 MySQL 5.7 中使用 insert into on duplicate 语句时可能出现的死锁问题及其解决方案
+  - 核心章节：问题复现 | 锁机制分析 | 为什么会有gap锁 | 关于gap锁介绍 | 解决方案
+  - 关键词：MySQL, 死锁, insert into, on duplicate, 数据库, 并发, 性能优化
+
+### Git与GitHub
+
+- [国内服务器经新加坡 SSH 访问 GitHub](https://johng.cn/notes/gz-sg-socks-github.md)（更新：2026-09-18，约 2,265 tokens）
+  - 摘要：广州腾讯云轻量经新加坡 SSH 动态转发访问 GitHub 的背景、拓扑、落地配置与日常维护说明。只代理 GitHub 相关流量，开机自动拉起。
+  - 核心章节：背景 | 机器一览 | 拓扑 | 哪些流量会走新加坡 | 落地配置（广州） | 日常使用 等
+  - 关键词：GitHub, SSH, SOCKS, 正向代理, 腾讯云, 轻量应用服务器, 新加坡, 广州
+- [Git Worktree 使用指南](https://johng.cn/notes/git-worktree-guide.md)（更新：2026-04-17，约 2,309 tokens）
+  - 摘要：详细介绍Git Worktree的概念、使用场景和核心优势，讲解如何创建、管理和删除Worktree，以及如何在VSCode中利用Git Worktree特性提升多分支并行开发效率，并提供实用的命令速查、注意事项与最佳实践，帮助开发者充分发挥Git的能力，告别反复stash/切换分支的烦恼。
+  - 核心章节：什么是Git Worktree | 解决的问题与核心优势 | 基本命令速查 | 使用示例 | 完整工作流示意 | 注意事项与最佳实践 等
+  - 关键词：git, worktree, git worktree, 分支管理, 并行开发, 版本控制, 开发效率, 代码切换
+- [Github PR代码多人协作](https://johng.cn/notes/github-pr-collaboration.md)（更新：2024-03-17，约 499 tokens）
+  - 摘要：介绍如何在Github上直接修改他人PR分支进行代码协作的技巧
+  - 核心章节：背景 | 解决方案 | 注意事项
+  - 关键词：github, pr, code review, collaboration, git
+- [Mac安装git completion](https://johng.cn/notes/mac-git-completion-setup.md)（更新：2023-09-25，约 87 tokens）
+  - 摘要：在 Mac 系统上安装和配置 Git 命令自动补全功能的详细教程，包括 Zsh 配置和常见问题解决
+  - 关键词：Mac, Git, Git Completion, Zsh, 命令行工具, 开发工具
+- [MacOS使用SSH代理访问GitHub](https://johng.cn/notes/macos-ssh-proxy-github.md)（更新：2026-10-12，约 289 tokens）
+  - 摘要：解决MacOS环境下通过SSH代理访问GitHub超时问题的完整配置方案
+  - 核心章节：背景 | 解决方案 | 参考资料
+  - 关键词：macos, ssh, proxy, github, connect, socks, 代理, 翻墙
+
+### 开发工具
+
+- [Goland Debug无法进入断点位置](https://johng.cn/notes/goland-debug-issue.md)（更新：2025-04-03，约 368 tokens）
+  - 摘要：解决MacOS上Goland Debug功能无法进入断点位置的问题，与XCode缓存有关
+  - 核心章节：背景 | 解决 | 存疑
+  - 关键词：Goland, Debug, 断点, MacOS, XCode, Go, dlv
+- [MacOS下取消JetBrains IDE双击Shift时出现的全局搜索](https://johng.cn/notes/jetbrains-ide-search-settings.md)（更新：2023-08-08，约 34 tokens）
+  - 摘要：介绍如何在MacOS系统下配置JetBrains IDE的全局搜索快捷键，优化开发体验
+  - 关键词：JetBrains, IDE, MacOS, 开发工具, 快捷键设置, 搜索功能
+- [Make 命令教程](https://johng.cn/notes/make-command-tutorial.md)（更新：2024-05-13，约 3,442 tokens）
+  - 摘要：详细介绍Make命令的使用方法、规则和最佳实践，帮助开发者更好地理解和使用这个强大的构建工具
+  - 核心章节：概述 | 目标（target） | 前置条件（prerequisites） | 命令（commands） | 注释 | 回声（echoing） 等
+  - 关键词：Make, 构建工具, 自动化构建, 编译工具, 开发工具, 命令行工具
+- [Playwright端到端测试工具详解](https://johng.cn/notes/playwright-e2e-testing.md)（更新：2026-04-28，约 6,332 tokens）
+  - 摘要：Playwright是由微软开发的现代端到端（E2E）测试框架，支持Chromium、Firefox和WebKit三大主流浏览器，能够在Windows、Linux和macOS平台上稳定运行。它内置自动等待、强大的定位器、丰富的断言库和完善的调试工具，能有效解决传统测试框架中常见的测试不稳定（flaky test）问题。本文详细介绍Playwright的核心概念、安装配置、测试编写方法、调试技巧、测试报告生成以及最佳实践，帮助开发者快速掌握这一强大的自动化测试工具，特别适合AI辅助代码开发场景下的E2E测试实践。
+  - 核心章节：什么是Playwright | 安装与初始化 | 编写测试用例 | 运行测试 | 调试测试 | 配置详解 等
+  - 关键词：Playwright, 端到端测试, E2E测试, 自动化测试, 浏览器测试, TypeScript, JavaScript, 测试框架
+- [VSCode设置Markdown截图文件存放路径](https://johng.cn/notes/vscode-image-path-setting.md)（更新：2025-06-23，约 229 tokens）
+  - 摘要：如何在VSCode中设置Markdown截图文件的自动存放路径，使图片文件更有组织性地保存
+  - 关键词：VSCode, Markdown, 截图, 图片路径, 文件管理
+
+### 开发语言
+
+- [遇到一个Golang指针嵌套体复制的BUG](https://johng.cn/notes/golang-nested-pointer-bug.md)（更新：2023-07-26，约 267 tokens）
+  - 摘要：分析和解决 Golang 中遇到的指针嵌套结构体复制导致的空指针异常问题
+  - 核心章节：排查1 | 排查2
+  - 关键词：Go, 指针, 嵌套结构体, Bug修复, 空指针, 内存管理
+- [震惊！Golang拷贝100+GB的文件不到1秒，啥情况？](https://johng.cn/notes/golang-copy-100gb-file-in-1-second.md)（更新：2025-07-08，约 4,023 tokens）
+  - 摘要：深入分析为什么Go程序能在1秒内拷贝100GB+文件的神奇现象，揭秘XFS文件系统reflink特性和Copy-on-Write机制的工作原理
+  - 核心章节：背景介绍 | 排查过程 | 排查结论
+  - 关键词：Go, Golang, 文件拷贝, XFS, reflink, CoW, 写时复制, copy_file_range
+
+### 系统网络
+
+- [解决linux下vim乱码的情况](https://johng.cn/notes/linux-vim-encoding-fix.md)（更新：2023-06-21，约 39 tokens）
+  - 摘要：解决 Linux 系统下 Vim 编辑器出现乱码的问题，包括编码设置和配置文件修改方法
+  - 关键词：Linux, Vim, 编码, 乱码, 字符集, 配置优化
+- [Linux端口转发的几种常用方法](https://johng.cn/notes/linux-port-forwarding-methods.md)（更新：2023-11-17，约 730 tokens）
+  - 摘要：详细介绍Linux系统下实现端口转发的多种方法，包括SSH隧道、iptables等常用技术
+  - 核心章节：SSH 端口转发 | iptables 端口转发 | firewall 端口转发 | rinetd 端口转发 | ncat 端口转发 | socat 端口转发 等
+  - 关键词：Linux, 网络配置, 端口转发, SSH隧道, iptables, 系统管理
+- [Mac 在终端下复制粘贴出现：00~ xxx 01~ 问题的解决方案](https://johng.cn/notes/mac-terminal-copy-paste-issue.md)（更新：2024-01-18，约 276 tokens）
+  - 摘要：解决 Mac 终端下复制粘贴时出现 00~ xxx 01~ 问题，介绍括号粘贴模式的原理及关闭方法
+  - 关键词：Mac, 终端, 复制粘贴, 括号粘贴模式, Terminal, Shell

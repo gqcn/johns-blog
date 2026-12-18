@@ -1,0 +1,179 @@
+# John's Blog — 五、平台建设：训推一体平台架构设计与工程实现
+
+> 云原生算力池就绪后，若让算法团队直接手写数百行编排清单提单，跨团队协同与多租治理将迅速陷入泥潭。按“一底座、五核心业务平台、双横向公共中枢”分层架构与统一大仓模块化范式推进平台建设，拆解各域核心痛点、模块设计与参考实现。
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 技术专栏 / AI Infra千卡集群实战 / 五、平台建设：训推一体平台架构设计与工程实现
+- 栏目主页：https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering
+- 栏目导读 (Markdown)：https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering.md
+- 收录文章：32 篇（总计约 252,340 tokens，最近更新：2026-12-18）
+- 上级栏目索引：[AI Infra千卡集群实战：从底层智算集群到云原生训推平台建设](https://johng.cn/ai/thousand-gpu-cluster-knowledge-graph.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[专栏：AI Infra 千卡集群实战](https://johng.cn/llms/thousand-gpu-cluster.txt)（93 篇，2.48 MB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 子栏目索引 (Sub-Column Indexes)
+
+- [5.1 平台全局架构与多租治理中枢建设](https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/platform-global-architecture-and-control-plane.llms.txt)（3 篇，约 19,738 tokens）：建设2B训推平台若混淆协同边界、盲目分仓拆微服务、粗放授权或误配ResourceQuota，极易引发跨仓割裂、分布式事务沉重、网盘越权与排队死锁。围绕横向治理中枢，串联全局架构基线、大仓模块化单体与多租配额治理。
+- [5.2 智算底座纳管与算力资源池平台建设](https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/compute-infrastructure-and-node-pool-platform.llms.txt)（4 篇，约 28,148 tokens）：物理集群就绪后，若控制面紧耦合单池、穿透轮询底座或手工维护硬件表格，极易引发APIServer雪崩、跨网失联、拓扑漂移与返修机带病入池。串联多集群解耦选型、瘦身Informer状态同步、双通道反向隧道与智算CMDB节点池建设。
+- [5.3 AI数据处理平台与语料流水线建设](https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/data-processing-platform.llms.txt)（2 篇，约 18,916 tokens）：原始多模态语料噪声丛生、手写脚本清洗抢占昂贵训练卡及线上坏例回流断链是制约大模型效果的源头瓶颈。围绕AI数据处理平台整体架构、开源选型、功能矩阵及KubeRay异构清洗与合成蒸馏流水线展开平台建设实践。
+- [5.4 统一AI资产平台与大制品加速建设](https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/unified-asset-platform.llms.txt)（2 篇，约 16,255 tokens）：多租户控制面就绪后，数据集与百GB模型权重散落个人目录、版本血缘断链、训推存储形态冲突与废弃分片堆积成为核心痛点。围绕统一AI资产平台架构治理与底层双轨存储传输加速两篇专章，打通千卡训推静态物料交换闭环。
+- [5.5 开发训练平台与模型流水线建设](https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-training-and-pipeline.llms.txt)（10 篇，约 106,268 tokens）：资产底座就绪后，调试占碎拓扑、僵尸占卡、盲配OOM、后训练失稳、僵死空烧、Loss发散与超参失溯是核心瓶颈。沿算法全流程拆解队列契约、工作台、同步与RL训练、排障取证、智能实验、运行期止损治理及轻量流水线。
+- [5.6 模型评测与安全准入平台建设](https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/model-evaluation-and-safety-platform.llms.txt)（3 篇，约 19,441 tokens）：训练团队自测自发易陷入运动员兼裁判误区，仅看公开题库与总吞吐均值更会掩盖题库泄露、越狱合规失守与容量盲配。围绕独立评测与安全准入平台建设，分三篇拆解评测架构与选型、私域业务盲测与安全红队、流式Goodput压测与资源核算。
+- [5.7 推理服务与AI网关平台建设](https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-inference-and-ai-gateway.llms.txt)（7 篇，约 38,050 tokens）：定稿模型进入在线生产后，直面显存碎片、长提示词打断解码、扩缩滞后、流式计费防穿与前缀缓存失配等挑战。先自顶向下立住入口网关至无状态推理池全景架构，再拆解引擎调优、PD分离、弹性灰度自愈、流式AI网关与双层智能路由。
+- [5.8 智算FinOps成本与效能运营平台建设](https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/ai-finops-and-cost-governance.llms.txt)（1 篇，约 5,524 tokens）：千卡智算集群硬件折旧与电费高昂，若将硬件物理台账同成本运营混淆或缺乏穿透归因，算力与存储极易沦为大锅饭黑盒。围绕横向FinOps运营平台建设，汇聚四路计量事实打通卡时账本、低效治理与百万Token成本核算。
+
+## 收录文章 (Articles)
+
+### 5.1 平台全局架构与多租治理中枢建设
+
+- [37 | LLMOps平台全景与全局架构设计：物料流转闭环、双轨协同边界与全栈组件基线](https://johng.cn/ai/thousand-gpu-cluster/llmops-panorama-and-distributed-task-execution-lifecycle.md)（更新：2026-12-17，约 4,732 tokens）
+  - 摘要：大模型时代语料、镜像与权重体量剧增，有盘训练与无盘推理状态迥异且应用发版与模型演进节奏错位，缺乏跨层协同边界极易陷入耦合泥潭。系统梳理LLMOps四大物料飞轮与DevOps双轨协同架构，绘出五平面全栈依赖蓝图并锁定生产组件版本基线。
+  - 核心章节：LLMOps物料流转与全链路闭环 | 平台全栈服务与组件依赖全景 | 总结 | 参考资料
+  - 关键词：千卡集群实战, LLMOps全景, 训推一体平台, 平台全局架构, 全栈组件基线, 物料流转闭环, Data-Centric AI, LLMOps全流程
+- [38 | 训推平台控制面大仓与高可用设计：Monorepo模块解耦、防退化守则与轻量租约选主](https://johng.cn/ai/thousand-gpu-cluster/enterprise-ai-platform-global-architecture-and-monorepo.md)（更新：2026-12-17，约 8,461 tokens）
+  - 摘要：建设2B训推平台控制面时，常易混淆代码维护与服务架构边界，过度拆仓或拆微服务会抬高跨仓协同与分布式事务成本，而职责混写又易引发耦合退化与写竞态。厘清大仓与模块化单体选型依据及防退化守则，提供数据库轻量租约选主实现。
+  - 核心章节：统一大仓模块化架构与平台职责划分 | 控制面模块解耦与多副本高可用设计 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 训推一体平台, 控制面架构设计, Monorepo大仓架构, 大仓与单仓, 模块化单体架构, 2B管控平台选型, AI Agent自闭环研发
+- [39 | 训推平台多租户与配额治理：分层RBAC、安全边界与Volcano队列同步](https://johng.cn/ai/thousand-gpu-cluster/multi-tenant-rbac-and-volcano-quota-governance.md)（更新：2026-12-15，约 6,545 tokens）
+  - 摘要：多团队共用千卡集群时，粗放授权易引发共享网盘越权与线上误变更，而仅靠数据库加减或误设ResourceQuota又会导致账实失准与排队死锁。设计分层RBAC角色与四道安全边界，落地事务发件箱驱动的Volcano队列配额双向同步。
+  - 核心章节：多租户协同痛点与组织空间治理模型 | 分层RBAC角色矩阵与基础设施安全边界 | 配额账本与Volcano队列单引擎治理设计 | 事务发件箱与Server-Side Apply双向同步 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 多租户架构设计, RBAC权限模型, 虚拟团队空间, 创建人属主保护, OpenLDAP与OIDC, POSIX数字身份, 共享网盘权限隔离
+
+### 5.2 智算底座纳管与算力资源池平台建设
+
+- [40 | 多集群智算架构选型与控制面解耦设计：演进驱动力、主流方案对比与实践基线](https://johng.cn/ai/thousand-gpu-cluster/multi-cluster-architecture-selection-and-control-plane-decoupling.md)（更新：2026-12-15，约 6,147 tokens）
+  - 摘要：将平台控制面同单套算力集群紧耦合部署极易共享维护爆炸半径，而盲目照搬中心联邦层又会遮蔽训练本地共享网盘与单池拓扑细节。剖析多集群演进三大痛点，横向对比四类主流智算管控架构，确立控制面解耦选型准则与演进基线。
+  - 核心章节：多集群选型：业务规模与成本权衡 | 主流多集群管控架构选型深度对比 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 多集群架构选型, 控制面与数据面解耦, 单集群紧耦合, 有盘分布式训练集群, 无盘无状态推理集群, 故障爆炸半径, Karmada联邦对比
+- [41 | 高并发K8s状态同步：SharedInformer瘦身、防雪崩与Operator](https://johng.cn/ai/thousand-gpu-cluster/high-concurrency-k8s-informer-sync-and-custom-operator-design.md)（更新：2026-12-17，约 8,021 tokens）
+  - 摘要：平台直连轮询千卡集群易打垮APIServer，而起步一刀切自研Operator又会陷入高昂维护泥潭。结合规模与复杂度确立三阶段演进路线，以高性价比控制面裁剪版Informer与防抖限流同步为核心实现，并附Operator下沉参考。
+  - 核心章节：高并发状态同步痛点与架构选型 | 控制面状态同步底座模块设计概要 | SharedInformer内存瘦身与二级索引实现 | 控制面事件防抖与双层限流防雪崩实现 | 进阶演进：数据面下沉自研Operator设计 | 总结 等
+  - 关键词：千卡集群实战, Kubernetes状态同步, 渐进式架构演进, client-go设计, SharedInformer缓存, WatchList流式同步, TransformFunc内存裁剪, managedFields优化
+- [42 | 双通道多集群纳管底座与反向隧道实现：异构集群画像、对等网格与路由器设计](https://johng.cn/ai/thousand-gpu-cluster/dual-channel-multi-cluster-management-and-reverse-tunnel-router.md)（更新：2026-12-11，约 5,610 tokens）
+  - 摘要：跨机房纳管异构算力池时，有盘训练任务易误投无盘推理集群，外租池禁开6443入向端口导致无法直连，单座边缘集群断网更会拖垮全局查询。设计异构集群能力画像、remotedialer对等隧道网格与故障熔断，给出双模路由器实现。
+  - 核心章节：双通道纳管底座与异构集群画像设计 | 双模多集群客户端路由器参考实现 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 多集群双通道纳管, 异构集群能力画像, 反向隧道Agent, remotedialer, WebSocket多路复用, Konnectivity对比, Peer Mesh对等网格
+- [43 | 智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环](https://johng.cn/ai/thousand-gpu-cluster/ai-hardware-cmdb-and-node-pool-lifecycle-platform.md)（更新：2026-12-14，约 8,370 tokens）
+  - 摘要：手工维护设备表格易致叶脊线缆与集群拓扑漂移，带病返修机直入生产池及手工改标切卡更会炸毁千卡长训并令折旧成本失准。拆解智算CMDB五级台账与拓扑自动对账、节点七态RMA闭环、三池与切卡原子编排及参考实现。
+  - 核心章节：硬件台账失管痛点与三权分立边界 | 开源方案选型与平台分层架构 | 智算CMDB建模与叶脊拓扑自动对账 | 节点七态生命周期与RMA运维闭环 | 三池动态划拨与切卡规格声明式编排 | 关键模块核心代码参考实现 等
+  - 关键词：千卡集群实战, 平台建设, 智算CMDB, 硬件资产管理, 算力资源池管控, 叶脊拓扑自动对账, Volcano HyperNode, 裸金属准入门禁
+
+### 5.3 AI数据处理平台与语料流水线建设
+
+- [44 | AI数据处理平台架构设计与核心功能建设：开源方案选型、全栈功能矩阵与数据配方编排](https://johng.cn/ai/thousand-gpu-cluster/ai-data-processing-platform-architecture-and-recipe-governance.md)（更新：2026-12-14，约 12,603 tokens）
+  - 摘要：非结构化文档解析失真、跨源语料重复、隐私泄露与私域逻辑难接入易从源头污染训练。剖析数据处理平台建设目标，对比五大环节开源方案并锁定选型基线，拆解四层架构、功能矩阵与三层自定义扩展机制，给出异构分流与资产交接参考实现。
+  - 核心章节：核心痛点、建设目标与平台边界 | 主流开源方案对比与当前选型 | 数据处理平台整体分层架构设计 | 核心功能模块与子模块全景设计 | 关键模块工程设计要点 | 配方异构分流与资产交接参考代码 等
+  - 关键词：千卡集群实战, AI数据处理平台, 数据工程架构, 开源方案选型, KubeRay, Data-Juicer, NeMo Curator, Datatrove
+- [45 | 大规模语料清洗与合成蒸馏：KubeRay与Data-Juicer异构混跑实践](https://johng.cn/ai/thousand-gpu-cluster/distributed-corpus-curation-and-synthetic-distillation-kuberay-data-juicer.md)（更新：2026-12-14，约 6,313 tokens）
+  - 摘要：整机GPU混跑正则分词与模型打分易致算力空转，单机脚本洗数更频发内存溢出。基于KubeRay与Data-Juicer设计CPU与潮汐GPU异构反压管线、分布式去重与合成蒸馏，并落地自定义UDF算子及Ray Data脚本实践。
+  - 核心章节：海量语料处理的算力与内存瓶颈 | CPU与GPU异构流式反压管线设计 | 后训练在线合成蒸馏与拒采样设计 | Ubuntu 26.04环境异构清洗与蒸馏实践 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 大规模语料清洗, KubeRay实践, Ray Data流式处理, Data-Juicer配方, 自定义UDF算子, BYOC脚本扩展, CPU与GPU异构混跑
+
+### 5.4 统一AI资产平台与大制品加速建设
+
+- [46 | 统一AI资产平台架构设计与核心功能建设：多维资产模型、版本血缘与冷热存储治理](https://johng.cn/ai/thousand-gpu-cluster/unified-ai-asset-platform-architecture-and-governance.md)（更新：2026-12-14，约 10,165 tokens）
+  - 摘要：模型权重与语料散落个人目录、可变标签导致实验失溯、清理误删及权重投毒是AI资产治理顽疾。对比主流开源方案并锁定当前选型与理由，拆解统一资产平台四层架构、六大功能模块、三层CAS不可变血缘及安全准入与引用计数GC参考实现。
+  - 核心章节：核心痛点与资产平台定位 | 主流开源方案对比与当前选型 | 资产平台整体分层架构设计 | 核心资产功能体系与领域模型设计 | 安全准入、冷热分层与引用计数GC设计要点 | 版本状态晋升与引用计数GC参考代码 等
+  - 关键词：千卡集群实战, 统一AI资产平台, 资产平台架构设计, 开源方案选型, LakeFS, MLflow, CSGHub, Harbor
+- [47 | 资产平台底层存储编排与大制品加速建设：训推双轨供给、分片秒传与容器在线固化镜像](https://johng.cn/ai/thousand-gpu-cluster/unified-asset-registry-csi-multipart-upload-and-image-commit.md)（更新：2026-12-11，约 6,090 tokens）
+  - 摘要：百GB模型权重经网关流式中转极易超时断流，混淆训练高速共享网盘挂载与在线推理无状态供给更会引发存储耦合与跨空间冗余。承接资产平台架构，深入拆解训推双轨存储供给编排、S3预签名分片秒传与容器差量在线固化镜像实现。
+  - 核心章节：底层数据面三大工程痛点与加速闭环 | 训推双轨存储边界与CSI编排设计 | 大模型分片秒传与血缘设计 | 容器环境固化与大镜像加速设计 | 关键模块核心代码参考示例 | 总结 等
+  - 关键词：千卡集群实战, 统一资产中心, 模型制品库, 数据集引用管理, 高速共享网盘, 无状态推理模型分发, CSI存储编排, 跨命名空间共享存储
+
+### 5.5 开发训练平台与模型流水线建设
+
+- [48 | 开发训练架构设计与队列治理：分层蓝图、开源选型与整机防碎片准入](https://johng.cn/ai/thousand-gpu-cluster/training-architecture-selection-and-queue-governance.md)（更新：2026-12-17，约 9,643 tokens）
+  - 摘要：一体式开源套件难适配多池RDMA网络，纯白屏点击也脱离算法黑屏研发习惯，零碎调试更会切碎八卡整机拓扑。厘清开发训练四层架构、六层开源选型与CLI基础操作面设计，落地四类队列准入隔离、整机形状校验与整机碎卡双视图。
+  - 核心章节：核心建设目标与上下游边界 | 六层开源生态选型与集成策略 | 四层解耦架构与核心功能模块 | 黑屏为主白屏为辅的CLI操作面设计 | 四类资源队列准入与防碎片治理 | 队列准入与整机形状校验参考代码 等
+  - 关键词：千卡集群实战, 开发训练架构设计, 开源机器学习平台选型, 训练资源队列治理, 队列准入隔离, 整机拓扑保护, 整机形状对齐, 碎卡看板视图
+- [49 | 交互式开发工作台：默认无卡编排、WebIDE泛域名代理与单端口SSH网关](https://johng.cn/ai/thousand-gpu-cluster/multi-tenant-interactive-dev-workbench-jupyterhub-webide-and-ssh-gateway.md)（更新：2026-12-16，约 10,022 tokens）
+  - 摘要：粗暴分配常驻带卡容器与静态NodePort极易耗尽端口池、引发路径割裂，锁屏忘关机更会导致僵尸占卡。对比工作台架构及临时NodePort与单端口SSH网关双模接入，详解无卡编排、静态泛域名代理与四维判闲无损休眠。
+  - 核心章节：在线交互研发痛点与工作台边界 | 三大交互式工作台架构对比 | Web保活终端与七层泛域名代理 | 临时NodePort与四层SSH网关接入 | 三态无损休眠与四维复合判闲 | 临时NodePort编排与SSH网关参考代码 等
+  - 关键词：千卡集群实战, 交互式开发工作台, 个人开发机, 默认无卡启动, JupyterHub架构, Kubeflow Notebooks, VSCode Web, code-server
+- [50 | 同步预训练与微调：VolcanoJob编排、5D显存预检与统一作业注入](https://johng.cn/ai/thousand-gpu-cluster/spmd-pretraining-and-sft-kubeflow-trainer-vram-precheck.md)（更新：2026-12-15，约 11,319 tokens）
+  - 摘要：多机同步预训练若仅做YAML透传，易因低估激活显存或跨机张量并行导致排队数小时后秒级OOM。对比VolcanoJob与Kubeflow Trainer架构权衡，贯通两阶段通信、5D显存拓扑预检、五道基线注入与单任务VolcanoJob实战。
+  - 核心章节：同步训练提单痛点与算子选型 | 多机Rank映射与两阶段双平面通信 | 提交前显存测算与5D拓扑预检 | 统一规格转译与五道强制基线注入 | Ubuntu 26.04同步训练落地实操 | 总结 等
+  - 关键词：千卡集群实战, 同步预训练, 监督微调SFT, 离线偏好对齐DPO, VolcanoJob, Volcano插件, Kubeflow Trainer对比, 提交前显存预检
+- [51 | 强化学习异构后训练：混合引擎、KubeRay成组编排与转译实战](https://johng.cn/ai/thousand-gpu-cluster/rlhf-post-training-kuberay-hybrid-engine-and-verifier.md)（更新：2026-12-16，约 13,820 tokens）
+  - 摘要：强化学习后训练交织在线采样、判分与梯度更新，单同构脚本难以承载，缺成组调度更易引发算力死锁。循序拆解四大角色与混合及分离双范式，权衡VolcanoJob与KubeRay三类编排路线，落地无卡Head成组护栏、转译代码与实操。
+  - 核心章节：强化学习后训练入门与角色分工 | 两大资源编排范式选型与对比 | 云原生编排选型与成组调度 | 强化学习规格校验与RayJob转译代码 | Ubuntu 26.04异构GRPO训练实操 | 核心术语速查表 等
+  - 关键词：千卡集群实战, 强化学习后训练, RLHF与GRPO, PPO与RLVR, MPMD异构编排, KubeRay编排, VolcanoJob多Task编排, Ray编排选型
+- [52 | 强化学习后训练运行期治理：权重热同步、长尾削峰与外置Verifier沙箱](https://johng.cn/ai/thousand-gpu-cluster/rlhf-runtime-weight-sync-straggler-and-verifier-sandbox.md)（更新：2026-12-17，约 12,650 tokens）
+  - 摘要：多机强化学习作业启动后，权重热同步耗时、长思维链采样拖尾、不可信代码判题风险与奖励投机训崩成为核心高墙。拆解显存睡眠唤醒与跨池热广播、三层长尾治理、无网Verifier沙箱及KL与策略熵防线，落地预检与限流清单。
+  - 核心章节：运行期三大深水区高墙与平台边界 | 显存睡眠唤醒与跨池权重热同步 | 长思维链采样拖尾成因与三层治理 | 外置代码与数学Verifier安全沙箱 | 防奖励投机与后训练稳定性监控 | 框架机制与训练平台职责全景 等
+  - 关键词：千卡集群实战, 强化学习后训练, 权重在线热同步, vLLM Sleep Mode, CUDA VMM, StatelessProcessGroup, NCCL权重广播, Long-CoT长思维链
+- [53 | 作业可观测与排障诊断：四阶段耗时、多Rank日志与受控排障终端](https://johng.cn/ai/thousand-gpu-cluster/training-job-observability-multirank-logs-and-diagnostics.md)（更新：2026-12-17，约 7,423 tokens）
+  - 摘要：多机训练卡死崩溃、K8s事件过期丢现场或满屏NCCL超时掩盖首错，会让分布式排障寸步难行。拆解四阶段耗时与事件持久化、双通道多Rank日志与首错聚焦、受控WebShell、假死现场取证及两阶段异步智能排障闭环实现。
+  - 核心章节：分布式训练排障痛点与角色边界 | 四阶段耗时拆解与排队阻塞归因 | 多机多Rank双通道日志与首错定位 | 受控Web排障终端与异常根因快照 | 假死现场取证与两阶段智能排障 | 双通道日志与首错归因参考代码 等
+  - 关键词：千卡集群实战, 训练作业排障, 四阶段耗时建模, 排队阻塞归因, 多Rank流式日志, 双通道日志路由, VictoriaLogs, Grafana Loki
+- [54 | 实验跟踪与配置复现：版本化模板、按需TensorBoard与离线血缘闭环](https://johng.cn/ai/thousand-gpu-cluster/experiment-tracking-templates-tensorboard-and-lineage.md)（更新：2026-12-17，约 11,912 tokens）
+  - 摘要：高频训练迭代中，手工记目录、伴生常驻看板与隔离断网易致超参失溯、标量黑盒与跨基座误判。对比主流跟踪方案，设计版本化模板与Project/Run模型、按需缩零看板与tfevents异步解析、有界超参搜索及Agent实验闭环。
+  - 核心章节：实验失溯痛点与跟踪方案选型 | 版本化配置模板与超参Diff复现 | 按需只读TensorBoard共享代理设计 | 双模离线同步与最优权重血缘绑定 | Agent驱动的智能实验管理与超参闭环 | 实验复现、可比性校验与预算熔断参考代码 等
+  - 关键词：千卡集群实战, 实验跟踪管理, 训练配置复现, 版本化参数模板, 超参Diff对比, 一键克隆重跑, TensorBoard按需代理, Scale-to-Zero缩零
+- [55 | 训练运行期资源治理与止损：僵死空烧检测、动力学早停与边界熔断](https://johng.cn/ai/thousand-gpu-cluster/training-runtime-resource-governance-and-stop-loss.md)（更新：2026-12-17，约 13,076 tokens）
+  - 摘要：多机训练进入运行态后，静默僵死、申多用少、Loss发散空烧与Checkpoint写爆网盘极易吞噬高价卡时。拆解分级治理边界、四路无侵入探测、合法窗口豁免降噪、四类浪费治理闭环、L0至L3分级止损与差异化优雅退场及Go实现。
+  - 核心章节：运行期算力空烧痛点与治理边界 | 四路无侵入探测与合法窗口豁免 | 四类运行期资源浪费的检测与闭环 | 分级处置状态机与差异化优雅退场 | 运行期治理与分级早停参考代码 | 总结 等
+  - 关键词：千卡集群实战, 运行期资源治理, 算力利用率提升, 僵死作业检测, 静默卡死治理, 申多用少拦截, DCGM Profiling指标, SM活跃度与Tensor核心
+- [56 | 端到端模型生产流水线（Pipeline）：语料衔接、微调对齐与评测准入](https://johng.cn/ai/thousand-gpu-cluster/end-to-end-model-production-pipeline-dag-and-quality-gate.md)（更新：2026-12-17，约 9,575 tokens）
+  - 摘要：手工串行衔接语料、微调对齐与评测易致夜间算力空窗与失血缘入库。循序对比重型开源引擎、嵌入式库与控制面轻量自研方案的成本收益，落地内置DAG状态机、极简YAML契约、零拷贝断点续跑与独立评测门禁，并给出Go核心参考实现。
+  - 核心章节：手工串行痛点与引擎选型对比 | 内置流水线引擎与跨算子编排设计 | 委托独立评测门禁与制品交接设计 | 声明式流水线配置与核心参考实现 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 模型自动化流水线, Pipeline编排引擎, DAG工作流, 轻量自研状态机, Reconciler对账引擎, 声明式YAML编排, Argo Workflows
+- [57 | 训练平台AI Native协同与受控自治：CLI契约、进程内小助手与规格推荐](https://johng.cn/ai/thousand-gpu-cluster/training-ai-native-cli-agent-assistant-and-rightsizing.md)（更新：2026-12-17，约 6,828 tokens）
+  - 摘要：传统训练平台只面向网页点击，缺少机器可读CLI契约、AI Agent接入护栏与写操作红线，易致超规盲提与隐性资源虚占。拆解CLI双流与语义退出码、Skill护栏、进程内小助手与确认门禁、历史画像规格推荐及三端漏斗实现。
+  - 核心章节：AI Native操作面演进与选型 | 平台CLI双流隔离与Skill护栏契约 | 进程内训练小助手与受控自治契约 | 历史画像规格优化与三端运营飞轮 | 确认门禁与规格推荐核心参考代码 | 总结 等
+  - 关键词：千卡集群实战, AI Native平台, AI Agent操作面, platform-cli, CLI双流隔离, 语义退出码, Agent Skill护栏, Plan-Confirm-Apply
+
+### 5.6 模型评测与安全准入平台建设
+
+- [58 | 模型评测与安全准入架构设计：评测价值、主流Benchmark与开源选型](https://johng.cn/ai/thousand-gpu-cluster/model-evaluation-platform-architecture-benchmarks-and-selection.md)（更新：2026-12-17，约 8,359 tokens）
+  - 摘要：训练产出或外采大模型若缺乏客观标尺，极易陷入刷榜退化、越狱失守与容量盲配。剖析模型评测的核心业务价值与主流Benchmark谱系，对比三种评测平台演进架构与开源框架选型考量，给出容器构建与控制面编排实现。
+  - 核心章节：为什么需要模型评测与业务价值 | 行业主流Benchmark评测维度与谱系 | 评测平台三种演进架构对比与适用场景 | 主流开源评测框架选型与功能矩阵 | 评测执行环境构建与控制面编排实现 | 总结 等
+  - 关键词：千卡集群实战, 模型评测平台, 安全准入平台, 大模型评测价值, 主流Benchmark, GPQA Diamond, SWE-bench, LiveCodeBench
+- [59 | 模型业务评测与安全红队实战：私域黄金盲测、裁判消偏与越狱对抗门禁](https://johng.cn/ai/thousand-gpu-cluster/model-business-evaluation-blind-testing-llm-judge-and-red-teaming.md)（更新：2026-12-17，约 5,413 tokens）
+  - 摘要：公开排行榜高分常掩盖业务私域长文失真、工具参数错乱与安全对齐软化。围绕企业三层漏斗评测体系，详解加密私域黄金盲测集轮换、LLM裁判位置交换消偏、结构化契约核验及越狱红队与误拒率双向门禁，提供Ubuntu 26.04实操与参考代码。
+  - 核心章节：公开榜单失真与企业三层评测漏斗 | 私域黄金盲测集建设与业务契约评测 | 主观评测LLM裁判三大偏置与消偏设计 | 内容安全红队对抗与过度拒答双向门禁 | 业务评测、红队扫描与消偏裁判实战 | 总结 等
+  - 关键词：千卡集群实战, 业务模型评测, 私域黄金盲测, 题库去污检测, LLM-as-a-Judge, 裁判位置消偏, 长度偏置消除, JSON Schema校验
+- [60 | 流式性能压测与容量规划：Goodput拐点标定、资源核算与准入裁决](https://johng.cn/ai/thousand-gpu-cluster/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation.md)（更新：2026-12-17，约 5,669 tokens）
+  - 摘要：仅看裸吞吐均值极易掩盖高并发首字排队崩塌，更导致上线申请GPU卡数与扩容水位失去准绳。拆解SSE四维时延分位与Goodput帕累托拐点，建立从业务流量核算算力卡数与扩容阈值的定量模型，结合Ubuntu 26.04落地压测与准入裁决实现。
+  - 核心章节：均值压测陷阱与流式Goodput评估准则 | 基于压测拐点的业务资源核算与扩容规划 | 防压测失真与在线防注水巡检规范 | 阶梯压测、容量核算与准入裁决实现 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 大模型性能评测, 流式服务压测, TTFT首字延迟, TPOT每词耗时, ITL词间抖动, Goodput有效吞吐, 帕累托拐点标定
+
+### 5.7 推理服务与AI网关平台建设
+
+- [61 | 推理与网关架构设计：端到端请求链路、全栈开源选型与核心功能矩阵](https://johng.cn/ai/thousand-gpu-cluster/inference-and-ai-gateway-architecture-and-capability-matrix.md)（更新：2026-12-15，约 4,649 tokens）
+  - 摘要：在线生产流量若混淆离线共享网盘边界或割裂网关治理与后端引擎，极易引发冷启动雪崩、长连接超刷及容量配置失准。自顶向下绘出入口网关至无状态推理池全链路架构，厘清五层开源选型、双域功能矩阵与Released准入基线回填实现。
+  - 核心章节：在线生产核心矛盾与无状态底线 | 端到端业务请求流向与四层架构 | 五层开源方案选型与集成策略 | 推理服务与AI网关功能模块矩阵 | Released准入校验与基线回填代码 | 总结 等
+  - 关键词：千卡集群实战, 推理服务架构, 企业级AI网关, 端到端请求链路, 无状态推理底座, Released准入门禁, vLLM与SGLang选型, Kthena与Dynamo
+- [62 | 大模型推理引擎原理与调优：连续批处理、PagedAttention与主流选型](https://johng.cn/ai/thousand-gpu-cluster/llm-inference-engines-continuous-batching-pagedattention-and-quantization.md)（更新：2026-12-18，约 4,892 tokens）
+  - 摘要：静态批处理与连续显存预留会让在线推理显存浪费超六成，盲目关闭计算图更会拖垮解码延迟。剖析Prefill与Decode双阶段瓶颈、连续批处理、PagedAttention、FP8量化与投机采样，对比三大主流引擎并梳理核心调优参数与避坑准则。
+  - 核心章节：自回归推理特征与瓶颈剖析 | 四大核心推理加速原理解析 | 三大主流推理引擎选型对比 | 单实例核心调优参数与生产避坑 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 大模型推理引擎, 推理引擎调优, Prefill与Decode, Continuous Batching, 分块预填充, PagedAttention, Prefix Caching
+- [63 | 无状态模型部署实战：本地NVMe CAS、卷挂载选型与多LoRA复用](https://johng.cn/ai/thousand-gpu-cluster/stateless-model-serving-local-nvme-cas-and-multi-lora.md)（更新：2026-12-18，约 9,193 tokens）
+  - 摘要：在线推理若直接挂载跨节点共享网盘极易引爆扩容冷启动风暴，同机多副本并发拉取权重更暗藏文件写冲突风险。拆解S3 CAS不可变版本治理、Kubernetes五类卷挂载选型决策、本地NVMe防冲突路径规划与单基座多LoRA不可变部署实战。
+  - 核心章节：无状态权重分发与版本治理 | 权重存储卷挂载选型与架构决策 | 本地NVMe缓存路径规划与防冲突 | 单基座多LoRA复用与不可变加载 | Ubuntu 26.04生产部署清单与验收 | 总结 等
+  - 关键词：千卡集群实战, 无状态模型部署, 本地NVMe CAS缓存, S3内容寻址分发, 权重存储卷选型, hostPath与emptyDir, CSI内联临时卷, ImageVolume镜像卷
+- [64 | 多机推理与PD分离编排：NIXL高速KV直传、Dynamo与Kthena落地](https://johng.cn/ai/thousand-gpu-cluster/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling.md)（更新：2026-12-15，约 5,727 tokens）
+  - 摘要：超大模型单机八卡难以容纳，传统一体化混跑更会因长提示词穿插打断解码引发剧烈吐词卡顿。拆解PD分离及NIXL跨机RDMA零拷贝KV直传机制，对比LWS、Dynamo与Kthena多角色编排并落地同交换机拓扑聚拢部署实战。
+  - 核心章节：一体化混跑瓶颈与PD分离机理 | 四大多机推理编排方案选型对比 | xPyD配比准则与统一转译设计 | Ubuntu 26.04分离式推理落地实战 | 总结 | 参考资料
+  - 关键词：千卡集群实战, PD分离架构, Prefill与Decode分离, 多机分布式推理, NIXL传输引擎, Mooncake缓存传输, GPUDirect RDMA, LeaderWorkerSet
+- [65 | 在线推理弹性伸缩、灰度发布与自愈：复合水位扩缩、组级升级与优雅排水](https://johng.cn/ai/thousand-gpu-cluster/inference-autoscaling-canary-release-and-self-healing.md)（更新：2026-12-15，约 4,314 tokens）
+  - 摘要：原生HPA指标失真难扛大模型冷启动，单Pod滚动发版与粗暴缩容更会撕裂PD通信组并掐断在途SSE流。设计潮汐护栏与队列KV双水位复合弹性控制器，落地ServingGroup组级原子灰度、前向预热探针、假死自愈与无损排水实现。
+  - 核心章节：在线推理扩缩发版痛点与职责边界 | 潮汐护栏与双水位复合弹性伸缩 | ServingGroup组级原子灰度与预热探针 | 步进假死自愈与SSE无损优雅排水 | 复合弹性与组级优雅排水参考代码 | 总结 等
+  - 关键词：千卡集群实战, 推理弹性伸缩, 潮汐容量护栏, KVCache水位指标, 等待队列深度, ServingGroup原子升级, 组级金丝雀灰度, 前向预热就绪探针
+- [66 | 企业级AI网关流式治理：多租虚拟密钥、两阶段Token计费与合规回流](https://johng.cn/ai/thousand-gpu-cluster/enterprise-ai-gateway-streaming-billing-quota-and-canary-practice.md)（更新：2026-12-15，约 5,101 tokens）
+  - 摘要：传统七层网关按QPS限流难防长上下文刷爆预算，流式断连未透传更会让显卡空烧废词并暗藏隐私外泄风险。对比主流AI网关方案，拆解多租虚拟密钥、两阶段Token预扣冲正、首包前重试、断连级联取消及PII脱敏回流实现。
+  - 核心章节：传统网关错配与主流方案对比 | 多租虚拟密钥鉴权与模型环境隔离 | 两阶段Token流式计费与容错灰度 | 双向PII合规护栏与Badcase飞轮回流 | 网关流控部署与流式对账参考代码 | 总结 等
+  - 关键词：千卡集群实战, 企业级AI网关, Envoy AI Gateway, Higress网关, LiteLLM与Bifrost, 虚拟API Key, SSE流式代理, 两阶段Token计费
+- [67 | 大模型智能推理路由：KVCache前缀亲和路由与混合模型语义路由](https://johng.cn/ai/thousand-gpu-cluster/intelligent-inference-routing-kvcache-affinity-and-semantic-router-practice.md)（更新：2026-12-15，约 4,174 tokens）
+  - 摘要：多副本推理采用传统轮询会让前缀KV缓存命中率骤降，简单请求无脑打向旗舰模型更会导致算力成本翻倍。拆解Envoy ExtProc混合模型语义路由与ZMQ事件驱动的KVCache软亲和联合打分路由，落地Ubuntu 26.04配置与参考代码。
+  - 核心章节：盲目轮询痛点与双层智能路由 | KVCache感知前缀亲和路由设计 | 混合模型语义路由架构设计 | 实战部署与亲和打分参考实现 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 智能推理路由, KVCache感知路由, Prefix Caching, 会话保持策略, Gateway API Inference Extension, Endpoint Picker, llm-d路由
+
+### 5.8 智算FinOps成本与效能运营平台建设
+
+- [68 | 智算FinOps成本与运营平台建设：卡时计量、低效治理与百万Token核算](https://johng.cn/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting.md)（更新：2026-12-15，约 5,524 tokens）
+  - 摘要：千卡智算集群折旧与电费高昂，若混淆硬件物理台账与财务运营或缺乏Token穿透归因，昂贵算力极易沦为大锅饭黑盒。厘清FinOps横向边界，设计时间桶多池卡时与存储账本、低效治理报表及单百万Token成本核算实现。
+  - 核心章节：算力大锅饭痛点与横向运营边界 | 多池卡时计量与低效治理设计 | 单百万Token真实成本穿透核算 | 时间桶计量与成本归因参考实现 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 智算FinOps, 算力成本运营, 卡时计量账本, 时间桶游标推进, vGPU折算计费, 潮汐折扣费率, 闲置算力治理

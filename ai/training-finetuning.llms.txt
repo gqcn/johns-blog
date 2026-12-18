@@ -1,0 +1,172 @@
+# John's Blog — AI 训练微调
+
+> 涵盖高性能计算与 Slurm、分布式训练平台、PyTorch 训练框架、Kubeflow Trainer、Ray 与实验跟踪
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 训练微调
+- 收录文章：33 篇（总计约 216,468 tokens，最近更新：2026-12-16）
+- 上级栏目索引：[AI技术](https://johng.cn/ai.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[大模型训练微调与模型开发](https://johng.cn/llms/ai-training.txt)（41 篇，1.17 MB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+### 本栏目直属文章
+
+- [AI模型与机器学习](https://johng.cn/ai/machine-learning-fundamentals.md)（更新：2026-09-24，约 6,822 tokens）
+  - 摘要：全面介绍机器学习的基础知识体系。从AI模型的本质入手，通过通俗易懂的比喻深入浅出地解释模型参数、架构等核心概念，让读者理解模型内部的工作原理。进而介绍机器学习、深度学习、神经网络三者的关系，详细讲解机器学习按技术路线划分的传统浅层学习和深度学习，以及按学习方式划分的监督学习、无监督学习、半监督学习和强化学习。通过实例和对比帮助读者建立完整的机器学习知识框架，为理解AI模型训练和应用奠定坚实基础。
+  - 核心章节：AI模型的本质 | 机器学习的基础概念 | 机器学习的技术路线 | 机器学习的学习方式 | 参考资料
+  - 关键词：机器学习, 深度学习, 神经网络, AI基础, 监督学习, 无监督学习, 强化学习, 半监督学习
+- [AI模型训练技术详解](https://johng.cn/ai/training.md)（更新：2026-09-24，约 6,228 tokens）
+  - 摘要：深入讲解AI模型训练的核心技术与实践方法。通过猜数字游戏等通俗易懂的例子，阐述模型训练的基本概念和核心流程，包括数据准备、前向传播、损失计算、反向传播、参数更新等关键步骤。详细介绍预训练、增量预训练和后训练的原理，以及从零训练和基于现成基座模型的两种完整流程。帮助读者掌握AI模型训练的完整知识体系，为实际项目开发提供指导和参考。
+  - 核心章节：AI模型训练的基本概念 | AI模型训练的常见方法 | AI模型训练的完整流程
+  - 关键词：AI训练, 模型训练, 预训练, 增量预训练, 后训练, 参数优化, 训练流程, 梯度下降
+- [AI模型微调技术详解](https://johng.cn/ai/fine-tuning.md)（更新：2026-09-24，约 8,939 tokens）
+  - 摘要：深入讲解AI模型微调技术的核心方法与实践应用。从参数更新方式和训练目标两个维度，系统介绍全量微调、PEFT、LoRA、QLoRA、SFT、强化微调与RLHF的原理、组合关系、适用场景及成本差异。包含LoRA关键参数、代码示例、选型流程以及智能客服、代码助手等业务实践。
+  - 核心章节：微调技术概述 | AI模型微调的常见方法 | AI模型微调的基本流程 | AI模型微调的常见场景
+  - 关键词：AI微调, 模型微调, 迁移学习, Fine-Tuning, 全量微调, 有监督微调, 强化微调, 人类偏好对齐
+- [AI模型训练并行策略介绍](https://johng.cn/ai/training-parallel-strategies.md)（更新：2025-01-30，约 2,168 tokens）
+  - 摘要：深入讲解AI大模型训练中的各种并行策略，包括数据并行、模型并行、流水线并行和张量并行的原理、适用场景和实现方式，帮助技术小白理解分布式训练的核心概念
+  - 核心章节：并行策略分类对比 | 数据并行详解 | 其他并行策略 | 混合并行策略 | 通信开销对比 | 参考资料
+  - 关键词：AI训练, 并行策略, 数据并行, 模型并行, 流水线并行, 张量并行, Data Parallelism, Model Parallelism
+- [Transformer架构详解](https://johng.cn/ai/transformer-architecture.md)（更新：2026-09-28，约 10,081 tokens）
+  - 摘要：大语言模型怎么算出下一个词，对很多人仍是黑盒。从循环网络的串行与遗忘讲起，拆开编码器、解码器、自注意力、多头、位置编码、前馈网络和残差归一化，并写清训练掩码、KV Cache以及RoPE、Pre-LN、SwiGLU等后续改动。
+  - 核心章节：为什么需要Transformer | Transformer整体架构总览 | 从词到向量：输入预处理 | 核心：自注意力机制（Self-Attention） | 多头注意力（Multi-Head Attention） | 残差连接与层归一化（Add与Norm） 等
+  - 关键词：Transformer, 自注意力机制, Self-Attention, 多头注意力, Multi-Head Attention, 编码器, 解码器, Encoder
+
+### 高性能计算
+
+- [Slurm：AI大模型训练的高性能计算调度框架](https://johng.cn/ai/slurm-hpc-ai-training.md)（更新：2026-10-12，约 10,716 tokens）
+  - 摘要：本文系统介绍高性能计算（HPC）的基本概念、核心技术方案及其在AI大模型训练和微调场景中的应用价值，重点深入讲解Slurm工作负载管理器的设计思想、架构组件、GPU资源调度能力及实际使用配置。通过具体的配置示例和作业脚本，帮助读者掌握在GPU集群上使用Slurm高效调度PyTorch、DeepSpeed等分布式训练任务的完整方法，同时介绍Slurm与Kubernetes在AI训练场景下的选型对比与集成实践。
+  - 核心章节：什么是高性能计算 | HPC在AI大模型训练与微调中的应用 | 什么是Slurm | Slurm的架构设计 | Slurm的使用与配置 | 参考资料
+  - 关键词：Slurm, 高性能计算, HPC, AI大模型训练, 资源调度, 作业调度, GPU集群, 分布式训练
+- [Slurm与K8S在AI训练高网场景下的差异对比](https://johng.cn/ai/hpc-slurm-vs-k8s-high-performance-network.md)（更新：2026-06-30，约 32 tokens）
+  - 摘要：本文深入对比Slurm与Kubernetes（K8S）在AI大模型训练高性能网络场景下的调度能力差异，重点分析三大核心场景：跨IB交换机的多机多卡网络拓扑感知调度、单节点内CPU&NUMA亲和性调度（GPU与NIC亲和）、以及单节点内基于NVLink/PCIe拓扑的GPU通信优化调度。通过详细对比两种调度系统在各场景下的实现机制、成熟度和配置方式，帮助AI基础设施团队在实际高网环境中做出合理的技术选型决策。
+  - 关键词：Slurm, Kubernetes, K8S, AI训练, 高性能网络, InfiniBand, RDMA, NUMA
+- [AI训练场景并行文件系统方案选型](https://johng.cn/ai/parallel-file-system-for-ai-training.md)（更新：2026-07-07，约 7,124 tokens）
+  - 摘要：本文系统调研和对比了AI大模型训练场景中常用的并行文件系统技术方案，包括DeepSeek开源的3FS、生产HPC领域主流的Lustre、IBM Spectrum Scale（GPFS）、通用分布式存储CephFS、高吞吐专用文件系统BeeGFS，以及国产AI专用存储XSKY MeshFS。从架构设计、性能表现、适用场景和部署运维等维度进行深入分析，并结合AI训练的数据加载、检查点保存、KVCache等关键存储需求给出选型建议，帮助读者在构建大规模AI训练集群时做出合理的存储架构决策。
+  - 核心章节：AI训练的核心存储挑战 | 方案总览 | 3FS（Fire-Flyer File System） | Lustre | IBM Spectrum Scale（GPFS） | CephFS 等
+  - 关键词：并行文件系统, AI训练存储, 高性能存储, 3FS, Lustre, CephFS, GPFS, IBM Spectrum Scale
+- [3FS：DeepSeek开源高性能并行文件系统技术详解](https://johng.cn/ai/3fs-deepseek-parallel-file-system.md)（更新：2026-07-07，约 8,271 tokens）
+  - 摘要：本文系统深入地介绍DeepSeek开源的高性能并行文件系统3FS（Fire-Flyer File System）的技术方案、架构设计与工程实践。文章详细讲解3FS的四大核心组件——集群管理器（mgmtd）、元数据服务（meta）、存储服务（storage）和客户端——的设计原理与实现细节，分析CRAQ强一致性复制协议、FoundationDB元数据存储、RDMA零拷贝I/O等关键技术，并提供从环境依赖安装到集群部署的完整操作指南、常用命令示例，以及常见问题的排查与解决方案，帮助读者全面掌握3FS在AI训练、KVCache、数据准备等场景中的使用方法。
+  - 核心章节：3FS概述 | 架构设计 | 核心组件详解 | 典型使用场景 | 环境要求与依赖 | 安装与部署 等
+  - 关键词：3FS, Fire-Flyer File System, 并行文件系统, DeepSeek, 分布式文件系统, AI训练存储, 高性能存储, RDMA
+- [MeshFS：XSKY面向AI训练的高性能并行文件系统技术详解](https://johng.cn/ai/xsky-meshfs-parallel-file-system.md)（更新：2026-07-07，约 4,763 tokens）
+  - 摘要：本文系统介绍XSKY（北京星辰天合）研发的高性能并行文件系统MeshFS（星飞并行文件存储）的技术方案与架构设计。文章详细解析MeshFS的三层核心架构——接入层（Tier-0近算缓存与全协议融合）、核心处理层（Shared-Everything全共享与分布式元数据分片）、网络与持久层（FlexPath™智能网络与自适应EC）——以及智能分层数据生命周期管理机制，深入讲解XSEA星海架构的设计理念、与Shared-Nothing架构的关键差异，并结合LLM大模型训练Checkpoint加速、自动驾驶海量小文件处理、生命科学混合负载等典型场景进行分析，最后给出MeshFS的优缺点客观评价，帮助读者全面了解这一专为AI算力集群设计的存储系统。
+  - 核心章节：MeshFS概述 | 架构设计 | 核心组件详解 | 典型使用场景 | 与其他方案的定位对比 | 优缺点分析 等
+  - 关键词：MeshFS, XSKY, 星飞并行文件存储, 并行文件系统, AI训练存储, 高性能存储, 分布式文件系统, RDMA
+
+### 开发训练平台
+
+- [开发训练平台概述](https://johng.cn/ai/hpc-development-training-platform.md)（更新：2025-07-29，约 3,491 tokens）
+  - 摘要：全面梳理HPC开发训练平台的核心功能特性，涵盖数据管理与标注、在线开发Notebook、模型训练与微调（LoRA/QLoRA/PEFT）、模型管理与评估、镜像管理、资源调度、实验管理、多租户权限等模块，以及平台工作流与物料流转机制
+  - 核心章节：平台定位与职责 | 核心功能特性 | 平台工作流与物料流转
+  - 关键词：HPC开发训练平台, AI训练平台, MLOps, 模型训练, 模型微调, Fine-tuning, LoRA, QLoRA
+- [模型开发训练开源项目对比分析](https://johng.cn/ai/ml-platform-opensource-projects.md)（更新：2026-11-29，约 3,628 tokens）
+  - 摘要：深度调研对比7款主流AI模型开发训练平台开源项目：Kubeflow、ClearML、ZenML、Polyaxon、Determined AI、Cube Studio、MLRun，从功能特性、多租户支持、分布式训练、技术架构等维度进行全面分析
+  - 核心章节：项目概览对比表 | 详细项目介绍
+  - 关键词：AI训练平台, MLOps平台, 开源ML平台, Kubeflow, ClearML, ZenML, Polyaxon, Determined AI
+- [云原生HPC生态组件对比分析（基于Volcano）](https://johng.cn/ai/volcano-hpc-ecosystem.md)（更新：2025-12-19，约 4,966 tokens）
+  - 摘要：深入分析Volcano调度器HPC生态组件，涵盖HPC核心概念与关键能力、MPI/PyTorch/TensorFlow/PaddlePaddle/Horovod/Ray/Spark等Operator对比、Gang调度与队列管理集成方案，为云原生HPC平台选型提供参考
+  - 核心章节：概述 | 什么是HPC | 实现HPC的关键能力 | 生态组件总览对比 | 各组件详细介绍 | 与Volcano调度器集成
+  - 关键词：Volcano, HPC, 高性能计算, Gang Scheduling, MPI Operator, PyTorch Operator, TensorFlow Operator, Horovod
+- [大模型训练平台的底层调度选型：Kubernetes还是Slurm？](https://johng.cn/ai/llm-training-platform-scheduling-kubernetes-vs-slurm.md)（更新：2026-10-09，约 10,943 tokens）
+  - 摘要：从分布式训练的资源分配、作业准入、硬件拓扑和故障恢复需求出发，对比Kubernetes与Slurm的能力及适用条件，区分原生功能与生态扩展，介绍混合架构和基于实测的选型方法。
+  - 核心章节：前言 | 训练场景的特点 | 推理场景：Kubernetes是常见选择 | 两大调度系统介绍及比较 | 几种典型的架构模式 | 现实中的选型思路 等
+  - 关键词：大模型训练平台, Kubernetes, Slurm, 调度系统, 资源管理, 分布式训练, 云原生, HPC
+- [OpenAI：基于Kubernetes的AI大规模训练实践](https://johng.cn/ai/openai-kubernetes-training.md)（更新：2026-12-04，约 12,592 tokens）
+  - 摘要：大规模模型训练集群在持续扩容时，普遍面临存储写入延迟飙升、控制面内存暴涨、容器封装网络折损、加速卡隐性故障与多机成组调度死锁等痛点。深度拆解OpenAI从千节点迈向七千五百节点的控制面调优、四大平台治理机制及超算级日志与网络演进实践。
+  - 核心章节：前言 | OpenAI为何用Kubernetes做批处理底座 | 控制面与存储扩展：500到7500节点攻坚 | 集群网络演进：从Overlay到20万IP直通 | 面向AI训练的四大平台工程治理机制 | 可观测性演进与超算级基础设施延伸 等
+  - 关键词：OpenAI, Kubernetes, AI大规模训练, 分布式训练, etcd调优, API Server, EndpointSlices, Gang Scheduling
+- [基于云原生的训练平台容器、资源与分布式通信原理](https://johng.cn/ai/k8s-training-container-resources-distributed-communication.md)（更新：2026-10-21，约 12,201 tokens）
+  - 摘要：提交训练任务后，平台常常先排队，镜像、资源和节点数也不会直接落到某一台机器。沿着Kubernetes与Volcano，说明任务如何整组调度、镜像如何分层、GPU与RDMA如何注入容器，以及多机进程怎样发现彼此并用NCCL交换梯度。
+  - 核心章节：写在前面 | 先认识平台中的组件 | 了解Kubernetes中的几个基本对象 | 一次训练任务如何从提交走到运行 | 训练镜像如何构建和运行 | 节点怎样启动容器并限制资源 等
+  - 关键词：Kubernetes, Volcano, 训练平台, 容器, GPU, RDMA, InfiniBand, NCCL
+- [云原生大模型训练平台镜像对比与加速方案：Apptainer SIF与Docker OCI](https://johng.cn/ai/llm-training-platform-image-apptainer-sif-vs-oci-acceleration.md)（更新：2026-11-09，约 14,713 tokens）
+  - 摘要：大模型训练环境镜像动辄数十GB字节，从超算集群迁移至云原生底座时，常面临单文件镜像秒级启动而标准容器镜像拉取解压耗时数十分钟的冷启动痛点。深入剖析两种镜像的存储结构与挂载机制差异，系统提供镜像分层治理、点对点分发、按需加载与共享存储融合方案。
+  - 核心章节：前言 | 为什么大模型训练镜像动辄数十GB | 两种镜像格式的底层原理与启动链路 | 深度拆解：85GB的OCI镜像究竟慢在哪里 | SIF与Docker OCI全方位对比分析 | 云原生大模型训练平台大镜像冷启动加速方案 等
+  - 关键词：大模型训练平台, Apptainer, Singularity, SIF镜像, Docker, OCI镜像, SquashFS, OverlayFS
+- [大模型开发训练平台演进与AI Native工程研发实践](https://johng.cn/ai/llm-training-platform-ai-native-engineering-practice.md)（更新：2026-12-16，约 6,916 tokens）
+  - 摘要：传统大模型开发训练平台常面临训推技术栈割裂、硬件故障归因繁琐、巨型镜像冷启动漫长及精简团队迭代受限等痛点。从云原生架构统一与五大痛点破局切入，系统复盘Monorepo大仓、Harness工程护栏、五维质量保障、数据运营飞轮与智能化演进实践。
+  - 核心章节：前言 | AI Infra架构与开发训练平台定位 | 从HPC1.0到HPC2.0的演进动因 | 核心痛点破局与体验打磨 | AI Native大仓与Harness建设 | 工程质量保障与人机协同测试边界 等
+  - 关键词：大模型开发训练平台, 大模型训练平台, AI Infra, HPC2.0, 云原生开发训练平台, DevBox, 开发机, 训推一体
+
+### 开发训练框架
+
+- [大模型训练框架概述](https://johng.cn/ai/llm-training-frameworks.md)（更新：2026-08-14，约 5,358 tokens）
+  - 摘要：系统介绍大模型训练领域的主流专用框架，涵盖NVIDIA Megatron-LM、Microsoft DeepSpeed、NVIDIA NeMo Framework、PyTorch FSDP和Colossal-AI。详细阐述各框架的架构设计、核心组件、使用场景及优缺点，深入分析这些专用框架与PyTorch的关系与分工，揭示它们在大规模LLM训练中解决的核心问题——显存瓶颈、通信效率、并行计算调度等，帮助工程师在实际项目中做出合理的框架选型决策。
+  - 核心章节：大模型训练面临的核心挑战 | 训练框架与PyTorch的关系 | 主流训练框架概览 | Megatron-LM | DeepSpeed | NVIDIA NeMo Framework 等
+  - 关键词：大模型训练框架, Megatron-LM, DeepSpeed, NVIDIA NeMo, NeMo Framework, Nemotron, PyTorch FSDP, Colossal-AI
+
+### 开发训练框架 / Pytorch
+
+- [PyTorch框架介绍](https://johng.cn/ai/pytorch-intro.md)（更新：2025-03-28，约 5,221 tokens）
+  - 摘要：深入介绍PyTorch深度学习框架的核心概念和使用方法。详细讲解PyTorch是什么、解决什么问题，以及它的核心特性如张量计算、自动求导、动态计算图等。重点介绍PyTorch的分布式训练能力，包括关键环境变量的配置和使用。全面阐述PyTorch支持的多种并行计算策略，包括数据并行、模型并行、流水线并行和混合并行等技术方案。通过精简的代码示例帮助读者快速掌握PyTorch的使用方法，为AI模型开发和训练提供完整的技术指导。
+  - 核心章节：PyTorch是什么 | PyTorch解决什么问题 | PyTorch核心组件 | PyTorch分布式训练 | PyTorch并行计算策略 | 参考资料
+  - 关键词：PyTorch, 深度学习框架, 神经网络, 张量计算, 自动求导, 梯度计算, 动态计算图, GPU加速
+- [Volcano Job PyTorch Plugin调研测试](https://johng.cn/ai/volcano-pytorch-plugin.md)（更新：2026-02-04，约 3,332 tokens）
+  - 摘要：深入介绍Volcano Job PyTorch Plugin的核心功能和使用方法。Volcano是面向高性能计算场景的Kubernetes批量调度系统，其PyTorch Plugin专为简化PyTorch分布式训练任务而设计。本文详细讲解PyTorch Plugin的工作原理，包括自动配置分布式训练环境变量、端口管理和服务发现等核心机制。介绍如何在Kubernetes集群中安装和配置Volcano系统，包括使用Helm或YAML文件部署Volcano组件。提供完整的PyTorch分布式训练任务示例，展示如何使用Volcano Job定义Master-Worker架构的训练任务，帮助读者快速掌握在Kubernetes上运行大规模PyTorch训练作业的最佳实践。
+  - 核心章节：Volcano PyTorch Plugin是什么 | PyTorch Plugin解决什么问题 | 如何安装和配置 | PyTorch分布式训练示例
+  - 关键词：Volcano, PyTorch, 分布式训练, Kubernetes, 批量调度, 深度学习, GPU调度, 容器编排
+
+### 开发训练组件
+
+- [NVIDIA Resiliency Extension：大规模PyTorch训练容错与恢复](https://johng.cn/ai/nvidia-resiliency-ext.md)（更新：2026-09-15，约 8,541 tokens）
+  - 摘要：本文基于NVIDIA Resiliency Extension主分支源码与官方文档，系统分析NVRx面向大规模PyTorch训练提供的故障检测、作业内重启、进程内重启、异步与本地检查点、慢Rank检测、GPU、NVLink及NIC健康检查、故障归因和分布式日志能力。文章同时梳理组件架构、恢复流程、接入代码、适用边界、已知限制与生产落地建议，并特别说明项目仍处于实验和快速迭代阶段，避免将试验性能力误解为成熟的端到端训练平台。
+  - 核心章节：项目介绍 | 总体架构 | 功能特性 | 参考资料
+  - 关键词：NVIDIA Resiliency Extension, NVRx, 大模型训练, 分布式训练, PyTorch, PyTorch DDP, 训练容错, 故障恢复
+
+### 开发训练组件 / Kubeflow Trainer
+
+- [Kubeflow Trainer In HPC](https://johng.cn/ai/kubeflow-trainer-in-hpc.md)（更新：2026-08-06，约 6,040 tokens）
+  - 摘要：深入介绍Kubeflow Trainer在HPC场景中的应用，包括项目背景、核心架构、支持的框架（PyTorch/DeepSpeed/MPI）、训练任务创建流程、与Volcano调度器的集成方案，以及与Volcano Job的对比分析
+  - 核心章节：Kubeflow项目简介 | Kubeflow Trainer详细介绍 | HPC训练场景技术挑战与解决方案 | 支持的框架 | 训练任务创建流程 | Volcano调度器集成 等
+  - 关键词：Kubeflow Trainer, Kubeflow, HPC, 分布式训练, PyTorch, DeepSpeed, MPI, Gang Scheduling
+- [Kubeflow Trainer PyTorch并行计算](https://johng.cn/ai/kubeflow-trainer-pytorch-parallel-computing.md)（更新：2026-01-06，约 5,061 tokens）
+  - 摘要：深入介绍Kubeflow Trainer如何支持PyTorch框架实现HPC并行计算能力，包括HPC并行计算基础特性、PyTorch分布式训练原理、Kubeflow Trainer的CRD设计与组件架构、torchrun自动配置机制，以及算法工程师如何在代码中使用并行计算能力
+  - 核心章节：HPC并行计算基础特性 | PyTorch分布式训练原理 | Kubeflow Trainer PyTorch并行计算支持 | 算法工程师使用指南 | 完整示例 | 参考资料
+  - 关键词：Kubeflow Trainer, PyTorch, 并行计算, 分布式训练, DDP, FSDP, torchrun, HPC
+- [Kubeflow Trainer CRD配置格式详解](https://johng.cn/ai/kubeflow-trainer-crd-reference.md)（更新：2026-01-06，约 6,797 tokens）
+  - 摘要：详细介绍Kubeflow Trainer的三个核心CRD（TrainJob、TrainingRuntime、ClusterTrainingRuntime）的完整配置格式，包括每个配置项的注释说明、复杂配置项的表格解释、特殊标签和注解的使用，以及最佳实践指南
+  - 核心章节：概述 | TrainJob | TrainingRuntime | ClusterTrainingRuntime | 最佳实践 | 参考资料
+  - 关键词：Kubeflow Trainer, TrainJob, TrainingRuntime, ClusterTrainingRuntime, CRD, Custom Resource Definition, 分布式训练, PyTorch
+- [Kubeflow Trainer 环境变量自动注入](https://johng.cn/ai/kubeflow-trainer-environment-variables.md)（更新：2026-01-06，约 3,224 tokens）
+  - 摘要：详细介绍Kubeflow Trainer在不同训练框架（PyTorch、DeepSpeed、MLX、TorchTune、MPI）下自动注入的环境变量，包括PET系列环境变量、标准分布式训练环境变量、MPI环境变量等，以及各框架的使用示例和最佳实践
+  - 核心章节：环境变量注入流程 | PyTorch框架环境变量 | DeepSpeed框架环境变量 | MLX框架环境变量 | TorchTune框架环境变量 | MPI框架环境变量 等
+  - 关键词：Kubeflow Trainer, 环境变量, Environment Variables, PyTorch, DeepSpeed, MLX, TorchTune, MPI
+- [Kubeflow Trainer 安装、部署及使用](https://johng.cn/ai/kubeflow-trainer-deploy-usage.md)（更新：2026-01-06，约 6,325 tokens）
+  - 摘要：详细介绍Kubeflow Trainer的真实安装、部署及使用过程，基于CPU的PyTorch分布式训练案例，包括ConfigMap、HostPath、镜像构建三种部署方式的完整实践指南
+  - 核心章节：简介 | 安装部署 | Training Runtimes 配置 | PyTorch 分布式训练案例 | 部署方式一：ConfigMap 挂载脚本 | 部署方式二：HostPath 挂载脚本 等
+  - 关键词：kubeflow, trainer, pytorch, 分布式训练, kubernetes, hpc, cpu训练, configmap
+
+### 开发训练组件 / Ray分布式计算引擎
+
+- [Ray分布式计算引擎介绍](https://johng.cn/ai/ray-distributed-computing.md)（更新：2025-09-07，约 5,135 tokens）
+  - 摘要：介绍Ray分布式计算引擎在AI模型训练场景中的应用。讲解Ray的核心概念，包括Tasks任务、Actors参与者、Objects对象等基础组件，阐述Ray与PyTorch等框架的区别与协作关系。介绍Ray Train在分布式训练、超大模型训练中的实际应用，展示如何通过简单的API实现复杂的分布式计算。
+  - 核心章节：Ray是什么 | Ray解决什么问题 | Ray的核心组件 | Ray与PyTorch的区别 | Ray在AI模型训练场景中的应用 | 参考资料
+  - 关键词：Ray, 分布式计算, 分布式训练, Ray Train, Ray Core, Ray Cluster, KubeRay, Kubernetes
+- [KubeRay基本介绍与使用](https://johng.cn/ai/kuberay-guide.md)（更新：2026-02-03，约 4,210 tokens）
+  - 摘要：全面介绍KubeRay的核心概念、架构设计和使用方法。KubeRay是运行在Kubernetes上的开源Ray Operator，用于简化Ray应用的部署和管理。本文详细讲解KubeRay的三大核心组件RayCluster、RayJob和RayService的特点和应用场景，介绍如何通过Helm快速安装和配置KubeRay，并提供完整的运行示例，帮助读者快速上手并掌握KubeRay在机器学习训练、推理和服务部署等场景中的实际应用，实现云原生环境下的分布式计算。
+  - 核心章节：KubeRay基本介绍 | KubeRay安装与配置 | KubeRay使用示例 | 参考资料
+  - 关键词：KubeRay, Ray, Kubernetes, 分布式计算, 机器学习, AI训练, RayCluster, RayJob
+- [KubeRay RayJob配置详解](https://johng.cn/ai/kuberay-rayjob-configuration.md)（更新：2026-02-03，约 4,240 tokens）
+  - 摘要：深入详解KubeRay中RayJob的完整配置方法与参数说明。RayJob是KubeRay提供的一种自动化任务管理方式，能够自动创建 RayCluster、提交Ray任务并在任务完成后自动清理资源。本文通过完整的示例配置文件，以表格形式详细介绍RayJob的各个配置项，包括任务提交配置、集群规格定义、运行时环境设置、资源清理策略等核心参数，帮助读者全面掌握RayJob的配置方法，实现高效的分布式计算任务管理和资源调度优化，适用于机器学习训练、批量推理等多种应用场景。
+  - 核心章节：什么是RayJob | 完整示例配置 | RayJob核心配置项 | RayCluster配置 | 配置示例详解 | 参考资料
+  - 关键词：KubeRay, RayJob, Ray, Kubernetes, 配置详解, 分布式计算, 机器学习, AI训练
+- [通过Volcano Job插件部署使用Ray Cluster](https://johng.cn/ai/volcano-ray-plugin.md)（更新：2026-12-11，约 3,702 tokens）
+  - 摘要：深入介绍Volcano Job的插件机制以及Ray插件的配置和使用方法。详细讲解Volcano如何通过插件扩展支持不同的分布式训练框架，重点介绍Ray插件的工作原理、配置参数、使用方法和完整示例。通过实战案例演示如何在Kubernetes集群中使用Volcano Job运行Ray分布式计算任务，包括集群创建、任务提交、服务发现等核心功能，帮助开发者快速掌握在云原生环境下使用Ray进行分布式训练的完整流程。
+  - 核心章节：Volcano Job插件机制概述 | Ray插件详解 | Ray插件使用方法 | 完整运行示例 | 参考资料
+  - 关键词：Volcano, Ray, 分布式训练, 任务调度, 插件机制, Kubernetes, 批处理调度, 集群管理
+
+### 实验跟踪管理
+
+- [TensorBoard：机器学习实验可视化与管理](https://johng.cn/ai/tensorboard.md)（更新：2026-07-20，约 5,932 tokens）
+  - 摘要：本文全面介绍TensorBoard机器学习可视化工具，涵盖其核心功能与解决的问题、实验管理中的全部指标体系（Scalars、Histograms、Distributions、HParams等）详细说明与使用方法，以及安装配置和TensorFlow、PyTorch等框架的集成使用示例，帮助AI从业者有效监控、分析和优化机器学习实验过程，提升实验效率与模型性能。
+  - 核心章节：基本简介 | 与训练代码的关系 | 解决的核心问题 | 主要优点 | 基本架构 | 实验管理指标 等
+  - 关键词：TensorBoard, 机器学习可视化, 实验管理, TensorFlow, PyTorch, Scalars, Histograms, HParams
+- [W&B：机器学习实验跟踪与管理](https://johng.cn/ai/wandb.md)（更新：2026-07-20，约 8,756 tokens）
+  - 摘要：本文系统介绍W&B（Weights & Biases，Python包名wandb）在机器学习实验跟踪与管理中的定位、核心能力和适用场景，重点说明它解决的训练过程可观测性、实验对比、超参数管理、系统资源监控、模型与数据版本追踪、团队协作和结果复现问题。文章详解W&B中的Run、Config、Summary、History、Artifacts、Tables、Sweeps、Reports等实验管理对象，以及常见训练指标、自动系统指标和媒体结构化数据的含义与管理方式，并给出安装配置、离线同步、PyTorch集成、Artifact记录和TensorBoard日志同步示例，最后从实验管理角度对比W&B与TensorBoard的优缺点。
+  - 核心章节：基本简介 | 解决的核心问题 | 主要优点 | 基本架构 | 实验管理对象 | 实验管理指标 等
+  - 关键词：W&B, Weights & Biases, wandb, 实验跟踪, 实验管理, 机器学习可视化, 深度学习训练, Run

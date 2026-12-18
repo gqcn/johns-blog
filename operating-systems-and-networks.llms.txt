@@ -1,0 +1,43 @@
+# John's Blog — 操作系统和网络
+
+> 深入探讨操作系统原理和网络通信技术，包括IO多路复用、网络协议栈、TCP/IP通信、WebSocket等核心技术主题
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：操作系统和网络
+- 栏目主页：https://johng.cn/operating-systems-and-networks
+- 收录文章：7 篇（总计约 9,949 tokens，最近更新：2026-09-11）
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[工程架构、开发语言、数据库与网络](https://johng.cn/llms/engineering.txt)（44 篇，422 KB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+- [CPU处理器架构：SMP、NUMA、MPP](https://johng.cn/operating-systems-and-networks/cpu-architecture-smp-numa-mpp.md)（更新：2024-12-29，约 2,154 tokens）
+  - 摘要：深入讲解CPU处理器的三种主流架构：对称多处理器结构(SMP)、非一致内存访问结构(NUMA)和海量并行处理结构(MPP)，分析各自的特点、优势和适用场景
+  - 核心章节：引言 | 物理核和逻辑核 | 多处理器架构 | 参考资料
+  - 关键词：CPU架构, SMP, NUMA, MPP, 对称多处理器, 非一致内存访问, 海量并行处理, 服务器架构
+- [Dragonfly介绍](https://johng.cn/cloud-native/dragonfly.md)（更新：2026-09-11，约 2,413 tokens）
+  - 摘要：Dragonfly是一款基于P2P的智能镜像和文件分发工具，旨在提高大规模文件传输的效率和速率，最大限度地利用网络带宽。本文介绍了Dragonfly的架构、工作原理及其在应用分发、缓存分发、日志分发和镜像分发等领域的应用。
+  - 核心章节：背景 | 参考链接
+  - 关键词：Dragonfly, P2P, 文件分发, 镜像加速, CNCF, Scheduler, 分布式下载, 容器镜像
+- [OSI七层模型与TCP/IP五层模型](https://johng.cn/operating-systems-and-networks/network-layer-models.md)（更新：2023-06-28，约 2,047 tokens）
+  - 摘要：详细介绍并对比OSI七层模型和TCP/IP五层模型的架构设计、层次功能和协议特点，帮助理解现代计算机网络的基础架构
+  - 核心章节：OSI参考模型 | TCP/IP五层模型 | 参考文献
+  - 关键词：OSI模型, TCP/IP模型, 网络分层, 网络协议, 通信模型, 网络架构
+- [select、poll、epoll、kqueue IO多路复用模型归纳总结区分](https://johng.cn/operating-systems-and-networks/io-multiplexing-models.md)（更新：2024-04-27，约 1,295 tokens）
+  - 摘要：深入分析和对比各种IO多路复用模型的实现原理、特点和使用场景，包括select、poll、epoll和kqueue等系统调用的详细介绍
+  - 核心章节：四种IO多路复用模型简介 | 四种IO多路复用模型区别 | 总结 | 参考资料
+  - 关键词：IO多路复用, select, poll, epoll, kqueue, 系统调用, 网络编程, 性能优化
+- [TCP Keepalive](https://johng.cn/operating-systems-and-networks/tcp-keepalive.md)（更新：2023-09-22，约 938 tokens）
+  - 摘要：详细介绍TCP Keepalive机制的工作原理、配置参数和应用场景，探讨如何利用该机制维护长连接和检测连接状态
+  - 核心章节：工作原理 | 具体使用举例 | 可能导致的问题 | 在移动网络时代的局限性 | 参考资料
+  - 关键词：TCP, Keepalive, 连接保活, 心跳机制, 网络协议, 会话维护, 超时检测
+- [TCP三次握手与四次挥手](https://johng.cn/operating-systems-and-networks/tcp-handshake-teardown.md)（更新：2023-07-19，约 470 tokens）
+  - 摘要：深入解析TCP协议中的三次握手和四次挥手过程，包括连接建立和终止的原理、状态转换以及相关的网络安全考虑
+  - 核心章节：三次握手 | 四次挥手 | 参考资料
+  - 关键词：TCP, 三次握手, 四次挥手, 连接建立, 连接终止, 网络协议, 可靠传输
+- [WebSocket的原理](https://johng.cn/operating-systems-and-networks/websocket-protocol.md)（更新：2023-11-29，约 632 tokens）
+  - 摘要：深入探讨WebSocket协议的工作原理、连接建立过程、数据传输机制，以及与HTTP协议的区别和应用场景
+  - 核心章节：WebSocket的原理 | WebSocket 的工作过程 | 为什么 WebSocket 可以实现持久连接？ | 参考资料
+  - 关键词：WebSocket, 实时通信, 全双工通信, 网络协议, HTTP升级, 长连接, 服务器推送

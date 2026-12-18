@@ -1,0 +1,29 @@
+# John's Blog — 5.1 平台全局架构与多租治理中枢建设
+
+> 建设2B训推平台若混淆协同边界、盲目分仓拆微服务、粗放授权或误配ResourceQuota，极易引发跨仓割裂、分布式事务沉重、网盘越权与排队死锁。围绕横向治理中枢，串联全局架构基线、大仓模块化单体与多租配额治理。
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 技术专栏 / AI Infra千卡集群实战 / 五、平台建设：训推一体平台架构设计与工程实现 / 5.1 平台全局架构与多租治理中枢建设
+- 栏目主页：https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/platform-global-architecture-and-control-plane
+- 栏目导读 (Markdown)：https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/platform-global-architecture-and-control-plane.md
+- 收录文章：3 篇（总计约 19,738 tokens，最近更新：2026-12-17）
+- 上级栏目索引：[五、平台建设：训推一体平台架构设计与工程实现](https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[专栏：AI Infra 千卡集群实战](https://johng.cn/llms/thousand-gpu-cluster.txt)（93 篇，2.48 MB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+- [37 | LLMOps平台全景与全局架构设计：物料流转闭环、双轨协同边界与全栈组件基线](https://johng.cn/ai/thousand-gpu-cluster/llmops-panorama-and-distributed-task-execution-lifecycle.md)（更新：2026-12-17，约 4,732 tokens）
+  - 摘要：大模型时代语料、镜像与权重体量剧增，有盘训练与无盘推理状态迥异且应用发版与模型演进节奏错位，缺乏跨层协同边界极易陷入耦合泥潭。系统梳理LLMOps四大物料飞轮与DevOps双轨协同架构，绘出五平面全栈依赖蓝图并锁定生产组件版本基线。
+  - 核心章节：LLMOps物料流转与全链路闭环 | 平台全栈服务与组件依赖全景 | 总结 | 参考资料
+  - 关键词：千卡集群实战, LLMOps全景, 训推一体平台, 平台全局架构, 全栈组件基线, 物料流转闭环, Data-Centric AI, LLMOps全流程
+- [38 | 训推平台控制面大仓与高可用设计：Monorepo模块解耦、防退化守则与轻量租约选主](https://johng.cn/ai/thousand-gpu-cluster/enterprise-ai-platform-global-architecture-and-monorepo.md)（更新：2026-12-17，约 8,461 tokens）
+  - 摘要：建设2B训推平台控制面时，常易混淆代码维护与服务架构边界，过度拆仓或拆微服务会抬高跨仓协同与分布式事务成本，而职责混写又易引发耦合退化与写竞态。厘清大仓与模块化单体选型依据及防退化守则，提供数据库轻量租约选主实现。
+  - 核心章节：统一大仓模块化架构与平台职责划分 | 控制面模块解耦与多副本高可用设计 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 训推一体平台, 控制面架构设计, Monorepo大仓架构, 大仓与单仓, 模块化单体架构, 2B管控平台选型, AI Agent自闭环研发
+- [39 | 训推平台多租户与配额治理：分层RBAC、安全边界与Volcano队列同步](https://johng.cn/ai/thousand-gpu-cluster/multi-tenant-rbac-and-volcano-quota-governance.md)（更新：2026-12-15，约 6,545 tokens）
+  - 摘要：多团队共用千卡集群时，粗放授权易引发共享网盘越权与线上误变更，而仅靠数据库加减或误设ResourceQuota又会导致账实失准与排队死锁。设计分层RBAC角色与四道安全边界，落地事务发件箱驱动的Volcano队列配额双向同步。
+  - 核心章节：多租户协同痛点与组织空间治理模型 | 分层RBAC角色矩阵与基础设施安全边界 | 配额账本与Volcano队列单引擎治理设计 | 事务发件箱与Server-Side Apply双向同步 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 多租户架构设计, RBAC权限模型, 虚拟团队空间, 创建人属主保护, OpenLDAP与OIDC, POSIX数字身份, 共享网盘权限隔离

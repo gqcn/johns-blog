@@ -1,0 +1,55 @@
+# John's Blog — 三、规模扩展：千卡高速网络、并行存储与物理交付
+
+> 单机八卡潜能释放后，跨出机箱迈向百机千卡集群会立刻遭遇跨机通信阻塞、数据供给断流与高密机房交付挑战。立足跨节点规模扩展工程视角，围绕高速无损参数网络、高吞吐存储与裸金属准入体系层层推进，夯实千卡智算集群的物理互联底座。
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 技术专栏 / AI Infra千卡集群实战 / 三、规模扩展：千卡高速网络、并行存储与物理交付
+- 栏目主页：https://johng.cn/ai/thousand-gpu-cluster/scale-out-infrastructure
+- 栏目导读 (Markdown)：https://johng.cn/ai/thousand-gpu-cluster/scale-out-infrastructure.md
+- 收录文章：6 篇（总计约 44,937 tokens，最近更新：2026-12-15）
+- 上级栏目索引：[AI Infra千卡集群实战：从底层智算集群到云原生训推平台建设](https://johng.cn/ai/thousand-gpu-cluster-knowledge-graph.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[专栏：AI Infra 千卡集群实战](https://johng.cn/llms/thousand-gpu-cluster.txt)（93 篇，2.48 MB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 子栏目索引 (Sub-Column Indexes)
+
+- [3.1 RDMA通信原理与千卡无损组网](https://johng.cn/ai/thousand-gpu-cluster/scale-out-infrastructure/rdma-and-lossless-network.llms.txt)（2 篇，约 17,330 tokens）：百机千卡分布式训推对跨节点微秒级延迟与零丢包吞吐极为苛刻，传统内核协议栈与普通有损以太网极易触发算力空等。聚焦AI Infra软件视角，先吃透RDMA双通道、同轨无损架构与端网契约，再贯通驱动、编址、验收与双路线运维实战。
+- [3.2 高性能并行存储与分级缓存](https://johng.cn/ai/thousand-gpu-cluster/scale-out-infrastructure/parallel-storage-and-tiered-cache.llms.txt)（2 篇，约 14,314 tokens）：高速参数网就绪后，亿级小文件检索、千卡TB级检查点突发写与百GB权重并发拉取极易拖慢算力利用率。聚焦训推I/O画像，横向对比Lustre、3FS及XSKY等商业全栈存储方案，并落地客户端调优、GDS直通与本地NVMe缓存实战。
+- [3.3 机房工程落地与裸金属准入验收](https://johng.cn/ai/thousand-gpu-cluster/scale-out-infrastructure/bare-metal-provisioning-and-acceptance.llms.txt)（2 篇，约 13,293 tokens）：百台八卡服务器完成机柜上架与水电光纤连通后，手工装机配置漂移、硬件早期失效与隐性慢节点会直接拖垮千卡训练。聚焦裸金属自动化交付选型、BMC带外管控与Ubuntu基线固化，并落地DCGM烤机、二分法对筛与NCCL全栈验收SOP。
+
+## 收录文章 (Articles)
+
+### 3.1 RDMA通信原理与千卡无损组网
+
+- [12 | RDMA通信原理与千卡无损网络架构：Verbs双通道、路线选型、同轨组网与拥塞治理](https://johng.cn/ai/thousand-gpu-cluster/rdma-principles-and-lossless-network-architecture.md)（更新：2026-12-11，约 8,042 tokens）
+  - 摘要：跨机分布式训推中，传统内核网络栈难以喂饱高速网卡，千卡同步通信更易遭遇多打一突发拥塞与选路撞车掉速。立足软件建设与调优视角，循序拆解内核旁路与双通道模型、两大网络路线运维差异、同轨组网宿主机规则及端网无损协同契约。
+  - 核心章节：高速网卡为何喂不饱传统TCP/IP | 驾驭RDMA：核心交互概念与双通道模型 | InfiniBand与RoCEv2：软件视角下的路线差异 | 四网隔离与同轨组网：宿主机三条核心规范 | 千卡通信为何堵车：拥塞成因与端网调优 | 总结 等
+  - 关键词：千卡集群实战, AI Infra, RDMA, 内核旁路, 零拷贝, Verbs双通道, 锁页内存MR, 队列对QP
+- [13 | 千卡RDMA网络配置与运维实战：DOCA-OFED、无损QoS与IB子网管理](https://johng.cn/ai/thousand-gpu-cluster/rdma-software-configuration-qos-and-subnet-ops-practice.md)（更新：2026-12-11，约 9,288 tokens）
+  - 摘要：物理交换机与光纤上架连通后，驱动漂移、多网卡错轨串扰、端网QoS失配及子网管理缺位仍会导致千卡通信丢包降速。基于Ubuntu 26.04贯通DOCA-OFED部署、四平面编址、链路验收、RoCEv2无损对齐及IB子网运维。
+  - 核心章节：物理交付后的五阶段软件交付全景 | 驱动部署、VPI模式切换与固件对齐 | 多网卡槽位固名、四平面编址与防ARP串扰 | 双通道自检、链路体检与perftest线速验收 | RoCEv2路线：宿主机无损QoS对齐与拥塞排障 | IB路线：子网管理、硬件分区与SHARP加速 等
+  - 关键词：千卡集群实战, Ubuntu 26.04 LTS, DOCA-OFED, VPI模式切换, mlxconfig, systemd.link, Netplan多网卡配置, ARP串扰防护
+
+### 3.2 高性能并行存储与分级缓存
+
+- [14 | AI训推存储I/O画像与选型：从Lustre、3FS到XSKY商业方案](https://johng.cn/ai/thousand-gpu-cluster/ai-storage-io-profile-and-parallel-fs-architecture.md)（更新：2026-12-15，约 7,679 tokens）
+  - 摘要：千卡训推面临亿级小文件元数据风暴、TB级检查点突发写阻塞与百GB权重并发拉取难题，传统NAS与通用存储难以招架。量化拆解四类I/O画像，对比Lustre与3FS开源架构，并深入解析XSKY星飞等商业全栈存储架构与选型边界。
+  - 核心章节：千卡训推四类核心存储I/O画像 | 传统NAS与通用存储的性能边界 | 开源并行文件系统代表架构拆解 | 商业高性能存储与XSKY全栈方案 | 千卡存储方案横向对比与选型建议 | 总结 等
+  - 关键词：千卡集群实战, AI Infra, 存储I/O画像, 并行文件系统, Lustre, DeepSeek 3FS, CRAQ链式复制, XSKY星辰天合
+- [15 | 并行存储客户端调优与节点本地NVMe分布式缓存实战](https://johng.cn/ai/thousand-gpu-cluster/parallel-storage-client-tuning-gds-and-nvme-cache-practice.md)（更新：2026-12-11，约 6,635 tokens）
+  - 摘要：高性能存储上架后，客户端默认限流、GDS静默回退与跨网重复拉取热数据仍会严重拖慢千卡I/O效率。基于Ubuntu 26.04实操本地NVMe条带化、MeshFS与Lustre挂载调优、GDS验收及分布式缓存加速。
+  - 核心章节：计算侧存储加速四阶段落地全景 | 节点本地NVMe阵列池化与内核调优 | RDMA并行存储挂载与条带化调优 | GPUDirect Storage显存直通验收 | 本地NVMe分布式缓存与异步快照 | 存储四象限压测门禁与高频排障 等
+  - 关键词：千卡集群实战, Ubuntu 26.04 LTS, 并行存储调优, 本地NVMe池化, mdadm条带化, XFS对齐调优, XSKY MeshFS, XEOS对象存储
+
+### 3.3 机房工程落地与裸金属准入验收
+
+- [16 | 千卡裸金属批量交付与装机实战：BMC管控、方案对比与基线固化](https://johng.cn/ai/thousand-gpu-cluster/bare-metal-provisioning-architecture-and-os-baseline-practice.md)（更新：2026-12-11，约 6,624 tokens）
+  - 摘要：百台八卡裸金属节点上架后，人工装机改BIOS极易制造配置不一的雪花服务器并诱发通信降级。结合BMC硬件机理横向对比PXE、MAAS/Ironic与BCM三大架构，基于Ubuntu 26.04实操无人值守装机与Ansible基线固化。
+  - 核心章节：裸金属规模化交付痛点与全局流水线 | 物理上架交接与带外硬件底座 | 裸金属批量交付主流架构选型 | BMC批量纳管与BIOS基线对齐 | Ubuntu无人值守装机与系统固化 | 总结 等
+  - 关键词：千卡集群实战, 裸金属自动化交付, BMC带外管理, ASPEED AST2600, Redfish API, IPMI管控, UEFI HTTP Boot, PXE无人值守装机
+- [17 | 千卡裸金属准入烤机与验收SOP：DCGM四级诊断、二分排障与NCCL压测](https://johng.cn/ai/thousand-gpu-cluster/bare-metal-burn-in-dcgm-and-nccl-acceptance-sop.md)（更新：2026-12-11，约 6,669 tokens）
+  - 摘要：百台节点装妥系统亮灯在线后，隐性硬件早期失效、液冷贴合不良降频与光口微尘误码仍会通过同步木桶效应拖垮千卡训练。基于Ubuntu 26.04落地DCGM四级烤机、二分法秒级对筛与千卡NCCL矩阵压测准入SOP。
+  - 核心章节：为什么开机亮灯不等于可交付生产 | 单机极限烤机与温差体检实战 | 双机配对与二分法秒级对筛架构 | 千卡矩阵压测与长稳准入签发 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 裸金属准入验收, 烤机压测SOP, 硬件浴盆曲线, 慢节点木桶效应, Ubuntu 26.04 LTS, DCGM Diagnostics, dcgmi diag

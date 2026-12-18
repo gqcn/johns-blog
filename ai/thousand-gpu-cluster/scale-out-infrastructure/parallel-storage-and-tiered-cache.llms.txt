@@ -1,0 +1,25 @@
+# John's Blog — 3.2 高性能并行存储与分级缓存
+
+> 高速参数网就绪后，亿级小文件检索、千卡TB级检查点突发写与百GB权重并发拉取极易拖慢算力利用率。聚焦训推I/O画像，横向对比Lustre、3FS及XSKY等商业全栈存储方案，并落地客户端调优、GDS直通与本地NVMe缓存实战。
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 技术专栏 / AI Infra千卡集群实战 / 三、规模扩展：千卡高速网络、并行存储与物理交付 / 3.2 高性能并行存储与分级缓存
+- 栏目主页：https://johng.cn/ai/thousand-gpu-cluster/scale-out-infrastructure/parallel-storage-and-tiered-cache
+- 栏目导读 (Markdown)：https://johng.cn/ai/thousand-gpu-cluster/scale-out-infrastructure/parallel-storage-and-tiered-cache.md
+- 收录文章：2 篇（总计约 14,314 tokens，最近更新：2026-12-15）
+- 上级栏目索引：[三、规模扩展：千卡高速网络、并行存储与物理交付](https://johng.cn/ai/thousand-gpu-cluster/scale-out-infrastructure.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[专栏：AI Infra 千卡集群实战](https://johng.cn/llms/thousand-gpu-cluster.txt)（93 篇，2.48 MB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+- [14 | AI训推存储I/O画像与选型：从Lustre、3FS到XSKY商业方案](https://johng.cn/ai/thousand-gpu-cluster/ai-storage-io-profile-and-parallel-fs-architecture.md)（更新：2026-12-15，约 7,679 tokens）
+  - 摘要：千卡训推面临亿级小文件元数据风暴、TB级检查点突发写阻塞与百GB权重并发拉取难题，传统NAS与通用存储难以招架。量化拆解四类I/O画像，对比Lustre与3FS开源架构，并深入解析XSKY星飞等商业全栈存储架构与选型边界。
+  - 核心章节：千卡训推四类核心存储I/O画像 | 传统NAS与通用存储的性能边界 | 开源并行文件系统代表架构拆解 | 商业高性能存储与XSKY全栈方案 | 千卡存储方案横向对比与选型建议 | 总结 等
+  - 关键词：千卡集群实战, AI Infra, 存储I/O画像, 并行文件系统, Lustre, DeepSeek 3FS, CRAQ链式复制, XSKY星辰天合
+- [15 | 并行存储客户端调优与节点本地NVMe分布式缓存实战](https://johng.cn/ai/thousand-gpu-cluster/parallel-storage-client-tuning-gds-and-nvme-cache-practice.md)（更新：2026-12-11，约 6,635 tokens）
+  - 摘要：高性能存储上架后，客户端默认限流、GDS静默回退与跨网重复拉取热数据仍会严重拖慢千卡I/O效率。基于Ubuntu 26.04实操本地NVMe条带化、MeshFS与Lustre挂载调优、GDS验收及分布式缓存加速。
+  - 核心章节：计算侧存储加速四阶段落地全景 | 节点本地NVMe阵列池化与内核调优 | RDMA并行存储挂载与条带化调优 | GPUDirect Storage显存直通验收 | 本地NVMe分布式缓存与异步快照 | 存储四象限压测门禁与高频排障 等
+  - 关键词：千卡集群实战, Ubuntu 26.04 LTS, 并行存储调优, 本地NVMe池化, mdadm条带化, XFS对齐调优, XSKY MeshFS, XEOS对象存储

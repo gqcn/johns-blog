@@ -1,0 +1,970 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="zh-CN">
+  <id>https://johng.cn/</id>
+  <title>John&apos;s Blog</title>
+  <subtitle>John Guo 的中文技术博客，聚焦 AI Infra（千卡智算集群、GPU 虚拟化、RDMA/NCCL、大模型训推与 AI Agent）、云原生（Kubernetes / Volcano）、可观测性（Prometheus / OpenTelemetry）与 Go 工程架构。</subtitle>
+  <updated>2026-12-18T00:00:00+08:00</updated>
+  <link rel="self" type="application/atom+xml" href="https://johng.cn/feed.xml"/>
+  <link rel="alternate" type="text/html" href="https://johng.cn/"/>
+  <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/stateless-model-serving-local-nvme-cas-and-multi-lora</id>
+    <title>63 | 无状态模型部署实战：本地NVMe CAS、卷挂载选型与多LoRA复用</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/stateless-model-serving-local-nvme-cas-and-multi-lora"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/stateless-model-serving-local-nvme-cas-and-multi-lora.md"/>
+    <published>2026-12-18T00:00:00+08:00</published>
+    <updated>2026-12-18T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">在线推理若直接挂载跨节点共享网盘极易引爆扩容冷启动风暴，同机多副本并发拉取权重更暗藏文件写冲突风险。拆解S3 CAS不可变版本治理、Kubernetes五类卷挂载选型决策、本地NVMe防冲突路径规划与单基座多LoRA不可变部署实战。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="无状态模型部署"/>
+    <category term="本地NVMe CAS缓存"/>
+    <category term="S3内容寻址分发"/>
+    <category term="权重存储卷选型"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-inference-and-ai-gateway</id>
+    <title>5.7 推理服务与AI网关平台建设</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-inference-and-ai-gateway"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-inference-and-ai-gateway.md"/>
+    <published>2026-12-09T00:00:00+08:00</published>
+    <updated>2026-12-18T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">定稿模型进入在线生产后，直面显存碎片、长提示词打断解码、扩缩滞后、流式计费防穿与前缀缓存失配等挑战。先自顶向下立住入口网关至无状态推理池全景架构，再拆解引擎调优、PD分离、弹性灰度自愈、流式AI网关与双层智能路由。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="平台建设"/>
+    <category term="推理与网关架构"/>
+    <category term="无状态模型部署"/>
+    <category term="Continuous Batching"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering</id>
+    <title>五、平台建设：训推一体平台架构设计与工程实现</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering.md"/>
+    <published>2026-12-09T00:00:00+08:00</published>
+    <updated>2026-12-18T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">云原生算力池就绪后，若让算法团队直接手写数百行编排清单提单，跨团队协同与多租治理将迅速陷入泥潭。按“一底座、五核心业务平台、双横向公共中枢”分层架构与统一大仓模块化范式推进平台建设，拆解各域核心痛点、模块设计与参考实现。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="训推一体平台"/>
+    <category term="平台建设"/>
+    <category term="LLMOps平台建设"/>
+    <category term="AI平台架构设计"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/llm-inference-engines-continuous-batching-pagedattention-and-quantization</id>
+    <title>62 | 大模型推理引擎原理与调优：连续批处理、PagedAttention与主流选型</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/llm-inference-engines-continuous-batching-pagedattention-and-quantization"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/llm-inference-engines-continuous-batching-pagedattention-and-quantization.md"/>
+    <published>2026-12-04T00:00:00+08:00</published>
+    <updated>2026-12-18T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">静态批处理与连续显存预留会让在线推理显存浪费超六成，盲目关闭计算图更会拖垮解码延迟。剖析Prefill与Decode双阶段瓶颈、连续批处理、PagedAttention、FP8量化与投机采样，对比三大主流引擎并梳理核心调优参数与避坑准则。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="大模型推理引擎"/>
+    <category term="推理引擎调优"/>
+    <category term="Prefill与Decode"/>
+    <category term="Continuous Batching"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/gpu-defragmentation-and-controlled-descheduler-practice</id>
+    <title>36 | 智算集群碎片整理与重调度实战：Descheduler分治、碎卡腾退与长训保护</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/gpu-defragmentation-and-controlled-descheduler-practice"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/gpu-defragmentation-and-controlled-descheduler-practice.md"/>
+    <published>2026-12-03T00:00:00+08:00</published>
+    <updated>2026-12-18T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">仅靠初始装箱无法阻止长短作业交替退出留下的碎卡残局，而盲目全局重调度又会误驱逐在线推理与千卡长训。剖析生命周期碎片与高低水位插件选型陷阱，设计Descheduler训推双Profile隔离、预检门禁与碎卡腾退实战。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="资源碎片整理"/>
+    <category term="重调度器"/>
+    <category term="Kubernetes Descheduler"/>
+    <category term="descheduler/v1alpha2"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/volcano-architecture-hierarchical-queue-gang-and-preemption</id>
+    <title>29 | Volcano批调度架构与定制：插件机制、层级队列、Gang与跨队列抢占</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/volcano-architecture-hierarchical-queue-gang-and-preemption"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/volcano-architecture-hierarchical-queue-gang-and-preemption.md"/>
+    <published>2026-12-02T00:00:00+08:00</published>
+    <updated>2026-12-18T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">原生Kubernetes缺乏成组调度、部门层级配额借用与按卡型号控额能力，难以直接承载企业多租户千卡训练。拆解Volcano会话动作与插件机制，基于Ubuntu 26.04落地层级队列、卡级配额、Gang防死锁与跨队列抢占。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="Volcano调度器"/>
+    <category term="vc-scheduler"/>
+    <category term="PodGroup"/>
+    <category term="Session调度周期"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/gpu-baremetal-baseline-and-container-cdi-practice</id>
+    <title>08 | 智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/gpu-baremetal-baseline-and-container-cdi-practice"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/gpu-baremetal-baseline-and-container-cdi-practice.md"/>
+    <published>2026-11-30T00:00:00+08:00</published>
+    <updated>2026-12-18T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">宿主机装满Toolkit沦为依赖泥潭、凌晨内核自动更新导致整机丢卡、多团队容器CUDA版本打架，是智算节点交付最高频的运维深坑。以Ubuntu 26.04 LTS八卡裸金属服务器为例，完整落地极简开源驱动基线、持久化与五信号巡检、声明式CDI容器注入及GPU Operator选型实践。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="Ubuntu 26.04 LTS"/>
+    <category term="GPU驱动安装"/>
+    <category term="nvidia-open"/>
+    <category term="开源内核模块"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/gpu-dcgm-exporter</id>
+    <title>DCGM Exporter：NVIDIA GPU监控指标与可观测性实践</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/gpu-dcgm-exporter"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/gpu-dcgm-exporter.md"/>
+    <published>2026-07-17T00:00:00+08:00</published>
+    <updated>2026-12-18T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">GPU集群监控指标口径混杂且版本演进快，如何全面掌握最新采集体系？基于DCGM Exporter 4.10与DCGM 4.8，系统梳理全量默认与可选SI标准指标、标签与MIG去重规则、部署及Prometheus告警实践。</summary>
+    <category term="AI技术"/>
+    <category term="DCGM Exporter"/>
+    <category term="NVIDIA"/>
+    <category term="DCGM"/>
+    <category term="GPU监控"/>
+    <category term="可观测性"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/cloud-native/volcano-scheduler-plugins</id>
+    <title>Volcano Plugins详解</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/cloud-native/volcano-scheduler-plugins"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/cloud-native/volcano-scheduler-plugins.md"/>
+    <published>2025-11-05T00:00:00+08:00</published>
+    <updated>2026-12-18T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">全面解析Volcano调度器的24个核心Plugins（priority、gang、conformance、drf、predicates、proportion、nodeorder、binpack、numaaware、task-topology、sla、tdm、deviceshare、overcommit、pdb、resourcequota、rescheduling、capacity、cdp、extender、nodegroup、usage、network-topology-aware、resource-strategy-fit）的功能特性、工作原理、参数配置和使用场景，涵盖优先级调度、Gang调度、资源公平分配、节点过滤打分、设备共享、时分复用、服务质量保障、网络拓扑感知、资源策略适配等关键调度能力，为构建高效的批处理和AI训练调度系统提供完整的插件配置指南。</summary>
+    <category term="云原生"/>
+    <category term="Volcano"/>
+    <category term="Kubernetes"/>
+    <category term="Plugins"/>
+    <category term="调度器插件"/>
+    <category term="priority"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/cloud-native/volcano-actions-plugins</id>
+    <title>Volcano Actions&amp;Plugins</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/cloud-native/volcano-actions-plugins"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/cloud-native/volcano-actions-plugins.md"/>
+    <published>2025-07-19T00:00:00+08:00</published>
+    <updated>2026-12-18T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">深入解析Volcano调度器的Actions和Plugins机制，包括调度器配置、各个Action的执行流程、Plugins的作用和配置方法，帮助用户理解Volcano调度器的核心架构和工作原理。</summary>
+    <category term="云原生"/>
+    <category term="Volcano"/>
+    <category term="Kubernetes"/>
+    <category term="Actions"/>
+    <category term="Plugins"/>
+    <category term="调度器"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/training-runtime-resource-governance-and-stop-loss</id>
+    <title>55 | 训练运行期资源治理与止损：僵死空烧检测、动力学早停与边界熔断</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/training-runtime-resource-governance-and-stop-loss"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/training-runtime-resource-governance-and-stop-loss.md"/>
+    <published>2026-12-17T00:00:00+08:00</published>
+    <updated>2026-12-17T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">多机训练进入运行态后，静默僵死、申多用少、Loss发散空烧与Checkpoint写爆网盘极易吞噬高价卡时。拆解分级治理边界、四路无侵入探测、合法窗口豁免降噪、四类浪费治理闭环、L0至L3分级止损与差异化优雅退场及Go实现。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="运行期资源治理"/>
+    <category term="算力利用率提升"/>
+    <category term="僵死作业检测"/>
+    <category term="静默卡死治理"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/model-evaluation-platform-architecture-benchmarks-and-selection</id>
+    <title>58 | 模型评测与安全准入架构设计：评测价值、主流Benchmark与开源选型</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/model-evaluation-platform-architecture-benchmarks-and-selection"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/model-evaluation-platform-architecture-benchmarks-and-selection.md"/>
+    <published>2026-12-17T00:00:00+08:00</published>
+    <updated>2026-12-17T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">训练产出或外采大模型若缺乏客观标尺，极易陷入刷榜退化、越狱失守与容量盲配。剖析模型评测的核心业务价值与主流Benchmark谱系，对比三种评测平台演进架构与开源框架选型考量，给出容器构建与控制面编排实现。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="模型评测平台"/>
+    <category term="安全准入平台"/>
+    <category term="大模型评测价值"/>
+    <category term="主流Benchmark"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/model-business-evaluation-blind-testing-llm-judge-and-red-teaming</id>
+    <title>59 | 模型业务评测与安全红队实战：私域黄金盲测、裁判消偏与越狱对抗门禁</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/model-business-evaluation-blind-testing-llm-judge-and-red-teaming"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/model-business-evaluation-blind-testing-llm-judge-and-red-teaming.md"/>
+    <published>2026-12-17T00:00:00+08:00</published>
+    <updated>2026-12-17T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">公开排行榜高分常掩盖业务私域长文失真、工具参数错乱与安全对齐软化。围绕企业三层漏斗评测体系，详解加密私域黄金盲测集轮换、LLM裁判位置交换消偏、结构化契约核验及越狱红队与误拒率双向门禁，提供Ubuntu 26.04实操与参考代码。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="业务模型评测"/>
+    <category term="私域黄金盲测"/>
+    <category term="题库去污检测"/>
+    <category term="LLM-as-a-Judge"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/training-ai-native-cli-agent-assistant-and-rightsizing</id>
+    <title>57 | 训练平台AI Native协同与受控自治：CLI契约、进程内小助手与规格推荐</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/training-ai-native-cli-agent-assistant-and-rightsizing"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/training-ai-native-cli-agent-assistant-and-rightsizing.md"/>
+    <published>2026-12-16T00:00:00+08:00</published>
+    <updated>2026-12-17T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">传统训练平台只面向网页点击，缺少机器可读CLI契约、AI Agent接入护栏与写操作红线，易致超规盲提与隐性资源虚占。拆解CLI双流与语义退出码、Skill护栏、进程内小助手与确认门禁、历史画像规格推荐及三端漏斗实现。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="AI Native平台"/>
+    <category term="AI Agent操作面"/>
+    <category term="platform-cli"/>
+    <category term="CLI双流隔离"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/training-architecture-selection-and-queue-governance</id>
+    <title>48 | 开发训练架构设计与队列治理：分层蓝图、开源选型与整机防碎片准入</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/training-architecture-selection-and-queue-governance"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/training-architecture-selection-and-queue-governance.md"/>
+    <published>2026-12-15T00:00:00+08:00</published>
+    <updated>2026-12-17T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">一体式开源套件难适配多池RDMA网络，纯白屏点击也脱离算法黑屏研发习惯，零碎调试更会切碎八卡整机拓扑。厘清开发训练四层架构、六层开源选型与CLI基础操作面设计，落地四类队列准入隔离、整机形状校验与整机碎卡双视图。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="开发训练架构设计"/>
+    <category term="开源机器学习平台选型"/>
+    <category term="训练资源队列治理"/>
+    <category term="队列准入隔离"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/rlhf-runtime-weight-sync-straggler-and-verifier-sandbox</id>
+    <title>52 | 强化学习后训练运行期治理：权重热同步、长尾削峰与外置Verifier沙箱</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/rlhf-runtime-weight-sync-straggler-and-verifier-sandbox"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/rlhf-runtime-weight-sync-straggler-and-verifier-sandbox.md"/>
+    <published>2026-12-15T00:00:00+08:00</published>
+    <updated>2026-12-17T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">多机强化学习作业启动后，权重热同步耗时、长思维链采样拖尾、不可信代码判题风险与奖励投机训崩成为核心高墙。拆解显存睡眠唤醒与跨池热广播、三层长尾治理、无网Verifier沙箱及KL与策略熵防线，落地预检与限流清单。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="强化学习后训练"/>
+    <category term="权重在线热同步"/>
+    <category term="vLLM Sleep Mode"/>
+    <category term="CUDA VMM"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/training-job-observability-multirank-logs-and-diagnostics</id>
+    <title>53 | 作业可观测与排障诊断：四阶段耗时、多Rank日志与受控排障终端</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/training-job-observability-multirank-logs-and-diagnostics"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/training-job-observability-multirank-logs-and-diagnostics.md"/>
+    <published>2026-12-15T00:00:00+08:00</published>
+    <updated>2026-12-17T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">多机训练卡死崩溃、K8s事件过期丢现场或满屏NCCL超时掩盖首错，会让分布式排障寸步难行。拆解四阶段耗时与事件持久化、双通道多Rank日志与首错聚焦、受控WebShell、假死现场取证及两阶段异步智能排障闭环实现。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="训练作业排障"/>
+    <category term="四阶段耗时建模"/>
+    <category term="排队阻塞归因"/>
+    <category term="多Rank流式日志"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/experiment-tracking-templates-tensorboard-and-lineage</id>
+    <title>54 | 实验跟踪与配置复现：版本化模板、按需TensorBoard与离线血缘闭环</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/experiment-tracking-templates-tensorboard-and-lineage"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/experiment-tracking-templates-tensorboard-and-lineage.md"/>
+    <published>2026-12-15T00:00:00+08:00</published>
+    <updated>2026-12-17T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">高频训练迭代中，手工记目录、伴生常驻看板与隔离断网易致超参失溯、标量黑盒与跨基座误判。对比主流跟踪方案，设计版本化模板与Project/Run模型、按需缩零看板与tfevents异步解析、有界超参搜索及Agent实验闭环。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="实验跟踪管理"/>
+    <category term="训练配置复现"/>
+    <category term="版本化参数模板"/>
+    <category term="超参Diff对比"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/platform-global-architecture-and-control-plane</id>
+    <title>5.1 平台全局架构与多租治理中枢建设</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/platform-global-architecture-and-control-plane"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/platform-global-architecture-and-control-plane.md"/>
+    <published>2026-12-09T00:00:00+08:00</published>
+    <updated>2026-12-17T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">建设2B训推平台若混淆协同边界、盲目分仓拆微服务、粗放授权或误配ResourceQuota，极易引发跨仓割裂、分布式事务沉重、网盘越权与排队死锁。围绕横向治理中枢，串联全局架构基线、大仓模块化单体与多租配额治理。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="训推一体平台"/>
+    <category term="平台建设"/>
+    <category term="平台全局架构"/>
+    <category term="统一控制面中枢"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/model-evaluation-and-safety-platform</id>
+    <title>5.6 模型评测与安全准入平台建设</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/model-evaluation-and-safety-platform"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/model-evaluation-and-safety-platform.md"/>
+    <published>2026-12-09T00:00:00+08:00</published>
+    <updated>2026-12-17T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">训练团队自测自发易陷入运动员兼裁判误区，仅看公开题库与总吞吐均值更会掩盖题库泄露、越狱合规失守与容量盲配。围绕独立评测与安全准入平台建设，分三篇拆解评测架构与选型、私域业务盲测与安全红队、流式Goodput压测与资源核算。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="平台建设"/>
+    <category term="模型评测平台"/>
+    <category term="安全准入平台"/>
+    <category term="质量硬门禁"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation</id>
+    <title>60 | 流式性能压测与容量规划：Goodput拐点标定、资源核算与准入裁决</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation.md"/>
+    <published>2026-12-09T00:00:00+08:00</published>
+    <updated>2026-12-17T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">仅看裸吞吐均值极易掩盖高并发首字排队崩塌，更导致上线申请GPU卡数与扩容水位失去准绳。拆解SSE四维时延分位与Goodput帕累托拐点，建立从业务流量核算算力卡数与扩容阈值的定量模型，结合Ubuntu 26.04落地压测与准入裁决实现。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="大模型性能评测"/>
+    <category term="流式服务压测"/>
+    <category term="TTFT首字延迟"/>
+    <category term="TPOT每词耗时"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/llmops-panorama-and-distributed-task-execution-lifecycle</id>
+    <title>37 | LLMOps平台全景与全局架构设计：物料流转闭环、双轨协同边界与全栈组件基线</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/llmops-panorama-and-distributed-task-execution-lifecycle"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/llmops-panorama-and-distributed-task-execution-lifecycle.md"/>
+    <published>2026-12-07T00:00:00+08:00</published>
+    <updated>2026-12-17T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">大模型时代语料、镜像与权重体量剧增，有盘训练与无盘推理状态迥异且应用发版与模型演进节奏错位，缺乏跨层协同边界极易陷入耦合泥潭。系统梳理LLMOps四大物料飞轮与DevOps双轨协同架构，绘出五平面全栈依赖蓝图并锁定生产组件版本基线。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="LLMOps全景"/>
+    <category term="训推一体平台"/>
+    <category term="平台全局架构"/>
+    <category term="全栈组件基线"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/enterprise-ai-platform-global-architecture-and-monorepo</id>
+    <title>38 | 训推平台控制面大仓与高可用设计：Monorepo模块解耦、防退化守则与轻量租约选主</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/enterprise-ai-platform-global-architecture-and-monorepo"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/enterprise-ai-platform-global-architecture-and-monorepo.md"/>
+    <published>2026-12-07T00:00:00+08:00</published>
+    <updated>2026-12-17T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">建设2B训推平台控制面时，常易混淆代码维护与服务架构边界，过度拆仓或拆微服务会抬高跨仓协同与分布式事务成本，而职责混写又易引发耦合退化与写竞态。厘清大仓与模块化单体选型依据及防退化守则，提供数据库轻量租约选主实现。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="训推一体平台"/>
+    <category term="控制面架构设计"/>
+    <category term="Monorepo大仓架构"/>
+    <category term="大仓与单仓"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-training-and-pipeline</id>
+    <title>5.5 开发训练平台与模型流水线建设</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-training-and-pipeline"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-training-and-pipeline.md"/>
+    <published>2026-12-06T00:00:00+08:00</published>
+    <updated>2026-12-17T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">资产底座就绪后，调试占碎拓扑、僵尸占卡、盲配OOM、后训练失稳、僵死空烧、Loss发散与超参失溯是核心瓶颈。沿算法全流程拆解队列契约、工作台、同步与RL训练、排障取证、智能实验、运行期止损治理及轻量流水线。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="平台建设"/>
+    <category term="开发训练平台"/>
+    <category term="资源队列治理"/>
+    <category term="交互式开发工作台"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/high-concurrency-k8s-informer-sync-and-custom-operator-design</id>
+    <title>41 | 高并发K8s状态同步：SharedInformer瘦身、防雪崩与Operator</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/high-concurrency-k8s-informer-sync-and-custom-operator-design"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/high-concurrency-k8s-informer-sync-and-custom-operator-design.md"/>
+    <published>2026-12-04T00:00:00+08:00</published>
+    <updated>2026-12-17T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">平台直连轮询千卡集群易打垮APIServer，而起步一刀切自研Operator又会陷入高昂维护泥潭。结合规模与复杂度确立三阶段演进路线，以高性价比控制面裁剪版Informer与防抖限流同步为核心实现，并附Operator下沉参考。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="Kubernetes状态同步"/>
+    <category term="渐进式架构演进"/>
+    <category term="client-go设计"/>
+    <category term="SharedInformer缓存"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/end-to-end-model-production-pipeline-dag-and-quality-gate</id>
+    <title>56 | 端到端模型生产流水线（Pipeline）：语料衔接、微调对齐与评测准入</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/end-to-end-model-production-pipeline-dag-and-quality-gate"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/end-to-end-model-production-pipeline-dag-and-quality-gate.md"/>
+    <published>2026-12-04T00:00:00+08:00</published>
+    <updated>2026-12-17T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">手工串行衔接语料、微调对齐与评测易致夜间算力空窗与失血缘入库。循序对比重型开源引擎、嵌入式库与控制面轻量自研方案的成本收益，落地内置DAG状态机、极简YAML契约、零拷贝断点续跑与独立评测门禁，并给出Go核心参考实现。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="模型自动化流水线"/>
+    <category term="Pipeline编排引擎"/>
+    <category term="DAG工作流"/>
+    <category term="轻量自研状态机"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/rlhf-post-training-kuberay-hybrid-engine-and-verifier</id>
+    <title>51 | 强化学习异构后训练：混合引擎、KubeRay成组编排与转译实战</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/rlhf-post-training-kuberay-hybrid-engine-and-verifier"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/rlhf-post-training-kuberay-hybrid-engine-and-verifier.md"/>
+    <published>2026-12-15T00:00:00+08:00</published>
+    <updated>2026-12-16T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">强化学习后训练交织在线采样、判分与梯度更新，单同构脚本难以承载，缺成组调度更易引发算力死锁。循序拆解四大角色与混合及分离双范式，权衡VolcanoJob与KubeRay三类编排路线，落地无卡Head成组护栏、转译代码与实操。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="强化学习后训练"/>
+    <category term="RLHF与GRPO"/>
+    <category term="PPO与RLVR"/>
+    <category term="MPMD异构编排"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/llm-training-platform-ai-native-engineering-practice</id>
+    <title>大模型开发训练平台演进与AI Native工程研发实践</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/llm-training-platform-ai-native-engineering-practice"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/llm-training-platform-ai-native-engineering-practice.md"/>
+    <published>2026-12-09T00:00:00+08:00</published>
+    <updated>2026-12-16T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">传统大模型开发训练平台常面临训推技术栈割裂、硬件故障归因繁琐、巨型镜像冷启动漫长及精简团队迭代受限等痛点。从云原生架构统一与五大痛点破局切入，系统复盘Monorepo大仓、Harness工程护栏、五维质量保障、数据运营飞轮与智能化演进实践。</summary>
+    <category term="AI技术"/>
+    <category term="大模型开发训练平台"/>
+    <category term="大模型训练平台"/>
+    <category term="AI Infra"/>
+    <category term="HPC2.0"/>
+    <category term="云原生开发训练平台"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/multi-tenant-interactive-dev-workbench-jupyterhub-webide-and-ssh-gateway</id>
+    <title>49 | 交互式开发工作台：默认无卡编排、WebIDE泛域名代理与单端口SSH网关</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/multi-tenant-interactive-dev-workbench-jupyterhub-webide-and-ssh-gateway"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/multi-tenant-interactive-dev-workbench-jupyterhub-webide-and-ssh-gateway.md"/>
+    <published>2026-12-04T00:00:00+08:00</published>
+    <updated>2026-12-16T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">粗暴分配常驻带卡容器与静态NodePort极易耗尽端口池、引发路径割裂，锁屏忘关机更会导致僵尸占卡。对比工作台架构及临时NodePort与单端口SSH网关双模接入，详解无卡编排、静态泛域名代理与四维判闲无损休眠。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="交互式开发工作台"/>
+    <category term="个人开发机"/>
+    <category term="默认无卡启动"/>
+    <category term="JupyterHub架构"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/agent-mainstream-architectures-and-selection-guide</id>
+    <title>业务接入 AI Agent，先别急着动手：八大主流架构梳理与选型指南</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/agent-mainstream-architectures-and-selection-guide"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/agent-mainstream-architectures-and-selection-guide.md"/>
+    <published>2026-11-24T00:00:00+08:00</published>
+    <updated>2026-12-16T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">业务系统引入AI能力时，常陷入单调大模型做不完复杂任务、盲目上多智能体又失控昂贵的选型困境。从智能体核心机制与适用边界出发，梳理业务集成七大工程维度，深入解析ReAct、规划执行、路由技能、黑板与状态图等八大主流架构及选型方法。</summary>
+    <category term="AI技术"/>
+    <category term="AI Agent"/>
+    <category term="智能体架构"/>
+    <category term="Agent架构选型"/>
+    <category term="ReAct"/>
+    <category term="Plan-and-Execute"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/inference-and-ai-gateway-architecture-and-capability-matrix</id>
+    <title>61 | 推理与网关架构设计：端到端请求链路、全栈开源选型与核心功能矩阵</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/inference-and-ai-gateway-architecture-and-capability-matrix"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/inference-and-ai-gateway-architecture-and-capability-matrix.md"/>
+    <published>2026-12-15T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">在线生产流量若混淆离线共享网盘边界或割裂网关治理与后端引擎，极易引发冷启动雪崩、长连接超刷及容量配置失准。自顶向下绘出入口网关至无状态推理池全链路架构，厘清五层开源选型、双域功能矩阵与Released准入基线回填实现。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="推理服务架构"/>
+    <category term="企业级AI网关"/>
+    <category term="端到端请求链路"/>
+    <category term="无状态推理底座"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/inference-autoscaling-canary-release-and-self-healing</id>
+    <title>65 | 在线推理弹性伸缩、灰度发布与自愈：复合水位扩缩、组级升级与优雅排水</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/inference-autoscaling-canary-release-and-self-healing"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/inference-autoscaling-canary-release-and-self-healing.md"/>
+    <published>2026-12-15T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">原生HPA指标失真难扛大模型冷启动，单Pod滚动发版与粗暴缩容更会撕裂PD通信组并掐断在途SSE流。设计潮汐护栏与队列KV双水位复合弹性控制器，落地ServingGroup组级原子灰度、前向预热探针、假死自愈与无损排水实现。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="推理弹性伸缩"/>
+    <category term="潮汐容量护栏"/>
+    <category term="KVCache水位指标"/>
+    <category term="等待队列深度"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/multi-cluster-architecture-selection-and-control-plane-decoupling</id>
+    <title>40 | 多集群智算架构选型与控制面解耦设计：演进驱动力、主流方案对比与实践基线</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/multi-cluster-architecture-selection-and-control-plane-decoupling"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/multi-cluster-architecture-selection-and-control-plane-decoupling.md"/>
+    <published>2026-12-08T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">将平台控制面同单套算力集群紧耦合部署极易共享维护爆炸半径，而盲目照搬中心联邦层又会遮蔽训练本地共享网盘与单池拓扑细节。剖析多集群演进三大痛点，横向对比四类主流智算管控架构，确立控制面解耦选型准则与演进基线。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="多集群架构选型"/>
+    <category term="控制面与数据面解耦"/>
+    <category term="单集群紧耦合"/>
+    <category term="有盘分布式训练集群"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/multi-tenant-rbac-and-volcano-quota-governance</id>
+    <title>39 | 训推平台多租户与配额治理：分层RBAC、安全边界与Volcano队列同步</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/multi-tenant-rbac-and-volcano-quota-governance"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/multi-tenant-rbac-and-volcano-quota-governance.md"/>
+    <published>2026-12-06T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">多团队共用千卡集群时，粗放授权易引发共享网盘越权与线上误变更，而仅靠数据库加减或误设ResourceQuota又会导致账实失准与排队死锁。设计分层RBAC角色与四道安全边界，落地事务发件箱驱动的Volcano队列配额双向同步。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="多租户架构设计"/>
+    <category term="RBAC权限模型"/>
+    <category term="虚拟团队空间"/>
+    <category term="创建人属主保护"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/spmd-pretraining-and-sft-kubeflow-trainer-vram-precheck</id>
+    <title>50 | 同步预训练与微调：VolcanoJob编排、5D显存预检与统一作业注入</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/spmd-pretraining-and-sft-kubeflow-trainer-vram-precheck"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/spmd-pretraining-and-sft-kubeflow-trainer-vram-precheck.md"/>
+    <published>2026-12-04T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">多机同步预训练若仅做YAML透传，易因低估激活显存或跨机张量并行导致排队数小时后秒级OOM。对比VolcanoJob与Kubeflow Trainer架构权衡，贯通两阶段通信、5D显存拓扑预检、五道基线注入与单任务VolcanoJob实战。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="同步预训练"/>
+    <category term="监督微调SFT"/>
+    <category term="离线偏好对齐DPO"/>
+    <category term="VolcanoJob"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling</id>
+    <title>64 | 多机推理与PD分离编排：NIXL高速KV直传、Dynamo与Kthena落地</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling.md"/>
+    <published>2026-12-04T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">超大模型单机八卡难以容纳，传统一体化混跑更会因长提示词穿插打断解码引发剧烈吐词卡顿。拆解PD分离及NIXL跨机RDMA零拷贝KV直传机制，对比LWS、Dynamo与Kthena多角色编排并落地同交换机拓扑聚拢部署实战。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="PD分离架构"/>
+    <category term="Prefill与Decode分离"/>
+    <category term="多机分布式推理"/>
+    <category term="NIXL传输引擎"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/enterprise-ai-gateway-streaming-billing-quota-and-canary-practice</id>
+    <title>66 | 企业级AI网关流式治理：多租虚拟密钥、两阶段Token计费与合规回流</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/enterprise-ai-gateway-streaming-billing-quota-and-canary-practice"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/enterprise-ai-gateway-streaming-billing-quota-and-canary-practice.md"/>
+    <published>2026-12-04T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">传统七层网关按QPS限流难防长上下文刷爆预算，流式断连未透传更会让显卡空烧废词并暗藏隐私外泄风险。对比主流AI网关方案，拆解多租虚拟密钥、两阶段Token预扣冲正、首包前重试、断连级联取消及PII脱敏回流实现。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="企业级AI网关"/>
+    <category term="Envoy AI Gateway"/>
+    <category term="Higress网关"/>
+    <category term="LiteLLM与Bifrost"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/intelligent-inference-routing-kvcache-affinity-and-semantic-router-practice</id>
+    <title>67 | 大模型智能推理路由：KVCache前缀亲和路由与混合模型语义路由</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/intelligent-inference-routing-kvcache-affinity-and-semantic-router-practice"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/intelligent-inference-routing-kvcache-affinity-and-semantic-router-practice.md"/>
+    <published>2026-12-04T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">多副本推理采用传统轮询会让前缀KV缓存命中率骤降，简单请求无脑打向旗舰模型更会导致算力成本翻倍。拆解Envoy ExtProc混合模型语义路由与ZMQ事件驱动的KVCache软亲和联合打分路由，落地Ubuntu 26.04配置与参考代码。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="智能推理路由"/>
+    <category term="KVCache感知路由"/>
+    <category term="Prefix Caching"/>
+    <category term="会话保持策略"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting</id>
+    <title>68 | 智算FinOps成本与运营平台建设：卡时计量、低效治理与百万Token核算</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting.md"/>
+    <published>2026-12-04T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">千卡智算集群折旧与电费高昂，若混淆硬件物理台账与财务运营或缺乏Token穿透归因，昂贵算力极易沦为大锅饭黑盒。厘清FinOps横向边界，设计时间桶多池卡时与存储账本、低效治理报表及单百万Token成本核算实现。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="智算FinOps"/>
+    <category term="算力成本运营"/>
+    <category term="卡时计量账本"/>
+    <category term="时间桶游标推进"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/gpu-virtualization-and-sharing-overview</id>
+    <title>23 | GPU虚拟化与共享方案：分层拦截、五大路线对比与Time-Slicing</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/gpu-virtualization-and-sharing-overview"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/gpu-virtualization-and-sharing-overview.md"/>
+    <published>2026-12-03T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">整卡独占分配在交互开发与轻量推理中极易造成算力空转，盲目混跑又面临显存抢占与故障连坐风险。拆解用户态、内核态、芯片级与虚机层虚拟化机理，对比五大共享路线与硬件约束，基于Ubuntu 26.04落地Time-Slicing切卡。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="GPU虚拟化"/>
+    <category term="GPU共享方案"/>
+    <category term="Time-Slicing"/>
+    <category term="时间片轮转"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/gpu-numa-affinity-topology-manager-and-nrt-practice</id>
+    <title>31 | 单机GPU与NUMA亲和调度：Kubelet协同、带宽实测与拓扑失明治理</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/gpu-numa-affinity-topology-manager-and-nrt-practice"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/gpu-numa-affinity-topology-manager-and-nrt-practice.md"/>
+    <published>2026-12-03T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">双路八卡节点若忽视非一致访存边界，跨插槽锁页拷贝与显存直通带宽将惨遭腰斩甚至降级。实测GPU与内存跨NUMA性能损耗，解析Kubelet四大管理器位掩码对齐机制、拓扑失明风暴治理及NRT插件，落地四维同域绑定实战。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="GPU NUMA亲和性"/>
+    <category term="非统一内存访问"/>
+    <category term="Topology Manager"/>
+    <category term="Memory Manager"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/network-topology-aware-scheduling-volcano-hypernode</id>
+    <title>32 | 跨机网络拓扑感知调度：叶脊瓶颈、Volcano HyperNode建模与跳数聚拢</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/network-topology-aware-scheduling-volcano-hypernode"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/network-topology-aware-scheduling-volcano-hypernode.md"/>
+    <published>2026-12-03T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">多机分布式训练若散落于不同可扩展单元，跨脊多跳绕行与哈希冲突将严重拉低集合通信带宽。剖析HyperNode性能域与LCA打分，详解IB与RoCE管理差异、商业及开源拓扑自动发现方案与自研原理，落地最小跳数聚拢实战。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="网络拓扑感知调度"/>
+    <category term="Volcano HyperNode"/>
+    <category term="network-topology-aware"/>
+    <category term="叶脊胖树拓扑"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/tidal-scheduling-governance-autoscaler-and-scale-down-control</id>
+    <title>34 | 在线推理与离线训练潮汐调度治理：分时段容量护栏、自研潮汐控制器与安全缩容控制</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/tidal-scheduling-governance-autoscaler-and-scale-down-control"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/tidal-scheduling-governance-autoscaler-and-scale-down-control.md"/>
+    <published>2026-12-03T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">潮汐调度真正难点不在底层插件而在服务治理，且原生HPA因被动滞后与静态上下限难以扛住大模型分钟级冷启动。阐述分时段副本护栏、推理平台自定义潮汐控制器与监控调优闭环，并结合删除成本源码实现优先回收混部池的安全缩容。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="潮汐调度"/>
+    <category term="推理服务治理"/>
+    <category term="分时段扩缩容"/>
+    <category term="minReplicas与maxReplicas"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/nfd-gpu-operator-and-network-operator-practice</id>
+    <title>19 | 智算节点特征发现与自运维：NFD与GPU/Network Operator协同落地</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/nfd-gpu-operator-and-network-operator-practice"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/nfd-gpu-operator-and-network-operator-practice.md"/>
+    <published>2026-12-02T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">千卡集群横跨上千张GPU与RDMA网卡，靠人工打标与零散脚本维护极易配置漂移并引发多内核驱动冲突。详解NFD与GFD硬件发现机理，对比全容器化与混合托管架构，基于Ubuntu 26.04落地双Operator声明式自运维。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="Node Feature Discovery"/>
+    <category term="NFD与GFD"/>
+    <category term="NodeFeatureRule"/>
+    <category term="NVIDIA GPU Operator"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/container-image-formats-dragonfly-p2p-and-lazy-loading</id>
+    <title>20 | 大模型容器镜像与极速分发实战：OCI对比SIF、Dragonfly与按需懒加载</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/container-image-formats-dragonfly-p2p-and-lazy-loading"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/container-image-formats-dragonfly-p2p-and-lazy-loading.md"/>
+    <published>2026-12-02T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">百台节点并发拉取数十GB大模型镜像极易打爆中心仓库带宽，导致千卡作业冷启动干等数十分钟。对比Apptainer SIF、OCI与Nydus格式，基于Ubuntu 26.04落地Harbor无感自动转换、Dragonfly P2P与懒加载。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="大模型容器镜像"/>
+    <category term="镜像分发加速"/>
+    <category term="OCI镜像格式"/>
+    <category term="Apptainer SIF"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/cni-selection-and-multus-dual-plane-architecture</id>
+    <title>21 | 云原生千卡容器网络架构设计：从容器隔离痛点到多平面RDMA方案选型</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/cni-selection-and-multus-dual-plane-architecture"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/cni-selection-and-multus-dual-plane-architecture.md"/>
+    <published>2026-12-02T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">裸金属调通的400G RDMA网络进入K8s容器后，极易因单网卡隧道损耗与容器四道隔离墙引发内存报错或静默退化回TCP。从底层成因切入，通俗拆解控制与算力双平面解耦、主CNI选型、两套RDMA接入架构及IB与RoCEv2选型决策。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="多平面容器网络"/>
+    <category term="CNI组件选型"/>
+    <category term="Overlay与Underlay"/>
+    <category term="容器四道隔离墙"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/ai-storage-io-profile-and-parallel-fs-architecture</id>
+    <title>14 | AI训推存储I/O画像与选型：从Lustre、3FS到XSKY商业方案</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/ai-storage-io-profile-and-parallel-fs-architecture"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/ai-storage-io-profile-and-parallel-fs-architecture.md"/>
+    <published>2026-12-01T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">千卡训推面临亿级小文件元数据风暴、TB级检查点突发写阻塞与百GB权重并发拉取难题，传统NAS与通用存储难以招架。量化拆解四类I/O画像，对比Lustre与3FS开源架构，并深入解析XSKY星飞等商业全栈存储架构与选型边界。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="AI Infra"/>
+    <category term="存储I/O画像"/>
+    <category term="并行文件系统"/>
+    <category term="Lustre"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/software-platform-stack-and-full-stack-synergy</id>
+    <title>04 | 千卡智算中心四层软件平台栈与全栈协同机制：从驱动通信、云原生调度到训推与智能体底座</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/software-platform-stack-and-full-stack-synergy"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/software-platform-stack-and-full-stack-synergy.md"/>
+    <published>2026-11-27T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">采购高性能千卡硬件后若缺乏全栈软件协同，集群极易沦为低效孤岛与故障黑洞。围绕驱动通信、云原生拓扑混部调度、企业级训推一体平台及智能体与容错自愈四层软件栈，详解主流架构特点、适用边界与软硬件端到端协同机制。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="AI软件栈"/>
+    <category term="训推一体平台"/>
+    <category term="LLMOps"/>
+    <category term="CUDA运行时"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/ai-accelerator-lineage-and-sxm-vs-pcie-selection</id>
+    <title>06 | 主流智算加速卡谱系与硬件形态选型：GPU/NPU规格对比及SXM与PCIe差异</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/ai-accelerator-lineage-and-sxm-vs-pcie-selection"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/ai-accelerator-lineage-and-sxm-vs-pcie-selection.md"/>
+    <published>2026-11-27T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">面对繁杂的GPU/NPU规格、稀疏算力水分及SXM与PCIe差价，选型偏差极易重创千卡集群TCO。从四大防坑标尺对比国际与国产主流卡，拆解物理形态，并结合训推生态、良率故障成本与出口管制供应风险给出选型边界。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="智算加速卡选型"/>
+    <category term="NVIDIA GPU"/>
+    <category term="国产NPU"/>
+    <category term="H100与H800"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/eight-gpu-server-internal-topology-numa-pcie-nvswitch</id>
+    <title>09 | 八卡服务器内部拓扑详解：SMP/NUMA、PCIe树与NVLink全互联</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/eight-gpu-server-internal-topology-numa-pcie-nvswitch"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/eight-gpu-server-internal-topology-numa-pcie-nvswitch.md"/>
+    <published>2026-11-27T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">单机插满八张高性能显卡并不等于天然拥有八倍算力，跨处理器访存与总线争抢常让大模型训推吞吐惨遭腰斩。从双路处理器非一致内存访问切入，图文拆解高速外设互连树与全互联交换底板架构，并结合拓扑勘察命令排查通信降速隐患。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="八卡智算服务器"/>
+    <category term="主机内部拓扑"/>
+    <category term="SMP对称多处理"/>
+    <category term="UMA统一内存访问"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/gpudirect-zero-copy-p2p-rdma-gds</id>
+    <title>10 | GPUDirect零拷贝通信详解：P2P直通、RDMA显存直通与GDS直通</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/gpudirect-zero-copy-p2p-rdma-gds"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/gpudirect-zero-copy-p2p-rdma-gds.md"/>
+    <published>2026-11-27T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">大模型分布式训推中，哪怕配齐高性能显卡与四百吉高速网卡，经由主机内存多次倒腾的传统路径仍会拖垮吞吐。围绕零拷贝核心思想，深入拆解机内卡间点对点直通、跨机网卡显存直通与全闪存储显存直通三大架构的原理与落地前提。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="GPUDirect"/>
+    <category term="零拷贝通信"/>
+    <category term="Zero Copy"/>
+    <category term="Bounce Buffer"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster-knowledge-graph</id>
+    <title>AI Infra千卡集群实战：从底层智算集群到云原生训推平台建设</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster-knowledge-graph"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster-knowledge-graph.md"/>
+    <published>2026-11-27T00:00:00+08:00</published>
+    <updated>2026-12-15T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">从AI演进与算力依赖成因出发，按最佳学习颗粒度拆解单卡单机与GPUDirect/NCCL基石、RDMA高速组网与并行存储、云原生池化切分与拓扑混部调度、训推一体平台分层建设、全栈监控容错自愈及智能体基础设施工程应用。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="千卡集群"/>
+    <category term="智算集群"/>
+    <category term="AI Infra"/>
+    <category term="AI基础设施"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/ai-hardware-cmdb-and-node-pool-lifecycle-platform</id>
+    <title>43 | 智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/ai-hardware-cmdb-and-node-pool-lifecycle-platform"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/ai-hardware-cmdb-and-node-pool-lifecycle-platform.md"/>
+    <published>2026-12-09T00:00:00+08:00</published>
+    <updated>2026-12-14T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">手工维护设备表格易致叶脊线缆与集群拓扑漂移，带病返修机直入生产池及手工改标切卡更会炸毁千卡长训并令折旧成本失准。拆解智算CMDB五级台账与拓扑自动对账、节点七态RMA闭环、三池与切卡原子编排及参考实现。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="平台建设"/>
+    <category term="智算CMDB"/>
+    <category term="硬件资产管理"/>
+    <category term="算力资源池管控"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/compute-infrastructure-and-node-pool-platform</id>
+    <title>5.2 智算底座纳管与算力资源池平台建设</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/compute-infrastructure-and-node-pool-platform"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/compute-infrastructure-and-node-pool-platform.md"/>
+    <published>2026-12-09T00:00:00+08:00</published>
+    <updated>2026-12-14T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">物理集群就绪后，若控制面紧耦合单池、穿透轮询底座或手工维护硬件表格，极易引发APIServer雪崩、跨网失联、拓扑漂移与返修机带病入池。串联多集群解耦选型、瘦身Informer状态同步、双通道反向隧道与智算CMDB节点池建设。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="平台建设"/>
+    <category term="智算基础设施平台"/>
+    <category term="算力资源池管控"/>
+    <category term="多集群架构选型"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/ai-finops-and-cost-governance</id>
+    <title>5.8 智算FinOps成本与效能运营平台建设</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/ai-finops-and-cost-governance"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/ai-finops-and-cost-governance.md"/>
+    <published>2026-12-09T00:00:00+08:00</published>
+    <updated>2026-12-14T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">千卡智算集群硬件折旧与电费高昂，若将硬件物理台账同成本运营混淆或缺乏穿透归因，算力与存储极易沦为大锅饭黑盒。围绕横向FinOps运营平台建设，汇聚四路计量事实打通卡时账本、低效治理与百万Token成本核算。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="平台建设"/>
+    <category term="智算FinOps平台"/>
+    <category term="算力成本运营"/>
+    <category term="物理硬件台账边界"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/ai-data-processing-platform-architecture-and-recipe-governance</id>
+    <title>44 | AI数据处理平台架构设计与核心功能建设：开源方案选型、全栈功能矩阵与数据配方编排</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/ai-data-processing-platform-architecture-and-recipe-governance"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/ai-data-processing-platform-architecture-and-recipe-governance.md"/>
+    <published>2026-12-06T00:00:00+08:00</published>
+    <updated>2026-12-14T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">非结构化文档解析失真、跨源语料重复、隐私泄露与私域逻辑难接入易从源头污染训练。剖析数据处理平台建设目标，对比五大环节开源方案并锁定选型基线，拆解四层架构、功能矩阵与三层自定义扩展机制，给出异构分流与资产交接参考实现。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="AI数据处理平台"/>
+    <category term="数据工程架构"/>
+    <category term="开源方案选型"/>
+    <category term="KubeRay"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/distributed-corpus-curation-and-synthetic-distillation-kuberay-data-juicer</id>
+    <title>45 | 大规模语料清洗与合成蒸馏：KubeRay与Data-Juicer异构混跑实践</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/distributed-corpus-curation-and-synthetic-distillation-kuberay-data-juicer"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/distributed-corpus-curation-and-synthetic-distillation-kuberay-data-juicer.md"/>
+    <published>2026-12-06T00:00:00+08:00</published>
+    <updated>2026-12-14T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">整机GPU混跑正则分词与模型打分易致算力空转，单机脚本洗数更频发内存溢出。基于KubeRay与Data-Juicer设计CPU与潮汐GPU异构反压管线、分布式去重与合成蒸馏，并落地自定义UDF算子及Ray Data脚本实践。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="大规模语料清洗"/>
+    <category term="KubeRay实践"/>
+    <category term="Ray Data流式处理"/>
+    <category term="Data-Juicer配方"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/unified-ai-asset-platform-architecture-and-governance</id>
+    <title>46 | 统一AI资产平台架构设计与核心功能建设：多维资产模型、版本血缘与冷热存储治理</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/unified-ai-asset-platform-architecture-and-governance"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/unified-ai-asset-platform-architecture-and-governance.md"/>
+    <published>2026-12-06T00:00:00+08:00</published>
+    <updated>2026-12-14T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">模型权重与语料散落个人目录、可变标签导致实验失溯、清理误删及权重投毒是AI资产治理顽疾。对比主流开源方案并锁定当前选型与理由，拆解统一资产平台四层架构、六大功能模块、三层CAS不可变血缘及安全准入与引用计数GC参考实现。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="统一AI资产平台"/>
+    <category term="资产平台架构设计"/>
+    <category term="开源方案选型"/>
+    <category term="LakeFS"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/data-processing-platform</id>
+    <title>5.3 AI数据处理平台与语料流水线建设</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/data-processing-platform"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/data-processing-platform.md"/>
+    <published>2026-12-06T00:00:00+08:00</published>
+    <updated>2026-12-14T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">原始多模态语料噪声丛生、手写脚本清洗抢占昂贵训练卡及线上坏例回流断链是制约大模型效果的源头瓶颈。围绕AI数据处理平台整体架构、开源选型、功能矩阵及KubeRay异构清洗与合成蒸馏流水线展开平台建设实践。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="平台建设"/>
+    <category term="AI数据处理平台"/>
+    <category term="大模型数据工程"/>
+    <category term="多模态语料清洗"/>
+  </entry>
+  <entry>
+    <id>https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/unified-asset-platform</id>
+    <title>5.4 统一AI资产平台与大制品加速建设</title>
+    <link rel="alternate" type="text/html" href="https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/unified-asset-platform"/>
+    <link rel="alternate" type="text/markdown" href="https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/unified-asset-platform.md"/>
+    <published>2026-12-06T00:00:00+08:00</published>
+    <updated>2026-12-14T00:00:00+08:00</updated>
+    <author><name>John Guo</name><uri>https://johng.cn/aboutme</uri></author>
+    <summary type="text">多租户控制面就绪后，数据集与百GB模型权重散落个人目录、版本血缘断链、训推存储形态冲突与废弃分片堆积成为核心痛点。围绕统一AI资产平台架构治理与底层双轨存储传输加速两篇专章，打通千卡训推静态物料交换闭环。</summary>
+    <category term="AI技术"/>
+    <category term="千卡集群实战"/>
+    <category term="平台建设"/>
+    <category term="统一AI资产平台"/>
+    <category term="AI资产管理"/>
+    <category term="模型制品库"/>
+  </entry>
+</feed>

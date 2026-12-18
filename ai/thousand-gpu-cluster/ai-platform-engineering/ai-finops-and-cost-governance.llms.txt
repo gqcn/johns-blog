@@ -1,0 +1,21 @@
+# John's Blog — 5.8 智算FinOps成本与效能运营平台建设
+
+> 千卡智算集群硬件折旧与电费高昂，若将硬件物理台账同成本运营混淆或缺乏穿透归因，算力与存储极易沦为大锅饭黑盒。围绕横向FinOps运营平台建设，汇聚四路计量事实打通卡时账本、低效治理与百万Token成本核算。
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 技术专栏 / AI Infra千卡集群实战 / 五、平台建设：训推一体平台架构设计与工程实现 / 5.8 智算FinOps成本与效能运营平台建设
+- 栏目主页：https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/ai-finops-and-cost-governance
+- 栏目导读 (Markdown)：https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering/ai-finops-and-cost-governance.md
+- 收录文章：1 篇（总计约 5,524 tokens，最近更新：2026-12-15）
+- 上级栏目索引：[五、平台建设：训推一体平台架构设计与工程实现](https://johng.cn/ai/thousand-gpu-cluster/ai-platform-engineering.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[专栏：AI Infra 千卡集群实战](https://johng.cn/llms/thousand-gpu-cluster.txt)（93 篇，2.48 MB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+- [68 | 智算FinOps成本与运营平台建设：卡时计量、低效治理与百万Token核算](https://johng.cn/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting.md)（更新：2026-12-15，约 5,524 tokens）
+  - 摘要：千卡智算集群折旧与电费高昂，若混淆硬件物理台账与财务运营或缺乏Token穿透归因，昂贵算力极易沦为大锅饭黑盒。厘清FinOps横向边界，设计时间桶多池卡时与存储账本、低效治理报表及单百万Token成本核算实现。
+  - 核心章节：算力大锅饭痛点与横向运营边界 | 多池卡时计量与低效治理设计 | 单百万Token真实成本穿透核算 | 时间桶计量与成本归因参考实现 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 智算FinOps, 算力成本运营, 卡时计量账本, 时间桶游标推进, vGPU折算计费, 潮汐折扣费率, 闲置算力治理

@@ -1,0 +1,48 @@
+# John's Blog — AI 模型开发
+
+> 涵盖 JupyterHub、VSCode 远程交互式模型开发环境搭建与多租户实践
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 模型开发
+- 收录文章：7 篇（总计约 32,790 tokens，最近更新：2026-10-16）
+- 上级栏目索引：[AI技术](https://johng.cn/ai.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[大模型训练微调与模型开发](https://johng.cn/llms/ai-training.txt)（41 篇，1.17 MB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+### Jupyter
+
+- [Jupyter基本介绍与使用](https://johng.cn/ai/jupyter-intro-usage.md)（更新：2025-10-15，约 3,083 tokens）
+  - 摘要：深入介绍Jupyter交互式计算平台，包括核心概念、应用场景、使用Docker快速部署JupyterLab、以及在Kubernetes上部署单用户和多用户JupyterHub环境的完整指南。
+  - 核心章节：什么是Jupyter？ | 使用Docker运行JupyterLab | 在Kubernetes上部署JupyterLab | 参考资料
+  - 关键词：Jupyter, JupyterLab, Jupyter Notebook, 计算型笔记本, 交互式计算, 数据科学, 机器学习, IPython
+- [Jupyter扩展镜像与工具](https://johng.cn/ai/jupyter-prebuild-docker-install-extra-tools.md)（更新：2026-01-12，约 2,210 tokens）
+  - 摘要：详细介绍如何构建自定义Jupyter Docker镜像和在Notebook中安装AI/ML工具包，涵盖深度学习框架（PyTorch、TensorFlow）、数据处理工具、NLP和CV库、实验跟踪工具等的安装与配置，以及如何创建和管理conda环境。
+  - 核心章节：扩展Jupyter镜像 | 在Notebook中安装工具包 | 参考资料
+  - 关键词：Jupyter镜像扩展, Docker镜像构建, AI开发环境, 机器学习工具包, PyTorch, TensorFlow, JupyterLab扩展, pip安装
+- [Jupyter使用案例](https://johng.cn/ai/jupyter-case.md)（更新：2026-10-16，约 808 tokens）
+  - 摘要：详细介绍在Kubernetes环境中部署多用户JupyterLab的实践案例。通过NFS共享存储配置PV/PVC，使用InitContainer动态读取用户UID/GID实现权限隔离，确保每个用户的JupyterLab实例只能访问自己的数据目录。涵盖完整的Pod配置、安全上下文设置、存储挂载和访问方式，适用于企业级多租户JupyterLab部署场景。
+  - 核心章节：背景描述 | 配置示例
+  - 关键词：Jupyter, JupyterLab, Kubernetes, NFS存储, Pod配置, 用户权限管理, UID/GID, InitContainer
+- [Jupyter Server配置](https://johng.cn/ai/jupyter-server-configuration.md)（更新：2025-10-12，约 19,124 tokens）
+  - 摘要：Jupyter Server是Jupyter生态系统的核心后端服务，提供RESTful API和WebSocket接口。本文详细介绍Jupyter Server的完整配置体系，包括网络配置（IP地址、端口、远程访问）、认证与安全配置（Token、密码、XSRF防护）、SSL/TLS加密通信、目录与文件管理、内核生命周期管理、会话管理、日志系统、WebSocket通信、性能与限流控制、界面行为设置以及Gateway远程内核配置等核心功能模块，并提供默认配置文件的完整说明，帮助开发者和运维人员全面掌握Jupyter Server的配置方法和最佳实践。
+  - 核心章节：核心配置选项 | 默认配置文件
+  - 关键词：Jupyter Server, 配置选项, 网络配置, 认证安全, SSL配置, 内核管理, 会话管理, 日志配置
+
+### Jupyter / JupyterHub
+
+- [JupyterHub基本介绍](https://johng.cn/ai/jupyterhub-intro.md)（更新：2025-10-17，约 5,420 tokens）
+  - 摘要：全面深入介绍JupyterHub的核心概念、系统架构、解决的问题以及各个核心组件（Hub、Proxy、Singleuser Server、User Scheduler、Autohttps）的详细作用和技术实现
+  - 核心章节：什么是JupyterHub | JupyterHub解决的问题 | JupyterHub系统架构 | JupyterHub的核心组件 | 组件之间的协作流程 | 简要总结 等
+  - 关键词：JupyterHub, Kubernetes, 多用户, Jupyter Notebook, 容器化, 云原生, 微服务架构, Hub组件
+- [JupyterHub安装部署](https://johng.cn/ai/jupyterhub-deployment.md)（更新：2025-10-22，约 476 tokens）
+  - 摘要：在Kubernetes集群上使用Helm部署JupyterHub的完整步骤指南，包括前置条件检查、Helm仓库配置、安装流程、部署验证、访问方法和卸载操作，适用于多用户Jupyter环境的生产级部署。
+  - 核心章节：前置条件 | 部署JupyterHub | 参考资料
+  - 关键词：JupyterHub安装, Kubernetes部署, Helm安装, 多用户Jupyter, 集群部署, 容器编排, 持久化存储, 服务暴露
+- [JupyterHub配置管理](https://johng.cn/ai/jupyterhub-configuration.md)（更新：2025-10-28，约 1,669 tokens）
+  - 摘要：JupyterHub生产环境完整配置指南，包括认证配置（OAuth、LDAP等）、资源限制、存储管理、用户环境配置、GPU支持、Ingress配置、自动清理策略和多资源环境选项等，提供可直接使用的配置示例。
+  - 核心章节：完整的配置示例 | 常用配置项说明 | 应用配置更新 | 配置验证 | 参考资料
+  - 关键词：JupyterHub配置, Helm配置, values.yaml, 认证配置, OAuth认证, LDAP认证, 资源限制, 存储配置

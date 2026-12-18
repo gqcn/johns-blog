@@ -1,0 +1,78 @@
+# John's Blog — 数据库与中间件
+
+> 详细介绍数据库与中间件相关的技术知识，包括数据库设计、数据库优化、数据库管理、中间件原理、缓存系统、分布式存储等内容
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：数据库与中间件
+- 栏目主页：https://johng.cn/database-and-middleware
+- 收录文章：13 篇（总计约 25,130 tokens，最近更新：2024-09-14）
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[工程架构、开发语言、数据库与网络](https://johng.cn/llms/engineering.txt)（44 篇，422 KB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+### 本栏目直属文章
+
+- [数据库三大范式与反三范式](https://johng.cn/database-and-middleware/database-normalization.md)（更新：2023-09-21，约 749 tokens）
+  - 摘要：详细介绍数据库三大范式的概念、原则和应用，以及反三范式在实际场景中的优化策略
+  - 核心章节：基本介绍 | 简要回答 | 辅助理解 | 参考资料
+  - 关键词：数据库, 三大范式, 反三范式, 数据库设计, 数据冗余, 数据完整性, 数据库优化
+
+### MySQL
+
+- [MySQL InnoDB存储引擎对MVCC的实现](https://johng.cn/database-and-middleware/mysql-innodb-mvcc.md)（更新：2023-07-11，约 1,064 tokens）
+  - 摘要：深入解析 MySQL InnoDB 存储引擎中 MVCC（多版本并发控制）的实现原理和机制
+  - 核心章节：多版本并发控制（MVCC） | InnoDB 对 MVCC 的实现 | 参考资料
+  - 关键词：MySQL, InnoDB, MVCC, 多版本并发控制, 事务隔离, 数据库引擎, 并发控制
+- [MySQL事务并发控制和隔离级别](https://johng.cn/database-and-middleware/mysql-transaction-isolation.md)（更新：2024-08-30，约 1,426 tokens）
+  - 摘要：详细介绍 MySQL 事务的并发控制机制和不同隔离级别的特性及应用场景
+  - 核心章节：并发事务带来了哪些问题? | 不可重复读和幻读的区别？ | 并发事务的控制方式有哪些？ | 事务的隔离级别有哪些？ | MySQL 的隔离级别是基于锁实现的吗？ | 参考资料
+  - 关键词：MySQL, 事务, 并发控制, 隔离级别, ACID, 数据一致性, 事务管理
+- [MySQL锁机制](https://johng.cn/database-and-middleware/mysql-lock-mechanism.md)（更新：2023-07-23，约 1,175 tokens）
+  - 摘要：深入分析 MySQL 数据库中的各种锁机制，包括表锁、行锁的实现原理和使用场景
+  - 核心章节：表级锁和行级锁了解吗？有什么区别？ | 行级锁的使用有什么注意事项？ | InnoDB 有哪几类行锁？ | 共享锁和排他锁呢？ | 意向锁有什么作用？ | 参考资料
+  - 关键词：MySQL, 锁机制, 表锁, 行锁, 共享锁, 排他锁, 死锁, 并发控制
+- [常见MySQL索引失效场景](https://johng.cn/database-and-middleware/mysql-index-failure-scenarios.md)（更新：2024-07-11，约 4,897 tokens）
+  - 摘要：详细分析 MySQL 中常见的索引失效场景及其解决方案，帮助开发者优化数据库查询性能
+  - 核心章节：背景 | 数据库及索引准备 | 常见MySQL索引失效场景 | 参考资料
+  - 关键词：MySQL, 索引, 索引失效, 性能优化, 查询优化, 数据库调优, SQL优化
+- [浅谈 MySQL binlog 主从同步](https://johng.cn/database-and-middleware/mysql-binlog-replication.md)（更新：2024-01-09，约 2,049 tokens）
+  - 摘要：深入讲解 MySQL binlog 主从同步的原理、配置方法和常见问题处理
+  - 核心章节：binlog 的基础知识 | 主从同步的基础流程 | 主从延迟问题 | 延伸 | 参考资料
+  - 关键词：MySQL, binlog, 主从同步, 数据复制, 高可用, 数据同步, 主从架构
+
+### Redis
+
+- [Redis 为什么用跳表实现有序集合](https://johng.cn/database-and-middleware/redis-skiplist-sorted-set.md)（更新：2024-01-23，约 1,107 tokens）
+  - 摘要：深入分析 Redis 选择跳表实现有序集合的原因，以及跳表在性能和实现上的优势
+  - 核心章节：平衡树 vs 跳表 | 红黑树 vs 跳表 | B+树 vs 跳表 | Redis 作者给出的理由 | 参考链接
+  - 关键词：Redis, 跳表, 有序集合, 数据结构, 性能优化, Sorted Set, 时间复杂度
+- [Redis哨兵机制](https://johng.cn/database-and-middleware/redis-sentinel.md)（更新：2024-09-08，约 4,859 tokens）
+  - 摘要：详细介绍 Redis Sentinel 哨兵机制的工作原理、配置方法和高可用性保障
+  - 核心章节：为什么要有哨兵机制？ | 哨兵机制是如何工作的？ | 如何判断主节点真的故障了？ | 由哪个哨兵进行主从故障转移？ | 主从故障转移的过程是怎样的？ | 哨兵集群是如何组成的？ 等
+  - 关键词：Redis, 哨兵, Sentinel, 高可用, 主从复制, 故障转移, 集群管理
+- [Redis缓存常见问题](https://johng.cn/database-and-middleware/redis-cache-issues.md)（更新：2024-09-14，约 2,183 tokens）
+  - 摘要：探讨 Redis 缓存使用中的常见问题及其解决方案，包括缓存穿透、击穿、雪崩等问题的分析和处理
+  - 核心章节：缓存穿透 | 缓存击穿 | 缓存雪崩 | 如何保证缓存和数据库数据的一致性？ | 参考资料
+  - 关键词：Redis, 缓存, 缓存穿透, 缓存击穿, 缓存雪崩, 性能优化, 问题排查
+- [Redis Stream简介](https://johng.cn/database-and-middleware/redis-stream.md)（更新：2023-07-30，约 943 tokens）
+  - 摘要：介绍 Redis Stream 的基本概念、特性和使用场景，探讨其在消息队列和实时数据处理中的应用
+  - 核心章节：Stream 概述 | Stream基本结构 | 参考资料
+  - 关键词：Redis, Stream, 消息队列, 实时数据, 消息持久化, 消息订阅, 流处理
+
+### Etcd
+
+- [etcd脑裂处理办法](https://johng.cn/database-and-middleware/etcd-split-brain-handling.md)（更新：2023-09-28，约 738 tokens）
+  - 摘要：详细介绍etcd集群中脑裂现象的原因、预防措施和处理方法，包括网络分区、节点失联等场景的解决方案
+  - 核心章节：原因 | 处理方法 | 参考资料
+  - 关键词：etcd, 脑裂, split-brain, 集群管理, 故障处理, 高可用, 数据一致性, 网络分区
+- [etcd读请求执行流程分析](https://johng.cn/database-and-middleware/etcd-read-request-flow.md)（更新：2023-12-26，约 2,125 tokens）
+  - 摘要：深入分析etcd读请求的执行流程，包括请求处理、数据读取和响应过程的详细解析
+  - 核心章节：概述 | 读请求流程 | FAQ | 小结 | 参考资料：
+  - 关键词：etcd, 读请求, 执行流程, 源码分析, 性能优化, 分布式存储, 系统架构
+- [分布式系统的Raft算法](https://johng.cn/database-and-middleware/distributed-system-raft.md)（更新：2023-08-18，约 1,815 tokens）
+  - 摘要：深入探讨分布式系统中Raft算法的原理、实现机制和应用场景，包括领导者选举、日志复制等核心特性
+  - 核心章节：基本介绍 | Leader 选举过程 | Leader 节点对一致性的影响 | 总结
+  - 关键词：Raft, 分布式系统, 一致性算法, 共识协议, Leader选举, 日志复制, 分布式存储

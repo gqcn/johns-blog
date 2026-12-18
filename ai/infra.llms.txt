@@ -1,0 +1,155 @@
+# John's Blog — AI 基础架构
+
+> 涵盖 RDMA/IB/RoCE 高速网络、NVIDIA GPU/CUDA/NCCL、算力调度与 GPU 虚拟化切分（vGPU / HAMi / MPS / MIG）
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 基础架构
+- 收录文章：31 篇（总计约 146,261 tokens，最近更新：2026-12-02）
+- 上级栏目索引：[AI技术](https://johng.cn/ai.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[AI 基础架构、推理服务与可观测性](https://johng.cn/llms/ai-infra.txt)（44 篇，1.10 MB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+### 本栏目直属文章
+
+- [LLMOps介绍](https://johng.cn/ai/what-is-llmops-mlops.md)（更新：2025-12-19，约 3,637 tokens）
+  - 摘要：全面介绍LLMOps技术体系，包括LLMOps的背景与定义、与MLOps的核心区别、关键功能特性、与DevOps的融合实践以及未来发展趋势，为构建企业级AI大模型开发运维平台提供技术指导
+  - 核心章节：LLMOps概述 | LLMOps与MLOps的区别 | LLMOps功能特性 | LLMOps未来发展方向 | 总结
+  - 关键词：LLMOps, MLOps, 大语言模型, LLM, AI运维, 模型训练, 模型推理, Prompt工程
+- [常见智算加速卡汇总](https://johng.cn/ai/common-acceleration-cards.md)（更新：2026-01-29，约 1,926 tokens）
+  - 摘要：全面汇总NVIDIA、华为昇腾、寒武纪、海光等主流智算加速卡的技术规格、性能参数和市场价格，为AI基础设施建设提供参考依据。
+  - 核心章节：背景 | 常见智算加速卡 | 参考资料
+  - 关键词：GPU, 智算加速卡, NVIDIA, 华为昇腾, 寒武纪, 海光DCU, 百度昆仑, AI芯片
+- [AI基础架构中常见业务场景痛点](https://johng.cn/ai/ai-training-inference-scenarios.md)（更新：2026-01-07，约 3,138 tokens）
+  - 摘要：梳理AI模型训练推理中的常见业务场景，包括资源批量调度、碎片化处理、多租户隔离、弹性资源管理、优先级调度、异构资源调度、训推动态平衡、分布式通信优化、成本分析和容错恢复等核心问题及解决方案
+  - 核心章节：资源批量调度 | 资源碎片化问题 | 多租户资源隔离 | 多租户弹性资源 | 优先级与抢占调度 | 多芯及异构资源调度 等
+  - 关键词：AI模型训练, 推理调度, 分布式训练, GPU调度, 资源管理, 批量调度, Gang Scheduling, 资源碎片化
+- [CPU&GPU架构差异及AI场景中的应用](https://johng.cn/ai/cpu-gpu.md)（更新：2025-01-04，约 2,731 tokens）
+  - 摘要：深入解析CPU和GPU在架构设计上的本质区别，阐述为什么AI模型训练和推理需要大量使用GPU而非CPU。从缓存结构、控制单元、运算核心三个维度对比两者设计理念：CPU追求低延迟和复杂逻辑处理，GPU追求高吞吐量和大规模数据并行。详解异构计算模式下CPU与GPU的协同工作机制，为理解AI基础设施提供硬件架构基础。
+  - 核心章节：为什么AI更需要GPU而不是CPU？ | CPU与GPU的架构设计差异 | 异构计算：CPU与GPU的协同 | 总结
+  - 关键词：CPU, GPU, CPU架构, GPU架构, 并行计算, AI训练, 深度学习, 神经网络训练
+
+### RDMA
+
+- [RDMA技术架构深度解析](https://johng.cn/ai/rdma-brief.md)（更新：2025-02-19，约 4,872 tokens）
+  - 摘要：全面深入地介绍RDMA（Remote Direct Memory Access）技术原理、架构实现和应用场景。详细解析InfiniBand、RoCE、iWARP三种主要RDMA实现方案，探讨CPU Offload、Kernel Bypass、Zero Copy等关键特性如何实现超低延迟和高带宽的网络通信，广泛应用于高性能计算、深度学习训练和数据中心网络优化
+  - 核心章节：技术背景 | TCP Offloading Engine | RDMA(Remote Direct Memroy Access) | 参考资料
+  - 关键词：RDMA, Remote Direct Memory Access, DMA, Direct Memory Access, 网络通信, 网络优化, 网络性能, 网络传输
+- [RDMA: InfiniBand vs RoCE](https://johng.cn/ai/rdma-infiniband-vs-roce.md)（更新：2025-03-12，约 2,282 tokens）
+  - 摘要：深入对比InfiniBand与RoCE v2两种主流RDMA网络解决方案的技术特性、性能表现和应用场景。详细解析InfiniBand的子网管理器机制、信用流控、自适应路由等核心特性，以及RoCE v2基于以太网的分布式架构、PFC/ECN流控配置。对比两者在业务性能、扩展规模、运维管理和成本方面的差异，为AI训练集群和数据中心网络选型提供决策参考
+  - 核心章节：InfiniBand网络简介 | InfiniBand网络解决方案特性 | RoCE v2网络技术概述 | ROCE v2网络技术特性解析 | InfiniBand vs. RoCE v2 | 总结 等
+  - 关键词：InfiniBand, RoCE, RoCE v2, RDMA网络, 高性能网络对比, 子网管理器, SM, 无损网络
+- [RDMA硬件管理及网络拓扑信息查看](https://johng.cn/ai/rdma-hardware-topology.md)（更新：2026-01-29，约 5,211 tokens）
+  - 摘要：全面介绍RDMA硬件管理和网络拓扑信息查看方法，详细讲解ibv_devinfo、ibnetdiscover、lldpctl等关键管理工具的使用。涵盖InfiniBand和RoCE两种RDMA实现方案的PCI设备识别、NFD标签、RDMA设备信息获取以及网络拓扑发现，为RDMA网络运维和故障诊断提供实用指南
+  - 核心章节：常用工具 | InfiniBand | RoCE
+  - 关键词：RDMA, 硬件管理, 网络拓扑, InfiniBand, RoCE, ibv_devinfo, ibnetdiscover, lldpctl
+- [云原生 Kubernetes 大模型训练集群 CNI 组件选型调研](https://johng.cn/ai/k8s-cni-selection-for-llm-training.md)（更新：2026-12-02，约 8,607 tokens）
+  - 摘要：本文围绕 Kubernetes 大模型训练集群的网络选型，介绍 CNI 规范和常见网络插件，分析 Overlay 封装开销、RDMA 设备接入、多网络隔离和 QoS 等问题，并对比基础 CNI、Multus、SR-IOV、RDMA 设备插件、NVIDIA Network Operator 以及云厂商高性能网络方案的职责和适用场景。
+  - 核心章节：CNI 是什么 | 基础 Pod 网络在大模型训练中的挑战 | 业界高性能训练网络与 Kubernetes 集成实践 | 技术方案对比与选型建议 | 总结 | 参考资料
+  - 关键词：CNI, 容器网络接口, Kubernetes, 大模型训练, 网络插件, Flannel, Calico, Cilium
+- [云原生Kubernetes训练集群Multus、SR-IOV与RDMA技术方案](https://johng.cn/ai/kubernetes-multus-sriov-rdma-training-network.md)（更新：2026-10-09，约 6,791 tokens）
+  - 摘要：本文面向云原生大模型训练集群的网络技术选型，介绍Multus、SR-IOV、RDMA与GPUDirect RDMA的基本概念，分析多节点分布式训练中的集合通信、网络争用和硬件调度问题，说明各组件如何协作形成独立的高速训练网络，并给出组件安装、关键配置、验证方法以及独占VF与共享HCA方案对比，帮助技术人员判断是否需要采用该方案。
+  - 核心章节：基本概念 | 大模型训练中的常见网络问题 | 技术方案如何解决问题 | 核心组件工作原理 | 分布式训练示例 | 独占VF与共享HCA方案对比 等
+  - 关键词：Multus, SR-IOV, RDMA, RDMA CNI, RDMA Shared Device Plugin, SR-IOV CNI, SR-IOV Network Device Plugin, NetworkAttachmentDefinition
+- [云原生集群下Pod间RDMA通信实现指南：从底层原理到IB与RoCE落地实践](https://johng.cn/ai/cloud-native-k8s-pod-rdma-ib-roce-guide.md)（更新：2026-11-29，约 18,200 tokens）
+  - 摘要：大模型分布式训练与推理迁移至云原生集群时，默认容器网络与设备安全隔离会导致工作负载无法直通高速网卡而退化为低效套接字通信。深入剖析双通道通信机制、内核与用户态驱动协同、多网卡插件与四大架构方案、两类协议配置差异及容器运行时调优实践。
+  - 核心章节：前言 | 前置基石：RDMA双通道模型与容器化困局 | 驱动与内核底座：打通跨容器边界的软硬件协同 | 网络与设备插件层：Pod间RDMA四大架构 | 协议差异：RoCEv2与IB的Pod通信机制 | 运行时与节点调优：内存锁页、CDI与拓扑亲和 等
+  - 关键词：RDMA, Kubernetes, K8S, Pod通信, InfiniBand, RoCE, RoCEv2, Multus CNI
+
+### NVIDIA
+
+- [NFD&GFD](https://johng.cn/ai/nfd-gfd.md)（更新：2025-02-26，约 7,439 tokens）
+  - 摘要：本文详细介绍Kubernetes中的Node Feature Discovery (NFD)和GPU Feature Discovery (GFD)技术，包括其基本概念、背景、作用、实现原理及支持的标签列表，帮助用户更好地理解和使用这些技术进行高效的资源调度。
+  - 核心章节：Node Feature Discovery (NFD) | GPU Feature Discovery (GFD) | NFD与GFD的协同工作 | 参考资料
+  - 关键词：NFD, GFD, Node Feature Discovery, GPU Feature Discovery, Kubernetes, NVIDIA, 节点特性发现, GPU特性发现
+- [GPU Operator](https://johng.cn/ai/gpu-operator.md)（更新：2026-07-30，约 3,000 tokens）
+  - 摘要：本文详细介绍NVIDIA GPU Operator的主要作用、组件构成、与GPU DevicePlugin的区别、Kubernetes兼容性以及部署方法，帮助用户在Kubernetes环境中更轻松地管理GPU资源。
+  - 核心章节：GPU Operator的主要作用 | GPU Operator与GPU DevicePlugin的区别 | GPU Operator的工作流程 | GPU Operator包含的组件 | GPU Operator与Kubernetes版本的兼容性 | GPU Operator的部署方式 等
+  - 关键词：GPU Operator, NVIDIA, Kubernetes, 容器化, GPU管理, 云原生, 设备插件, 驱动管理
+- [GPU Direct通信技术](https://johng.cn/ai/gpu-direct.md)（更新：2026-11-30，约 5,357 tokens）
+  - 摘要：全面解析NVIDIA GPU Direct通信技术体系，包括GPU Direct Storage（存储直连）、GPU Direct P2P（GPU间点对点通信）、GPU Direct RDMA（远程直接内存访问）三大核心技术。深入讲解NVLink高速互联和NVSwitch全互联交换架构，阐述如何通过绕过CPU实现GPU与存储、网络、GPU间的直接数据传输，显著降低延迟、提升带宽，为大规模AI训练和高性能计算提供关键的通信加速能力。
+  - 核心章节：GPU Direct技术概述 | GPU Direct Storage（存储直连） | GPU Direct P2P（点对点通信） | GPUDirect RDMA（远程直接内存访问） | GPUDirect Async（GPU直控异步通信） | NVLink（高速GPU互联） 等
+  - 关键词：GPU Direct, GPUDirect, GPU Direct Storage, GPU Direct P2P, GPU Direct RDMA, NVLink, NVSwitch, GPU通信
+- [GPU PCIe版和SXM版的区别](https://johng.cn/ai/gpu-pcie-vs-sxm.md)（更新：2024-11-25，约 1,146 tokens）
+  - 摘要：详细介绍NVIDIA GPU的PCIe版和SXM版的区别，包括架构特点、互联方式、性能对比和应用场景，帮助理解如何根据不同的AI工作负载选择合适的GPU版本。
+  - 核心章节：术语说明 | SXM版GPU | PCIe版GPU | 应用场景 | 参考资料
+  - 关键词：GPU, PCIe, SXM, NVLink, NVSwitch, DGX, HGX, NVIDIA
+- [GPU环境搭建指南：在裸机、Docker、K8S环境中使用GPU](https://johng.cn/ai/gpu-environment-setup-guide.md)（更新：2024-07-12，约 4,134 tokens）
+  - 摘要：详细介绍如何在裸机、Docker和Kubernetes环境中配置和使用NVIDIA GPU，包括GPU驱动安装、CUDA Toolkit配置、nvidia-container-toolkit部署、K8S device-plugin安装以及GPU监控配置的完整指南
+  - 核心章节：概述 | 裸机环境 | Docker 环境 | K8S 环境 | 小结
+  - 关键词：GPU环境搭建, NVIDIA GPU, GPU Driver, CUDA Toolkit, nvidia-container-toolkit, K8S GPU, device-plugin, Docker GPU
+
+### 算力调度
+
+- [混合调度的亲和性、污点容忍设计思考](https://johng.cn/ai/hybrid-scheduling-affinity-toleration.md)（更新：2025-01-30，约 1,270 tokens）
+  - 摘要：深入探讨AI算力场景下的混合调度设计思路，详细介绍基于Kubernetes的节点标签和污点设计方案，通过节点亲和性和污点容忍机制实现训练、推理、混部场景的智能调度策略，提供完整的Volcano Job和Deployment配置示例
+  - 核心章节：背景 | 思路
+  - 关键词：混合调度, 节点亲和性, 污点容忍, Kubernetes调度, AI算力调度, GPU节点管理, Volcano调度器, 资源池管理
+- [混部调度中如何控制在线服务的缩容逻辑](https://johng.cn/ai/hybrid-scheduling-scale-down-control.md)（更新：2025-02-11，约 1,985 tokens）
+  - 摘要：深入分析Kubernetes缩容机制的源码实现，详细解读Pod删除排序规则和pod-deletion-cost注解的工作原理。提供手动设置和自动化Controller两种方案，精确控制混部调度场景下在线推理服务的缩容逻辑，优先缩容混部资源池中的Pod，保留推理资源池中的Pod，确保服务稳定性
+  - 核心章节：背景介绍 | 源码分析 | 实现方案 | 参考资料
+  - 关键词：Kubernetes缩容, Pod删除成本, pod-deletion-cost, 混部调度, 资源池管理, ReplicaSet缩容, Deployment缩容, 在线推理服务
+- [CPU亲和性与NUMA亲和性调度](https://johng.cn/ai/cpu-numa-affinity-scheduling.md)（更新：2025-07-14，约 4,753 tokens）
+  - 摘要：深入探讨AI模型开发训练推理场景下的CPU亲和性与NUMA亲和性调度技术，介绍NUMA架构原理、GPU拓扑分析、Docker和Kubernetes环境下的亲和性配置方案，通过实际案例优化AI工作负载的性能表现
+  - 核心章节：引言 | CPU架构简介 | NUMA架构简介 | CPU&NUMA亲和性的重要性 | CPU&NUMA亲和性示例分析 | Docker中的CPU&NUMA亲和性配置 等
+  - 关键词：CPU亲和性, NUMA亲和性, NUMA架构, GPU调度, AI训练, AI推理, 性能优化, Docker亲和性
+- [Docker中的CPU&NUMA亲和性配置](https://johng.cn/ai/cpu-numa-affinity-in-docker.md)（更新：2025-06-24，约 1,429 tokens）
+  - 摘要：深入解析Docker容器中CPU和NUMA亲和性配置的原理与实践。详细说明cpuset-cpus和cpuset-mems参数的区别与配置方法，解释为什么CPU亲和性不等于NUMA内存亲和性，以及如何优化单GPU和多GPU任务的性能。涵盖PCIe通信、DMA传输、跨NUMA节点场景等核心概念，帮助您在GPU训练任务中获得10%-20%的性能提升。
+  - 核心章节：Docker的亲和性参数 | 示例1：单GPU任务 | 示例2：多GPU任务（同NUMA节点） | 示例3：多GPU任务（跨NUMA节点）
+  - 关键词：Docker, CPU亲和性, NUMA, GPU调度, cpuset-cpus, cpuset-mems, PCIe, DMA传输
+- [Kubernetes中CPU&NUMA亲和性配置](https://johng.cn/ai/cpu-numa-affinity-in-kubernetes.md)（更新：2025-06-24，约 29 tokens）
+  - 摘要：深入解析Kubernetes中CPU和NUMA亲和性调度的完整实现方案。详细讲解Topology Manager、CPU Manager、Memory Manager和Device Manager四大核心组件的工作原理、配置方法和协同机制。涵盖kubelet完整配置示例、策略选项详解、NVIDIA GPU设备插件的NUMA感知功能、多种拓扑管理策略对比，以及实际测试案例和故障排查指南。适用于AI训练、推理等对CPU-GPU-内存局部性要求高的工作负载，助力性能优化和资源高效利用。
+  - 关键词：Kubernetes, CPU亲和性, NUMA亲和性, Topology Manager, CPU Manager, Memory Manager, Device Manager, GPU调度
+- [Slurm与K8S在AI训练高网场景下的差异对比](https://johng.cn/ai/slurm-vs-k8s-high-performance-network.md)（更新：2026-06-30，约 7,340 tokens）
+  - 摘要：本文深入对比Slurm与Kubernetes（K8S）在AI大模型训练高性能网络场景下的调度能力差异，重点分析三大核心场景：跨IB交换机的多机多卡网络拓扑感知调度、单节点内CPU&NUMA亲和性调度（GPU与NIC亲和）、以及单节点内基于NVLink/PCIe拓扑的GPU通信优化调度。通过详细对比两种调度系统在各场景下的实现机制、成熟度和配置方式，帮助AI基础设施团队在实际高网环境中做出合理的技术选型决策。
+  - 核心章节：两种调度系统的定位与应用场景 | 场景一：多机多卡网络拓扑调度 | 场景二：单节点CPU&NUMA亲和性调度 | 场景三：单节点内GPU拓扑通信优化调度 | OpenAI的K8S训练实践：规避拓扑调度短板 | 综合对比与选型建议 等
+  - 关键词：Slurm, Kubernetes, K8S, AI训练, 高性能网络, InfiniBand, RDMA, NUMA
+- [网络拓扑感知调度（汇总分享）](https://johng.cn/ai/network-topology-aware-scheduling.md)（更新：2026-02-27，约 5,404 tokens）
+  - 摘要：循序渐进地介绍网络拓扑感知调度的技术背景，从单机场景的GPU Direct技术出发，延伸到多机场景的RDMA技术（对比InfiniBand、RoCE、iWARP三种实现方案），再深入剖析跨交换机通信延迟、带宽损耗等痛点，最终详细讲解如何通过Volcano的network-topology-aware插件实现网络拓扑感知调度，包含HyperNode配置、调度原理及PD分离推理场景的完整实践示例。
+  - 核心章节：背景：从单机到多机的通信挑战 | GPU Direct：单机场景的通信加速 | RDMA：多机场景的高性能通信基石 | 网络拓扑感知调度：多机场景的调度优化 | Volcano网络拓扑感知调度实现 | 参考资料
+  - 关键词：网络拓扑感知调度, Network Topology Aware Scheduling, GPU Direct, RDMA, InfiniBand, RoCE, iWARP, NVLink
+
+### GPU虚拟化 / vGPU
+
+- [vGPU介绍及主流方案对比](https://johng.cn/ai/vgpu-introduction-and-comparison.md)（更新：2025-12-04，约 4,338 tokens）
+  - 摘要：全面介绍vGPU技术原理与核心价值,深入对比NVIDIA MPS、NVIDIA MIG、HAMi等主流GPU虚拟化方案,从隔离性、性能、易用性、兼容性等多维度分析用户态、内核态和硬件层虚拟化方案的优劣,为AI算力资源管理提供技术选型参考。
+  - 核心章节：背景介绍 | 业界主流vGPU方案对比 | HAMi开源项目介绍 | 参考资料
+  - 关键词：vGPU, GPU虚拟化, GPU共享, NVIDIA MPS, NVIDIA MIG, HAMi, 用户态虚拟化, 内核态虚拟化
+- [HAMi vGPU介绍及原理分析](https://johng.cn/ai/vgpu-hami.md)（更新：2025-12-04，约 5,975 tokens）
+  - 摘要：HAMi是CNCF沙箱项目，提供Kubernetes环境下的GPU虚拟化解决方案。通过CUDA API劫持实现硬显存隔离和算力配额管理，支持多GPU厂商，零侵入应用，是目前最成熟的开源vGPU方案之一。
+  - 核心章节：HAMi项目概述 | HAMi的优势与局限 | HAMi版本限制 | HAMi整体架构 | HAMi原理分析 | HAMi配置说明 等
+  - 关键词：HAMi, vGPU, GPU虚拟化, Kubernetes, CUDA API劫持, 显存隔离, GPU共享, CNCF
+- [HAMi With Volcano](https://johng.cn/ai/vgpu-hami-with-volcano.md)（更新：2025-11-26，约 2,611 tokens）
+  - 摘要：深入解析Volcano vGPU的完整执行流程和技术原理，包括deviceshare插件调度机制、Device Plugin资源分配、HAMi Core库注入方式（LD_LIBRARY_PATH vs LD_PRELOAD）、与独立HAMi部署的架构对比，以及Prometheus监控指标详解。基于源码分析，提供完整的组件交互流程图。
+  - 核心章节：Volcano调度器配置 | Volcano vGPU执行流程 | Volcano vGPU与HAMi独立部署的区别 | Volcano vGPU监控指标
+  - 关键词：Volcano vGPU, deviceshare插件, HAMi Core, LD_LIBRARY_PATH注入, GPU调度流程, volcano-vgpu-device-plugin, Prometheus监控, binpack调度
+- [HAMi Volcano安装测试](https://johng.cn/ai/vgpu-hami-test-with-volcano.md)（更新：2026-01-28，约 5,641 tokens）
+  - 摘要：详细介绍Volcano vGPU的完整部署流程，包括volcano-vgpu-device-plugin组件安装、调度器配置、节点标签污点设置、资源名称兼容性配置、实际测试验证和常见问题排查。基于HAMi Core实现GPU硬隔离，支持与NVIDIA Device Plugin资源名称兼容。
+  - 核心章节：准备工作 | 执行部署 | 运行测试 | 监控指标 | 常见问题
+  - 关键词：Volcano vGPU, volcano-vgpu-device-plugin, HAMi Core, GPU共享, deviceshare插件, Kubernetes GPU调度, vGPU部署, 资源名称兼容
+- [HAMi CUDA Driver API](https://johng.cn/ai/vgpu-hami-cuda-driver-api.md)（更新：2025-12-23，约 3,227 tokens）
+  - 摘要：深入解析HAMi Core通过LD_PRELOAD机制劫持的198个CUDA Driver API，涵盖设备管理、显存分配、内核启动、CUDA Graph等15个分类。详细说明20个核心劫持API如何实现显存配额检查和算力限制控制，以及178个透传API的作用。
+  - 核心章节：初始化与设备管理 (18个) | 上下文管理 (23个) | 流管理 (3个) | 显存分配与释放 (18个) | 显存拷贝 (20个) | 显存设置 (12个) 等
+  - 关键词：HAMi Core, CUDA Driver API, API劫持, LD_PRELOAD, 显存配额, 算力限制, GPU虚拟化, CUDA拦截
+
+### GPU虚拟化 / GPU Share
+
+- [GPU Share 常见技术方案](https://johng.cn/ai/gpu-share-solutions.md)（更新：2025-01-07，约 2,496 tokens）
+  - 摘要：详细介绍GPU Share的五种常见技术方案：Single Process、CUDA MPS、Time-slicing、MIG和vGPU，并从隔离性、性能和适用场景等维度进行全面对比分析。
+  - 核心章节：Single Process In CUDA | Time-slicing | Multi-Process with CUDA MPS | MIG (Multi-Instance GPU) | Virtualization with vGPU | 技术方案对比 等
+  - 关键词：GPU Share, CUDA MPS, MIG, vGPU, Time-slicing, GPU虚拟化, GPU共享, NVIDIA GPU
+- [GPU Share MPS&MIG具体操作与注意事项](https://johng.cn/ai/gpu-share-mps-mig.md)（更新：2025-03-23，约 7,318 tokens）
+  - 摘要：详细介绍NVIDIA GPU共享技术MPS和MIG的原理、优缺点、适用场景以及在Kubernetes环境中的具体配置和操作步骤，帮助用户实现GPU资源的高效利用
+  - 核心章节：基本介绍 | MPS拆卡方案 | MIG拆卡方案 | 注意事项 | 总结
+  - 关键词：GPU共享, MPS, MIG, NVIDIA, GPU虚拟化, Kubernetes, GPU Operator, 资源隔离
+- [GPU MIG拆卡后使用docker指定子卡执行](https://johng.cn/ai/gpu-mig-docker-specify-subcard.md)（更新：2025-07-29，约 3,869 tokens）
+  - 摘要：详细介绍NVIDIA GPU通过MIG拆卡后，如何在Docker容器中指定特定MIG子卡执行任务的两种方法：通过docker device参数和NVIDIA_VISIBLE_DEVICES环境变量，支持UUID和索引两种方式
+  - 核心章节：背景介绍 | 解决方案 | 相关问题
+  - 关键词：GPU MIG, MIG拆卡, docker, NVIDIA H200, 子卡指定, NVIDIA_VISIBLE_DEVICES, MIG Manager, GPU虚拟化
+- [GPU MIG拆卡后Pod偶发Pending/Terminating状态阻塞问题排查](https://johng.cn/ai/gpu-mig-pod-pending-terminating-troubleshooting.md)（更新：2026-02-02，约 10,105 tokens）
+  - 摘要：深入分析GPU MIG拆卡后Pod一直处于Pending或Terminating状态的根因，通过kubelet源码分析发现GetPreferredAllocation接口阻塞问题，最终定位到NVIDIA驱动570.158.01版本的nvml初始化BUG，提供完整的故障排查思路和解决方案
+  - 核心章节：背景描述 | 环境信息 | 排查过程 | 解决方案 | 常见问题 | 参考链接
+  - 关键词：GPU MIG, Pod Pending, Pod Terminating, kubelet阻塞, DevicePlugin, GetPreferredAllocation, NVIDIA H20, nvidia-driver

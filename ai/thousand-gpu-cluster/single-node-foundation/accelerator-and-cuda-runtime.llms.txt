@@ -1,0 +1,33 @@
+# John's Blog — 2.1 智算芯片架构与CUDA运行时
+
+> 百核通用处理器算不动大模型、硬件规格表稀疏算力陷阱频发、驱动与运行时版本冲突不断，是单卡落地最高频的三重障碍。循序拆解芯片微架构与屋顶线性能模型、国际与国产加速卡形态选型，以及驱动分层调用链、锁页内存与容器声明式运行基线实践。
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 技术专栏 / AI Infra千卡集群实战 / 二、单机基石：算力芯片、主机拓扑与底层通信栈 / 2.1 智算芯片架构与CUDA运行时
+- 栏目主页：https://johng.cn/ai/thousand-gpu-cluster/single-node-foundation/accelerator-and-cuda-runtime
+- 栏目导读 (Markdown)：https://johng.cn/ai/thousand-gpu-cluster/single-node-foundation/accelerator-and-cuda-runtime.md
+- 收录文章：4 篇（总计约 32,557 tokens，最近更新：2026-12-18）
+- 上级栏目索引：[二、单机基石：算力芯片、主机拓扑与底层通信栈](https://johng.cn/ai/thousand-gpu-cluster/single-node-foundation.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[专栏：AI Infra 千卡集群实战](https://johng.cn/llms/thousand-gpu-cluster.txt)（93 篇，2.48 MB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+- [05 | 为什么AI需要GPU：CPU与GPU差异、芯片微架构与Roofline模型](https://johng.cn/ai/thousand-gpu-cluster/why-ai-needs-gpu-architecture-and-roofline.md)（更新：2026-12-11，约 7,512 tokens）
+  - 摘要：通用服务器配齐百核CPU仍算不动大模型、监控显示GPU利用率100%却算力空转，根源在于对芯片微架构的认知盲区。从算子与矩阵运算特征对比CPU与GPU设计哲学，拆解SM、Tensor Core与存储层级，建立Roofline瓶颈定界方法。
+  - 核心章节：大模型计算为何让通用CPU力不从心 | GPU微架构剖析：SM、Tensor Core与精度演进 | Roofline模型：看穿算力受限与访存受限 | 总结 | 参考资料
+  - 关键词：千卡集群实战, CPU与GPU架构差异, GPU微架构, SIMT, SIMD, 流式多处理器, SM, Warp线程束
+- [06 | 主流智算加速卡谱系与硬件形态选型：GPU/NPU规格对比及SXM与PCIe差异](https://johng.cn/ai/thousand-gpu-cluster/ai-accelerator-lineage-and-sxm-vs-pcie-selection.md)（更新：2026-12-15，约 9,466 tokens）
+  - 摘要：面对繁杂的GPU/NPU规格、稀疏算力水分及SXM与PCIe差价，选型偏差极易重创千卡集群TCO。从四大防坑标尺对比国际与国产主流卡，拆解物理形态，并结合训推生态、良率故障成本与出口管制供应风险给出选型边界。
+  - 核心章节：规格表四把防坑标尺：拒绝纸面陷阱 | 国际主流GPU谱系演进与特供型号全解析 | 国产智算卡NPU与GPGPU两大路线谱系 | 物理形态对比：OAM/SXM模组与PCIe标卡 | 千卡集群选型实战：按负载优化TCO组合 | 总结 等
+  - 关键词：千卡集群实战, 智算加速卡选型, NVIDIA GPU, 国产NPU, H100与H800, H200, H20, L40S
+- [07 | GPU驱动与CUDA运行时原理解析：分层调用链、版本兼容与锁页异步机制](https://johng.cn/ai/thousand-gpu-cluster/gpu-driver-and-cuda-runtime-principles.md)（更新：2026-12-11，约 8,156 tokens）
+  - 摘要：两个CUDA版本号不一致报错、跨代换卡启动崩溃、数据加载卡在PCIe拷贝，是智算平台最高频的软件栈困惑。剥离手写算子细节，深入厘清内核驱动与CUDA双层API五层调用链、算子与核函数边界、多版本与SASS/PTX兼容法则，以及锁页内存与异步Stream的底层加速机制。
+  - 核心章节：PyTorch如何穿透五层栈驱动GPU | Driver与Runtime API对比及版本兼容 | 锁页内存与异步CUDA Stream | 总结 | 参考资料
+  - 关键词：千卡集群实战, GPU驱动, CUDA运行时, nvidia.ko, nvidia-peermem, libcuda.so, libcudart.so, NVML
+- [08 | 智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入](https://johng.cn/ai/thousand-gpu-cluster/gpu-baremetal-baseline-and-container-cdi-practice.md)（更新：2026-12-18，约 7,423 tokens）
+  - 摘要：宿主机装满Toolkit沦为依赖泥潭、凌晨内核自动更新导致整机丢卡、多团队容器CUDA版本打架，是智算节点交付最高频的运维深坑。以Ubuntu 26.04 LTS八卡裸金属服务器为例，完整落地极简开源驱动基线、持久化与五信号巡检、声明式CDI容器注入及GPU Operator选型实践。
+  - 核心章节：节点交付：从依赖泥潭到极简基线 | 裸机驱动交付：自检、开源模块与版本双锁定 | 持久化守护进程与nvidia-smi五信号健康巡检 | 容器化GPU透明注入原理与官方镜像选型 | Ubuntu 26.04容器CDI配置与多版本验证 | 规模化延伸：宿主机预装对比GPU Operator 等
+  - 关键词：千卡集群实战, Ubuntu 26.04 LTS, GPU驱动安装, nvidia-open, 开源内核模块, apt-mark hold, Persistence Mode, nvidia-persistenced
