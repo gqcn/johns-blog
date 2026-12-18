@@ -57,6 +57,8 @@ flowchart LR
 
 ![Volcano HyperNode多级嵌套网络性能域树架构对比传统扁平节点Label方案及叶子与父级选择器三条结构校验红线](<assets/跨机网络拓扑感知调度：叶脊瓶颈、Volcano HyperNode建模与跳数聚拢/image-2.webp>)
 
+### 扁平Label困局与HyperNode架构对比
+
 在云原生拓扑调度组件成熟之前，运维团队常尝试给节点手工打上`topology.kubernetes.io/rack=rack-01`标签，再往作业里塞`podAffinity`（`Pod`间亲和性）规则凑合聚拢。然而在多层胖树或超节点（如`GB200 NVL72`机柜级`NVLink`域叠加多层`IB / RoCE`交换树）面前，传统扁平标签方案很快就会碰壁。
 
 为此，**`Volcano`专门抽象出了原生表达多层物理网络拓扑的标准自定义资源——`HyperNode`（`topology.volcano.sh/v1alpha1`）**。我们将它与传统标签方案及主流云原生生态能力横向对比如下：

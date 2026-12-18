@@ -88,6 +88,8 @@ flowchart TB
 
 ![中心调度器拓扑失明引发TopologyAffinityError准入风暴机理、NRT与Volcano Numatopo双生态前置过滤及单机算力搁浅防护体系](<assets/单机GPU与NUMA亲和调度：Kubelet协同、带宽实测与拓扑失明治理/image-3.webp>)
 
+### GPU NUMA对齐的四大隐形深坑
+
 开启节点侧`Topology Manager (restricted)`与`Memory Manager (Static)`后，紧接着就会撞上分布式调度中最臭名昭著的控制面陷阱——**中心调度器“拓扑失明”引发的`TopologyAffinityError`准入风暴**，以及另外三类单机容量深坑：
 
 | `GPU NUMA`深坑维度 | 触发根因与线上故障还原 | 业务与集群控制面代价 | 生产闭环治理对策 |

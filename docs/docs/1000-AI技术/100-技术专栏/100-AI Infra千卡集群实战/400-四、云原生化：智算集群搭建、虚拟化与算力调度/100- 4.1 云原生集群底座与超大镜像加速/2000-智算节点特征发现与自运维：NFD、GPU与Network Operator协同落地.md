@@ -46,8 +46,6 @@ last_update:
 
 要让两个`Operator`精准知道“哪台机器插了`GPU`、哪台机器插了`RDMA`网卡、哪台机器只是纯`CPU`节点”，首先需要给集群装上一台全天候自动扫描硬件底牌的雷达——**节点特性发现（`Node Feature Discovery, NFD`）**与**`GPU`特性发现（`GPU Feature Discovery, GFD`）**。
 
-### PCI总线扫描与双层标签分工逻辑
-
 `NFD`由运行在每个节点上的`NFD-Worker`守护进程与中心`NFD-Master`协同工作。节点一入群，`NFD-Worker`无需依赖任何显卡或网卡专有驱动，直接读取`Linux /sys/bus/pci/devices`硬件总线寄存器即可完成底层硬件识别：
 
 - **识别`NVIDIA GPU`**：匹配`PCI`厂商代码**`0x10de`**，自动为节点打上`feature.node.kubernetes.io/pci-10de.present=true`；

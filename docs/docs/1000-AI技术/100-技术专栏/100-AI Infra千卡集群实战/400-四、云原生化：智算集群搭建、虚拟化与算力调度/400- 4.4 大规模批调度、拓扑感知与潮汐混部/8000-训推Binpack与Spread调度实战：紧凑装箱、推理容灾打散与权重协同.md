@@ -104,6 +104,8 @@ flowchart LR
 
 > **共池全局打分冲突**：为了让在线推理服务在日间洪峰扩容时能通过`Volcano Queue`在`hybrid`混部池直接触发`reclaim`回收离线借卡任务，在线`Deployment`与离线`Volcano Job`必须共用`schedulerName: volcano`。然而，**`Volcano`的`binpack`插件属于实例级全局打分器**——一旦配了高权重的`binpack`，它默认会对途经的在线推理`Pod`同样打出高装箱分，直接压倒`nodeorder`默认的空闲打散分（`leastrequested`），把同一个在线服务的多个副本错误地往同一台半满机器上硬塞！
 
+### 双路线破局与统一调度器协同机理
+
 生产环境按资源池耦合关系，提供两套成熟的破局方案：
 
 1. **纯独立稳态推理池（无跨池`Reclaim`诉求）**：若某批推理服务完全驻留在独立`inference`池，直接保持默认的`schedulerName: default-scheduler`，开箱即享原生`kube-scheduler`内置的`LeastAllocated`空闲优先打分与`PodTopologySpread`均衡能力。

@@ -70,6 +70,8 @@ last_update:
 
 ![Time-Slicing、CUDA MPS、NVIDIA MIG、CNCF HAMi与vGPU五大路线七维工程评估矩阵、HGX对比Ada PCIe硅片约束与异构千卡分池选型原则](<assets/GPU虚拟化与共享方案：分层拦截、五大路线对比与Time-Slicing/image-3.webp>)
 
+### 五大路线形态与七维工程评估矩阵
+
 聚焦容器化千卡智算集群的真实落地选项，除默认单进程独占（`Single Process`）外，`NVIDIA`官方生态与云原生开源社区形成了五大主流并发与虚拟化形态：
 
 ![NVIDIA GPU五种主流并发与虚拟化技术形态总览：从单进程独占、CUDA MPS多进程合并、Time-Slicing时间片轮转到MIG硬件多实例与Hypervisor级vGPU虚拟化](<../../../../800-基础架构/800-GPU虚拟化/200-GPU Share/assets/5000-GPU Share 常见技术方案/image.webp>)

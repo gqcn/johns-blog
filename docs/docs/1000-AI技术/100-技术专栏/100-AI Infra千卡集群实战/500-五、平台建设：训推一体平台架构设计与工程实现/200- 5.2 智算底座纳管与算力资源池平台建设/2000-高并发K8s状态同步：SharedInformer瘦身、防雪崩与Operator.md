@@ -142,6 +142,8 @@ flowchart TB
 3. **`TweakListOptions`服务端过滤加`TransformFunc`原地剥离**：实测表明，经多组件调谐的`Pod`与`CRD`对象仅`metadata.managedFields`一项就占据**`50% ~ 70%`的内存体积**；先通过服务端`LabelSelector`（如`platform.ai/managed-by=true`）排除`kube-system`等无关系统容器，再于入缓存前用`WithTransform`原地剥离`managedFields`、大体积`last-applied`注解及无需用于状态对账的容器环境变量切片，可将控制面常驻内存直接削减三分之二以上。
 4. **注册自定义二级哈希索引（`cache.Indexers`）**：按平台统一注入的`platform.ai/job-id`标签或节点名称建立内存哈希桶，使列表页查询、排障定位及后台状态聚合获取某分布式任务旗下全部`Pod`时实现纳秒级`O(1)`本地检索，彻底消灭全表遍历与`N+1`远程调用。
 
+### 精简版Pod Informer核心参考代码
+
 下面给出大仓控制面`apps/backend/internal/service/kube`模块构建精简`Pod Informer`的**关键功能代码参考示例**：
 
 ```go

@@ -36,8 +36,6 @@ last_update:
 
 作为`CNCF`首个专为高性能计算与大模型训推孵化的云原生批调度系统，**`Volcano`**并不是对默认`kube-scheduler`的小修小补，而是重新构建了一套**以“成组作业（`PodGroup`）”和“多租户资源队列（`Queue`）”为一等公民的全内存快照调度引擎**。
 
-### 四大核心组件与PodGroup解耦桥梁
-
 在`Kubernetes`集群中部署`Volcano`后，主要由以下四个组件协同运转：
 
 1. **`vc-admission`（准入校验与注入器）**：通过`Mutating / Validating Webhook`（准入变更与校验回调钩子）拦截作业提交请求，校验队列合法性并自动补全默认字段；
