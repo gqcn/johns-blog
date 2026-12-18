@@ -22,7 +22,7 @@ description: "宿主机装满Toolkit沦为依赖泥潭、凌晨内核自动更�
 toc_max_heading_level: 3
 date: "2026-11-30"
 last_update:
-  date: "2026-12-15"
+  date: "2026-12-18"
 ---
 
 ## 节点交付：从依赖泥潭到极简基线
@@ -412,14 +412,22 @@ docker run --rm \
 
 ![千卡Kubernetes集群驱动交付选型：宿主机系统镜像预装对比GPU Operator驱动容器托管四维权衡，以及裸机预装内核底座加Operator托管上层插件混合架构](<assets/智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入/image-6.webp>)
 
-当集群规模从单台服务器扩大到上百台千卡`Kubernetes`节点时，生产环境通常会引入云原生组件**`NVIDIA GPU Operator`**，将驱动、持久化服务、`Container Toolkit / CDI`、设备上报插件与`DCGM`监控统一纳入声明式运维体系。其中最常遇到的一个架构选型问题是：**到底应该像前文那样直接在宿主机预装驱动，还是改用`GPU Operator`内置的驱动容器镜像（`Driver Container`）自动下发驱动**？两者核心差异如下：
+当集群规模从单台服务器扩大到上百台千卡`Kubernetes`节点时，生产环境通常会引入云原生组件**[`NVIDIA GPU Operator`](https://github.com/NVIDIA/gpu-operator)**，将驱动、持久化服务、`Container Toolkit / CDI`、设备上报插件与`DCGM`监控统一纳入声明式运维体系。其中最常遇到的一个架构选型问题是：**到底应该像前文那样直接在宿主机预装驱动，还是改用`GPU Operator`内置的驱动容器镜像（`Driver Container`）自动下发驱动**？两者核心差异如下：
 
 | 对比维度 | 宿主机直接预装驱动（标准化系统镜像/`Ansible`） | `GPU Operator`驱动容器镜像托管 |
 | :---: | :--- | :--- |
-| **启动耗时与故障半径** | 驱动随操作系统启动即就绪，不依赖`K8s`控制面与镜像仓库，便于入群前完成硬件烤机验收 | 节点重启后需等容器运行时拉取驱动镜像并加载模块，冷启动较慢，强依赖镜像仓库可用性 |
+| **启动耗时与故障半径** | 驱动随操作系统启动即就绪，不依赖`K8s`控制面与镜像仓库，便于入群前完成硬件烤机验收 | 节点重启后需拉取驱动镜像并加载模块，冷启动较慢，强依赖镜像仓库可用性；且驱动生命周期与`Pod`绑定，异常重建存在驱逐或死锁风险 |
 | **多内核栈协同稳定性** | 易于与`DOCA/OFED`网卡驱动、`nvidia-peermem`、`Fabric Manager`及`GDS`统一编译联调与版本锁定 | 涉及`RDMA`高速网与`NVSwitch`等多内核模块耦合时，启动顺序竞争与节点内核版本不一致的排障成本更高 |
 | **批量升级便利性** | 需结合`PXE`批量重装标准化系统镜像或`Ansible`分批变更，前期装机流水线投入略高 | 修改声明式配置即可滚动升级全集群驱动，节点操作系统侧零手工干预 |
 | **主流适用场景** | **大规模裸金属高性能训推集群**、私有化/离线机房等多内核栈强耦合场景 | 公有云弹性节点池、异构中小规模推理或强调免预装快速滚动升级的集群 |
+
+:::tip 常见疑问：GPU Operator驱动DaemonSet挂掉会影响存量业务吗？
+需分“**挂掉瞬间**”与“**控制器重建**”两阶段看：
+1. **挂掉瞬间**：内核模块受引用计数保护不会被强行卸载，已`mmap`加载`libcuda.so`的存量计算短期多可延续；但容器退场清理`/run/nvidia/driver`后，业务内新起子进程或探针调`nvidia-smi`会失败，且`NVSwitch`机型随`Pod`托管的`nvidia-fabricmanager`中断也会引发通信与上下文初始化异常。
+2. **控制器重建**：`DaemonSet`立即拉起新`Pod`时，初始化容器**[`k8s-driver-manager`](https://github.com/NVIDIA/k8s-driver-manager)**若开启`ENABLE_GPU_POD_EVICTION=true`（常见默认策略），会**主动驱逐节点上所有占卡`Pod`**以便卸载旧模块（跨机同步训练会因单点丢失中断）；若关闭自动驱逐，则因模块在用无法卸载而陷入`Init:CrashLoopBackOff`死锁，节点无法再起新`GPU Pod`。
+
+相比之下，宿主机预装驱动将内核模块、`libcuda.so`与`systemd`守护进程彻底独立于`K8s Pod`生命周期，上层设备插件或监控`Pod`重启不会触碰驱动或驱逐存量任务。
+:::
 
 结合集群形态与运维投入权衡，自建大规模裸金属生产环境常见的折中方案是**“裸机预装 + Operator上层托管”的混合架构**：在裸机交付阶段通过统一的`Ubuntu 26.04 LTS`系统镜像预装并锁定`nvidia-open`驱动（连同高速网卡与`NVSwitch`基础软件栈一并烤机验收），接入`Kubernetes`后再由`GPU Operator`关闭内置驱动容器、专注声明式托管设备插件、`CDI`与`DCGM`监控；而在公有云弹性池或无复杂跨机`RDMA`耦合的场景中，全容器化驱动托管则能显著减少镜像预装与维护成本。本专栏后续的`GPU Operator`集群部署实战也将延续本篇裸机驱动基线，采用这套“裸机预装驱动 + `Operator`上层托管”混合架构展开落地。
 
@@ -429,7 +437,7 @@ docker run --rm \
 
 1. **严守裸机极简交付与双保险锁版**：宿主机只通过官方`APT`源安装匹配的`nvidia-open`开源驱动分支与`NVIDIA Container Toolkit`，坚决不装`CUDA Toolkit`；提前拉黑`nouveau`，并用`apt-mark hold`与`50unattended-upgrades`正则黑名单冻结核与驱动版本，杜绝凌晨静默升级丢卡。
 2. **常驻持久化与五信号验收**：上线前务必启用`nvidia-persistenced`消除休眠唤醒卡顿，并围绕`Persistence-M`、`Perf/Pwr`、`Memory-Usage`、`Volatile Uncorr. ECC`与`MIG M.`五个信号位建立自动化入群健康基线。
-3. **声明式CDI注入与双内存红线**：严禁在业务容器镜像内混装显卡驱动，按需选用`-base / -runtime / -devel`官方基础镜像；使用`nvidia-ctk cdi generate`白盒化声明单卡隔离挂载，在`Docker`与`containerd`侧放开`memlock`与`/dev/shm`红线；规模化`Kubernetes`集群可结合底层耦合度，在“裸机预装驱动 + `GPU Operator`上层托管”与全容器化驱动托管之间按场景权衡选型。
+3. **声明式CDI注入与双内存红线**：严禁在业务容器镜像内混装显卡驱动，按需选用`-base / -runtime / -devel`官方基础镜像；使用`nvidia-ctk cdi generate`白盒化声明单卡隔离挂载，在`Docker`与`containerd`侧放开`memlock`与`/dev/shm`红线；规模化`Kubernetes`集群可结合底层耦合度与故障半径要求，在“裸机预装驱动 + `GPU Operator`上层托管”与全容器化驱动托管之间按场景权衡选型。
 
 单卡软硬件运行基线全面就绪后，后续我们将正式把视角从单张加速卡扩展到整台八卡服务器，从[八卡服务器内部拓扑详解：SMP/NUMA、PCIe树与NVLink全互联](/ai/thousand-gpu-cluster/eight-gpu-server-internal-topology-numa-pcie-nvswitch)开始，彻底拆穿机箱内部的物理互联与底层通信栈。
 
@@ -439,3 +447,6 @@ docker run --rm \
 - [NVIDIA Driver Persistence Daemon Documentation](https://docs.nvidia.com/deploy/driver-persistence/index.html)
 - [NVIDIA Container Toolkit Architecture & Support for Container Device Interface (CDI)](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/cdi-support.html)
 - [NVIDIA GPU Operator Documentation: Pre-installed Drivers & CDI Configuration](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/getting-started.html)
+- [NVIDIA GPU Operator Documentation: Automatic Driver Upgrades & Eviction](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/gpu-driver-upgrades.html)
+- [NVIDIA GPU Operator GitHub Repository](https://github.com/NVIDIA/gpu-operator)
+- [NVIDIA k8s-driver-manager GitHub Repository](https://github.com/NVIDIA/k8s-driver-manager)
