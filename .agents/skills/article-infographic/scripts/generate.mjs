@@ -1271,7 +1271,7 @@ async function inspectGenerationState(cdp) {
       const seen = new Set();
       const out = [];
       const candidates = scope.querySelectorAll(
-        'download-generated-image-button button, download-generated-image-button [role="button"], button, [role="button"]'
+        'download-generated-image-button button, download-generated-image-button [role="button"], generated-image-overflow-menu button, generated-image-overflow-menu [role="button"], button, [role="button"]'
       );
       for (const b of candidates) {
         if (seen.has(b) || isExcludedEl(b)) continue;
@@ -1286,9 +1286,10 @@ async function inspectGenerationState(cdp) {
           p?.getAttribute('gemtooltip') || '',
         ].join(' ');
         const inDlComponent = Boolean(b.closest('download-generated-image-button'));
-        const inImageHost = inDlComponent || Boolean(b.closest('generated-image, single-image'));
+        const inOverflowMenu = Boolean(b.closest('generated-image-overflow-menu'));
+        const inImageHost = inDlComponent || inOverflowMenu || Boolean(b.closest('generated-image, single-image'));
         const labelMatches = /Download full size|下载完整尺寸/i.test(label);
-        if (!inDlComponent && !labelMatches) continue;
+        if (!inDlComponent && !inOverflowMenu && !labelMatches) continue;
         // Hover-only overlays or background tabs may report 0x0 rect until hovered; allow inside image/download host
         const r = b.getBoundingClientRect();
         if (!inImageHost && (r.width === 0 || r.height === 0)) continue;
@@ -1361,7 +1362,7 @@ async function inspectGenerationState(cdp) {
     const hasPendingImg =
       imgs.length === 0 &&
       Boolean(
-        pendingScope.querySelector('generated-image, single-image, download-generated-image-button') ||
+        pendingScope.querySelector('generated-image, single-image, download-generated-image-button, generated-image-overflow-menu') ||
         [...pendingScope.querySelectorAll('img')].some(img => {
           if (!isGeneratedImageCandidate(img)) return false;
           const src = img.currentSrc || img.src || '';
@@ -1845,9 +1846,9 @@ async function downloadFullSizeImage(cdp, dlDir, { port = null } = {}) {
       }
     }
 
-    // Wait briefly for generated image element or download button to hydrate before hovering/clicking download
+    // Wait briefly for generated image element AND an enabled download control (direct button or luminous-layout overflow menu) to hydrate
     let imgRect = null;
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 24; i++) {
       const info = await cdp.eval(`(() => {
         const imgs = [...document.querySelectorAll('generated-image img, single-image img, response-element img, model-response img, img')].filter(img => {
           if (img.closest('bard-sidenav, side-navigation, mat-sidenav, user-query, header, nav')) return false;
@@ -1856,26 +1857,24 @@ async function downloadFullSizeImage(cdp, dlDir, { port = null } = {}) {
           return img.naturalWidth >= 512 && img.naturalHeight >= 300;
         });
         const img = imgs[imgs.length - 1];
+        let rect = null;
         if (img) {
           img.scrollIntoView({ block: 'center' });
           const r = img.getBoundingClientRect();
           if (r.width > 100 && r.height > 60) {
-            return { rect: { x: r.left + r.width / 2, y: r.top + r.height / 2 }, hasDl: true };
+            rect = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
           }
         }
-        const hasDl = Boolean(
-          document.querySelector('download-generated-image-button button, button[aria-label*="Download full size"], button[aria-label*="下载完整尺寸"]')
+        const dlBtn = [...document.querySelectorAll('download-generated-image-button button, button[aria-label*="Download full size"], button[aria-label*="下载完整尺寸"], generated-image-overflow-menu button, generated-image-overflow-menu [role="button"]')]
+          .find(b => !b.disabled && b.getAttribute('aria-disabled') !== 'true' && !b.closest('bard-sidenav, side-navigation, mat-sidenav, user-query, header, nav'));
+        const hasDisabledOverflow = Boolean(
+          document.querySelector('generated-image-overflow-menu button[disabled], generated-image-overflow-menu button[aria-disabled="true"]')
         );
-        return { rect: null, hasDl };
+        return { rect, hasDl: Boolean(dlBtn), hasDisabledOverflow };
       })()`);
-      if (info?.rect) {
-        imgRect = info.rect;
-        break;
-      }
-      if (info?.hasDl && i >= 3) {
-        // In background tabs, Chrome may defer decoding <img> pixels even when the download button is ready.
-        break;
-      }
+      if (info?.rect) imgRect = info.rect;
+      if (info?.hasDl) break;
+      if (info?.rect && !info?.hasDisabledOverflow && i >= 6) break;
       await sleep(500);
     }
     if (imgRect) {
@@ -1885,7 +1884,8 @@ async function downloadFullSizeImage(cdp, dlDir, { port = null } = {}) {
 
     const before = new Set(fs.readdirSync(realDlDir));
     const triggerDownloadClick = async (useMouseClick = false) => {
-      const btnInfo = await cdp.eval(`(() => {
+      // Strategy 1: Direct full-size download button (legacy / non-overflow layout)
+      const directBtnInfo = await cdp.eval(`(() => {
         const seen = new Set();
         const all = [];
         for (const b of document.querySelectorAll('download-generated-image-button button, download-generated-image-button [role="button"], button, [role="button"]')) {
@@ -1918,11 +1918,68 @@ async function downloadFullSizeImage(cdp, dlDir, { port = null } = {}) {
         }
         return { desc, mouse: true, x: r.left + r.width / 2, y: r.top + r.height / 2 };
       })()`);
-      if (!btnInfo) return null;
-      if (btnInfo.mouse) {
-        await cdp.clickXY(btnInfo.x, btnInfo.y);
+      if (directBtnInfo) {
+        if (directBtnInfo.mouse) {
+          await cdp.clickXY(directBtnInfo.x, directBtnInfo.y);
+        }
+        return directBtnInfo.desc;
       }
-      return btnInfo.desc;
+
+      // Strategy 2: New Gemini luminous-layout overflow menu (<generated-image-overflow-menu> -> Download / 下载)
+      const overflowTrigger = await cdp.eval(`(() => {
+        const btns = [...document.querySelectorAll('generated-image-overflow-menu button, generated-image-overflow-menu [role="button"]')]
+          .filter(b => !b.disabled && b.getAttribute('aria-disabled') !== 'true' && !b.closest('bard-sidenav, side-navigation, mat-sidenav, user-query, header, nav'));
+        const btn = btns.at(-1);
+        if (!btn) return null;
+        btn.scrollIntoView({ block: 'center' });
+        const r = btn.getBoundingClientRect();
+        if (!${JSON.stringify(Boolean(useMouseClick))} || r.width === 0 || r.height === 0) {
+          btn.click();
+          return { openedViaDom: true, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        }
+        return { openedViaDom: false, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      })()`);
+      if (!overflowTrigger) return null;
+      if (!overflowTrigger.openedViaDom) {
+        await cdp.clickXY(overflowTrigger.x, overflowTrigger.y);
+      }
+
+      for (let attempt = 0; attempt < 10; attempt++) {
+        await sleep(300);
+        const menuItem = await cdp.eval(`(() => {
+          const panels = [...document.querySelectorAll('.mat-mdc-menu-panel.generated-image-overflow-menu, .cdk-overlay-container [role="menu"], .mat-mdc-menu-panel')]
+            .filter(el => {
+              const r = el.getBoundingClientRect();
+              return r.width > 0 && r.height > 0;
+            });
+          const panel = panels.at(-1);
+          if (!panel) return null;
+          const items = [...panel.querySelectorAll('button, [role="menuitem"], a')].filter(el => !el.disabled && el.getAttribute('aria-disabled') !== 'true');
+          const dl = items.find(el => {
+            const text = (el.innerText || '').trim();
+            const aria = el.getAttribute('aria-label') || '';
+            const icon = el.querySelector('mat-icon')?.getAttribute('data-mat-icon-name') ||
+              el.querySelector('mat-icon')?.getAttribute('fonticon') ||
+              el.querySelector('mat-icon')?.textContent?.trim() || '';
+            return icon === 'download' || /^(Download|Download full size|下载|下载完整尺寸)$/i.test(text) || /Download|下载/i.test(aria);
+          });
+          if (!dl) return null;
+          const r = dl.getBoundingClientRect();
+          const desc = 'overflow-menu:' + ((dl.innerText || dl.getAttribute('aria-label') || 'Download').trim());
+          if (!${JSON.stringify(Boolean(useMouseClick))} || r.width === 0 || r.height === 0) {
+            dl.click();
+            return { desc, mouse: false, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+          }
+          return { desc, mouse: true, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        })()`);
+        if (menuItem) {
+          if (menuItem.mouse) {
+            await cdp.clickXY(menuItem.x, menuItem.y);
+          }
+          return menuItem.desc;
+        }
+      }
+      return null;
     };
 
     const tryExtractFullResCanvasFallback = async () => {
@@ -1952,7 +2009,7 @@ async function downloadFullSizeImage(cdp, dlDir, { port = null } = {}) {
       const buf = Buffer.from(extracted.b64, 'base64');
       if (buf.length < 20_000) return null;
       fs.writeFileSync(fp, buf);
-      console.log(`[download] Fallback extracted full-res DOM image: ${extracted.w}x${extracted.h} (${(buf.length / 1024).toFixed(1)} KB)`);
+      console.log(`[download] WARNING: Fallback extracted DOM preview image (may be lower-res than full-size download): ${extracted.w}x${extracted.h} (${(buf.length / 1024).toFixed(1)} KB)`);
       return fp;
     };
 

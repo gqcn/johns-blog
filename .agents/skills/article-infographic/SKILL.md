@@ -101,14 +101,14 @@ node .agents/skills/article-infographic/scripts/generate.mjs \
   - 切换模型（例如切到 `4 Carbon`）后，`Thinking level` 会重置为默认 `Low`；且 `Low / Medium / High` 位于二级折叠子菜单 `Thinking level`（`aria-haspopup="true"`）内，展开前尺寸为 `0×0`。必须先悬停并点击 `Thinking level` 展开子菜单，再点击最高档（如 `High` / `Extra thorough`）。
   - 选择「制作图片」与宽高比 `16:9` 后、发送 Prompt 前，必须再次校验 `[data-test-id="bard-mode-menu-button"]` 的 `aria-label` 或按钮文本已包含最高模型和最高推理等级（例如 `Open mode picker, currently Carbon High`）。校验不通过时必须报错中止，严禁静默降级发送。
 - 成图识别与后台标签兼容（维护脚本时必须保持）：
-  - Gemini 新版前端生成图片常使用 `blob:` 地址（如 `<generated-image>` / `<single-image>` 内 `blob:https://gemini.google.com/...`）与 `<download-generated-image-button>`；后台标签页（`visibilityState === "hidden"`）或未悬停状态下，`<img>` 与下载按钮可能报告 `0×0` 尺寸或延迟解码像素。
-  - 状态检测必须先查最新 `<model-response>`、再兜底整页（排除侧栏与 `user-query`），同时兼容 `blob:` / `data:image/` / `googleusercontent.com/gg` 与 `<download-generated-image-button>`，并在检测到未解码的 `hasPendingImg` 占位节点时避免误判 `NO_IMAGE_GENERATED`。
+  - Gemini 新版前端生成图片常使用 `blob:` 地址（如 `<generated-image>` / `<single-image>` 内 `blob:https://gemini.google.com/...`），并将原图下载入口置于 `<generated-image-overflow-menu>`（`More options` 溢出菜单内的 `Download` / `下载`，兼容旧版独立 `<download-generated-image-button>`）；页面预览 `<img>` 仅为 `1344×756` 缩略图，必须经下载按钮获取 `2688×1512`（2K）原图。后台标签页（`visibilityState === "hidden"`）或未悬停状态下，`<img>` 与按钮可能报告 `0×0` 尺寸或短暂 `disabled` 未水合状态。
+  - 状态检测必须先查最新 `<model-response>`、再兜底整页（排除侧栏与 `user-query`），同时兼容 `blob:` / `data:image/` / `googleusercontent.com/gg` 与 `<download-generated-image-button>` / `<generated-image-overflow-menu>`，并在检测到未解码的 `hasPendingImg` 占位节点时避免误判 `NO_IMAGE_GENERATED`。
   - 默认单次生成超时为 `--timeout 420` 秒，以覆盖 `Carbon High` 深度思考加出图的完整周期。
 - 页面生成失败自动重试（维护脚本时必须保持）：
   - 当页面出现生成报错（如 `I encountered an error` / `I seem to be encountering an error` / `hard time fulfilling` / `Sorry, something went wrong` / `无法生成` 等）、行内错误重试提示、回复结束但未生成图片或生成超时时，**不要直接关闭页面 Tab 退出**。
   - 脚本会保持当前 Gemini 标签页打开，每间隔数秒（默认 `--retry-interval 5` 秒）自动滚动并点击页面上的重试/重新生成按钮（优先匹配响应或错误提示内的 `Try again` / `Retry` / `重试` 按钮，其次匹配最新响应下的 `[data-test-id="regenerate-button"]` / `Redo` 按钮，兼容直接触发与下拉菜单两种交互；若中止卡死思考后页面仅显示 `You stopped this response` 且无 `Redo` 按钮，则兜底通过 `user-query` 的 `Edit -> Update` 在当前标签内原地重提），总共重试 **10 次**（默认 `--max-retries 10`）。
   - 仅在 10 次页内重试全部耗尽，或遇到不可自动重试的 `LOGIN_REQUIRED` / `CAPTCHA_DETECTED` 时才中止退出并关闭临时标签页（传入 `--keep-tab` 时始终保留标签页）。
-- 图片完成后优先滚动并点击「下载完整尺寸的图片」（`<download-generated-image-button>`）。下载目录指到临时目录（并发时通过锁串行化下载），确认是本次新文件后转为 `webp` 写入文章资源，最后自动关闭临时标签页（仅当按钮下载超时或缺失且 DOM 已加载 `>= 1024px` 同源原图时启用 `canvas` 兜底提取）。
+- 图片完成后优先等待下载控件水合可用（直接 `<download-generated-image-button>` 或新版 `<generated-image-overflow-menu>` 展开后的 `Download` / `下载` 菜单项）并点击下载完整尺寸原图（`2688×1512` 级）。下载目录指到临时目录（并发时通过锁串行化下载），确认是本次新文件后转为 `webp` 写入文章资源，最后自动关闭临时标签页（仅当下载按钮确实缺失或超时时才降级启用 `canvas` 预览图兜底提取并打印告警）。
 
 ## IMAGE_PROMPT_PPT
 

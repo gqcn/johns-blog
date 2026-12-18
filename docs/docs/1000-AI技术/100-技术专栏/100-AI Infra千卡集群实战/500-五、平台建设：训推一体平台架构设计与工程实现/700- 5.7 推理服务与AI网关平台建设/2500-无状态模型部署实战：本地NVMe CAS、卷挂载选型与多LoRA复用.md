@@ -28,11 +28,11 @@ last_update:
 
 ## 无状态权重分发与版本治理
 
-![纯无状态本地NVMe CAS缓存加载架构与生产级调优避坑：Model-Fetcher十六路并发拉取、vLLM关键调优参数及CUDA Graph与SSE优雅排水护栏](<assets/大模型推理引擎核心原理与调优：连续批处理、PagedAttention与量化加速/image-3.webp>)
+![无状态权重分发与不可变版本治理架构：摒弃Git与共享网盘的演进红线、MySQL三层不可变元账本与血缘治理闭环，以及控制面零转发与数据面16路并发直连S3 CAS全链路](<assets/无状态模型部署实战：本地NVMe CAS、卷挂载选型与多LoRA复用/image.webp>)
 
 完成上一篇的推理引擎选型（`vLLM`与`SGLang`双引擎目录）及单实例内核参数调优后，紧接着便直面在线推理服务落地中最核心的基础设施工程挑战：**如何将几十至上百`GB`的定稿模型权重，以纯无状态、高并发、防冲突、可追溯且最小安全面的方式交付到生产计算节点运行**？
 
-在落地无状态部署模块（`model-serving`）时，严格遵循[资产平台底层存储编排与大制品加速建设](/ai/thousand-gpu-cluster/unified-asset-registry-csi-multipart-upload-and-image-commit)确立的存储解耦原则：**在线推理容器不挂载`XSKY MeshFS`跨节点共享网盘，而是依托节点本地`NVMe CAS`只读缓存盘实现快速拉起与多底座复用**。
+在落地无状态部署模块（`model-serving`）时，严格遵循[资产平台底层存储编排与大制品加速建设](/ai/thousand-gpu-cluster/unified-asset-registry-csi-multipart-upload-and-image-commit)确立的存储解耦原则：**在线推理容器不挂载`XSKY MeshFS`跨节点共享网盘，而是依托节点本地`NVMe CAS`只读缓存盘实现快速拉起与同机多副本复用**。
 
 在线推理池的权重分发需要同时解决**版本可追溯**与**高并发弹性冷启动**两大难题。实践中常有两类核心疑问：**为什么不直接用`Git`或[`Git-LFS`](https://git-lfs.com/)管理并拉取模型权重**？**以`S3`对象存储为主拉取时，版本管理又该如何实现**？本专栏采用**控制面元账本管版本 + 数据面`S3`直连加本地`NVMe CAS`缓存**的分层设计：
 
@@ -83,38 +83,33 @@ sequenceDiagram
 
 ## 权重存储卷挂载选型与架构决策
 
-明确数据面由`model-fetcher`并发直连`S3`拉取后，紧接着需要敲定一项直接影响集群稳定性、安全合规与弹性能力的底层存储编排决策：**拉取至计算节点的百`GB`级模型权重，在[`Kubernetes`](https://kubernetes.io/)工作负载清单（`Pod.spec.volumes`）中应选用哪类卷挂载机制承接落盘与只读加载**？
+![Kubernetes五类权重存储卷选型与架构决策：红线排除共享并行与本地持久PVC、自建专属池受控hostPath Directory与InitContainer落地基线，以及跨云与强合规场景的四条演进分流路径](<assets/无状态模型部署实战：本地NVMe CAS、卷挂载选型与多LoRA复用/image-1.webp>)
 
-从`Pod`卷挂载语义与后端存储生命周期出发，无状态在线推理的权重落地主要围绕五类标准`Volume`挂载机制展开：**受控节点本地目录卷（[`hostPath`](https://kubernetes.io/docs/concepts/storage/volumes/#hostpath)）**、**`Pod`级临时卷（`emptyDir`）**、**持久化申领卷（[`PVC`](https://kubernetes.io/docs/concepts/storage/persistent-volumes/)，由底层存储或`CSI`驱动供给，按后端形态又分为共享并行存储、节点本地`Local PV`与缓存/对象只读卷）**、**内联[`CSI`临时卷](https://kubernetes.io/docs/concepts/storage/ephemeral-volumes/)（`csi`，无需`PVC`而随`Pod`生命周期按需挂载）**，以及`Kubernetes v1.35`默认开启（`Beta`阶段，需搭配`containerd 2.1+`等兼容运行时）的**原生`OCI`镜像卷（[`ImageVolume`](https://kubernetes.io/docs/tasks/configure-pod-container/image-volumes/)）**。七种典型落地形态的核心能力与工程权衡对照如下：
+明确数据面由`model-fetcher`并发直连`S3`拉取后，底层存储编排还需敲定一项关键决策：**拉取至节点的百`GB`级权重，在[`Kubernetes`](https://kubernetes.io/)工作负载清单（`Pod.spec.volumes`）中应选用哪类卷挂载机制承接落盘与只读加载**？围绕五类标准`Volume`原语（[`hostPath`](https://kubernetes.io/docs/concepts/storage/volumes/#hostpath)、`emptyDir`、[`PVC`](https://kubernetes.io/docs/concepts/storage/persistent-volumes/)、内联[`CSI`临时卷](https://kubernetes.io/docs/concepts/storage/ephemeral-volumes/)与原生`OCI`镜像卷[`ImageVolume`](https://kubernetes.io/docs/tasks/configure-pod-container/image-volumes/)），七种典型落地形态的工程权衡对照如下：
 
-| `Pod`卷挂载类型与后端形态 | 节点级多副本去重 | 无状态弹性与漂移 | `PSS`合规与安全面 | 运维复杂度与典型适用场景 |
-| :---: | :--- | :--- | :--- | :--- |
-| **`hostPath`受控节点本地卷**<br/>`type: Directory` + `InitContainer`（本专栏采用） | **支持**（同机多副本、滚动新旧`Pod`与同机`PD`实例共享单份只读权重） | **完全无状态**（任意节点漂移，热节点`0`秒命中，冷节点自动回源拉齐） | [`PSS`](https://kubernetes.io/docs/concepts/security/pod-security-standards/)的`Baseline / Restricted`级别默认禁止，需由平台控制面与准入策略锁死白名单路径并配合`subPath`只读隔离 | **极低**（无常驻存储代理与`FUSE`链路）；适合**自建专属智算集群、追求极简故障域与本地原生盘性能** |
-| **`emptyDir` `Pod`级临时卷**<br/>配`sizeLimit` + `InitContainer` | 不支持（同机每个`Pod`各占一份百`GB`磁盘空间） | **完全无状态**（不依赖宿主机预置目录，可移植性极高） | **原生通过`PSS Restricted`**（零宿主机路径暴露） | **极低**（随`Pod`销毁自动回收）；适合**禁止`hostPath`的跨云/托管受限集群或低频弹性服务** |
-| **`PVC`共享并行存储卷（`RWX / ROX`）**<br/>对接`XSKY MeshFS` / `Lustre`等并行存储 | 跨机全集群仅存单份，免单机重复拉取 | 强绑定同一机房共享网盘故障域，跨区/跨云漂移受限 | 原生通过`PSS`审计，支持`ReadOnlyMany`内核只读 | 中高（运维并行存储集群与元数据高可用）；**本专栏在线推理明确规避**，避免扩容并发冷启打爆元数据及训练`I/O`抖动传导 |
-| **`PVC`节点本地持久卷（`RWO Local PV`）**<br/>对接本地静态/动态持久卷供给器 | **不支持**（`RWO`卷无法在同机多副本间自由共享） | **破坏无状态语义**（`PV`通过`nodeAffinity`锁死宿主机，阻碍`Deployment`跨机漂移与`maxSurge`扩容） | 原生通过`PSS`审计，容量受`Quota`管控 | 高（被迫退化为`StatefulSet`且缩容重建仍易反复清盘重拉）；**不适合无状态在线推理**，更适合数据库等有状态服务 |
-| **`PVC`缓存/对象只读卷（`ROX`）**<br/>对接[`Fluid`](https://github.com/fluid-cloudnative/fluid)、[`JuiceFS CSI`](https://github.com/juicedata/juicefs-csi-driver)或[`Mountpoint S3 CSI`](https://github.com/awslabs/mountpoint-s3-csi-driver) | **支持**（依托分布式缓存运行时或节点本地缓存层实现只读复用） | **无状态友好**（跨节点共享只读数据源，可按需预热与弹性扩缩） | **原生通过`PSS Restricted`**（经由标准`PVC`抽象隔离宿主机路径） | 较高（需维护`FUSE`挂载面、分布式缓存集群及只读`PV/PVC`生命周期，防`FUSE`进程异常导致挂载僵死）；适合**多租合规且已建有统一数据缓存底座的平台** |
-| **`csi`内联临时卷（`CSI Ephemeral`）**<br/>无需`PVC`，如[`model-csi-driver`](https://github.com/modelpack/model-csi-driver)或自研只读`CAS`节点驱动 | **支持**（节点`CSI`插件统一管理本地`NVMe`缓存并`bind mount`只读投影） | **完全无状态**（`Pod`内联声明模型标识，随调度生命周期自动挂卸） | **原生通过`PSS Restricted`**（`csi`卷受`Restricted`放行且零`hostPath`暴露） | 较高（需开发或维护长驻特权`CSI Node DaemonSet`与`kubelet`挂载超时链路）；适合**强`PSS Restricted`合规且需消除`PVC`编排开销的大规模推理平台** |
-| **`image`原生`OCI`镜像卷（[`ImageVolume`](https://kubernetes.io/docs/tasks/configure-pod-container/image-volumes/)）**<br/>模型封装为`OCI Artifact` | **支持**（由容器运行时镜像层与`Dragonfly P2P`统一去重缓存） | **完全无状态**（声明式只读卷，免手写`InitContainer`） | 零`hostPath`暴露，复用标准镜像拉取凭据与签名体系 | 中（需将百`GB`权重额外封装双写至`OCI Registry`并联动运行时`GC`）；适合**已全面采用`OCI`模型打包标准的`Kubernetes v1.35+`云原生平台** |
+| `Pod`卷挂载类型与后端形态 | 节点级去重 | 无状态弹性 | 核心权衡与适用场景 |
+| :---: | :--- | :--- | :--- |
+| **`hostPath`受控本地卷**<br/>`Directory` + `InitContainer`（本专栏采用） | **支持**（同机多副本与新旧`Pod`共享单份） | **完全无状态**（任意漂移，热节点`0`秒命中） | 零常驻代理与`FUSE`链路，运维极简，但需准入锁死宿主机白名单并配`subPath`只读；适合**自建专属智算集群** |
+| **`emptyDir`临时卷**<br/>`sizeLimit` + `InitContainer` | 不支持（同机各`Pod`独立占盘） | **完全无状态**（免宿主机预置目录） | 随`Pod`销毁自动回收，免运维清理；适合**禁止`hostPath`的跨云/托管集群** |
+| **`PVC`共享并行存储**<br/>`RWX / ROX`（如`XSKY MeshFS`） | 全集群单份（免单机重复拉取） | 强绑定机房共享网盘故障域 | 并发冷启易压垮元数据且传导训练`I/O`抖动；**在线推理应规避** |
+| **`PVC`本地持久卷**<br/>`RWO Local PV` | **不支持**（`RWO`难同机共享） | **破坏无状态**（`nodeAffinity`锁死节点） | 阻碍`Deployment`跨机漂移与`maxSurge`扩容；**仅适合有状态负载** |
+| **`PVC`缓存/对象只读卷**<br/>`ROX`（[`Fluid`](https://github.com/fluid-cloudnative/fluid) / [`JuiceFS CSI`](https://github.com/juicedata/juicefs-csi-driver) / [`Mountpoint S3 CSI`](https://github.com/awslabs/mountpoint-s3-csi-driver)） | **支持**（依托分布式或节点缓存层） | **无状态友好**（跨机共享只读数据源） | 需运维缓存集群与`FUSE`挂载面；适合**多租合规且已有缓存底座的平台** |
+| **`csi`内联临时卷**<br/>免`PVC`（如[`model-csi-driver`](https://github.com/modelpack/model-csi-driver)） | **支持**（节点`CSI`统一管理本地缓存） | **完全无状态**（随`Pod`按需挂卸） | 需维护特权`CSI Node DaemonSet`；适合**强合规且免`PVC`编排的场景** |
+| **`image`原生镜像卷**<br/>`OCI Artifact`（`Kubernetes v1.35+`默认`Beta`） | **支持**（运行时镜像层与`P2P`去重） | **完全无状态**（声明式只读，免`InitContainer`） | 零`hostPath`暴露，但需双写封装`OCI`制品（配[`containerd 2.1+`](https://github.com/containerd/containerd)）；适合**全`OCI`模型栈平台** |
 
-综合故障域隔离、无状态弹性、存储数据面一致性与运维复杂度四条主轴，**本专栏在自建专属智算集群中采用「受控`hostPath`（`type: Directory`）+ `model-fetcher InitContainer`」作为单机与多机在线推理的落地基线**，核心决策理由如下：
+综合故障域隔离、无状态弹性与运维复杂度，**本专栏在自建专属智算集群中采用「受控`hostPath`（`type: Directory`）+ `model-fetcher InitContainer`」作为落地基线**，核心架构决策归纳为三点：
 
-1. **明确排除两类传统持久化`PVC`（共享并行存储`PVC`与节点本地`Local PVC`）**：
-   - **不用共享并行存储`PVC`**：严格守住训推存储故障域物理隔离底线。在线服务早晚峰突发扩容时，数十个实例同时经共享网盘拉起百`GB`权重极易制造元数据与带宽风暴，更会将训练侧实验脚本的异常`I/O`或网盘维护窗口直接传导为线上核心业务抖动；
-   - **不用节点本地`Local PVC`**：许多工程师直觉认为“落本地`NVMe`盘就应该建`Local PV/PVC`”，但`Local PVC`本质上是**节点强粘性的有状态存储原语**——一旦绑定`Node A`，`Deployment`在节点故障重建、滚动更新`maxSurge`与水平扩缩时都无法跨机漂移，同机多副本也无法共享同一个`RWO`本地卷；即便强行改用`StatefulSet`配`volumeClaimTemplates`（哪怕开启`persistentVolumeClaimRetentionPolicy`自动回收`PVC`），也依然丧失无状态滚动发布的灵活性与同机共享能力，违背在线推理的无状态编排语义。
-2. **现阶段选用受控`hostPath Directory`，暂不引入缓存型只读`PVC`、`csi`内联临时卷或`ImageVolume`**：
-   - **同机物理零拷贝复用，压降冷启与占盘**：相比`Pod`级`emptyDir`每次重建或同机多副本都要重复拉取并占满多份百`GB`空间，宿主机独立`NVMe CAS`目录可被同机多副本、滚动新旧`Pod`与同机`PD`实例零拷贝共享，热节点冷启网络拉取耗时直接归零；
-   - **极简运行态故障域，零常驻存储代理与`FUSE`风险**：`model-fetcher`仅在`Pod`初始化期一次性运行，校验落盘即退出；运行期[`vLLM`](https://github.com/vllm-project/vllm) / [`SGLang`](https://github.com/sgl-project/sglang)直接经内核原生文件系统（`XFS / ext4`）读取本地`NVMe`，既无用户态`FUSE`转发损耗，也彻底规避缓存型只读`PVC`或`csi`内联临时卷依赖的长驻守护进程（`FUSE / CSI Node DaemonSet`）异常重启导致存量推理容器挂载点失效（`Transport endpoint is not connected`）的批量故障面；
-   - **直连`S3 CAS`唯一事实源，零制品格式双写**：直接消费统一资产中心在`XSKY XEOS`中沉淀的`cas/blobs`物理分片，无需像`ImageVolume`那样将百`GB`浮点权重额外打包并双份同步至`Harbor OCI Registry`，避免构建流水线耦合与仓库容量翻倍；
-   - **用平台控制面与准入护栏收口`hostPath`安全边界**：`PSS`禁止通用业务自由声明`hostPath`，防范的是租户随意挂载宿主机`/`、`/etc`或运行时套接字实现容器逃逸。在自建专属推理池中，业务方不直接编写底层`Pod YAML`，平台渲染器与集群`ValidatingAdmissionPolicy`将`hostPath.path`严格锁死在唯一白名单目录`/var/lib/ai-platform/model-cache`且强制`type: Directory`，同时主容器按`subPath`精确只读挂载并关闭`automountServiceAccountToken`，将安全面压缩至最小可控范围。
-3. **跨云受限环境与中长期演进的分流边界**：
-   - **禁止`hostPath`的托管云或轻量受限集群**：无缝切至带`sizeLimit`的**`emptyDir`**（挂载在节点独立`NVMe`临时盘），以重启重拉带宽换取纯`Pod`级可移植性；
-   - **必须严格执行`PSS Restricted`且要保留节点级去重缓存的多租平台**：可按团队现有底座分流至**缓存型只读`PVC`**（如[`Fluid`](https://github.com/fluid-cloudnative/fluid) / [`JuiceFS CSI`](https://github.com/juicedata/juicefs-csi-driver) / [`Mountpoint S3 CSI`](https://github.com/awslabs/mountpoint-s3-csi-driver)），或将本地`NVMe CAS`拉取与目录管理下沉封装为**`csi`内联临时卷**（如[`model-csi-driver`](https://github.com/modelpack/model-csi-driver)或自研只读`CAS`节点驱动），由`kubelet`在`NodePublishVolume`阶段只读`bind mount`入容器，在零`hostPath`声明的前提下原生通过`PSS Restricted`审计；
-   - **全面采用`OCI`模型打包标准的新建`Kubernetes v1.35+`平台**：待资产流水线与运行时（`containerd 2.1+`）齐备后，可按需评估原生**`image`镜像卷（[`ImageVolume`](https://kubernetes.io/docs/tasks/configure-pod-container/image-volumes/)）**，复用镜像分发与`Dragonfly P2P`缓存体系。
+1. **排除两类传统持久化`PVC`**：共享并行存储`PVC`会在高峰突发扩容时引发元数据风暴，并将训练侧异常`I/O`传导至在线业务；节点本地`Local PVC`本质是有状态节点粘性原语，会通过`nodeAffinity`锁死宿主机，破坏`Deployment`跨机漂移、滚动`maxSurge`扩容与同机多副本共享能力。
+2. **以受控`hostPath Directory`平衡极简故障域与安全边界**：同机多副本与滚动新旧`Pod`可零拷贝共享本地`NVMe CAS`缓存，直接消费`XSKY XEOS`唯一事实源（免双写`OCI`镜像）；运行期[`vLLM`](https://github.com/vllm-project/vllm) / [`SGLang`](https://github.com/sgl-project/sglang)直读原生`XFS / ext4`本地盘，彻底规避`FUSE`转发损耗与常驻`CSI / FUSE`守护进程异常引发挂载僵死（`Transport endpoint is not connected`）的风险。安全面则通过平台渲染器与`ValidatingAdmissionPolicy`锁死唯一白名单路径`/var/lib/ai-platform/model-cache`（`type: Directory`），配合主容器`subPath`只读挂载与`automountServiceAccountToken: false`收口权限。
+3. **跨云受限与合规演进的分流边界**：禁止`hostPath`的托管云或受限集群可无缝切至带`sizeLimit`的`emptyDir`；严格执行`Pod`安全合规（禁用`hostPath`）且要保留节点级去重的多租平台，可按现有底座分流至缓存型只读`PVC`，或将本地`NVMe CAS`下沉为`csi`内联临时卷（经只读`bind mount`零`hostPath`接入）；待资产流水线全面采用`OCI`模型打包且集群升至`Kubernetes v1.35+`（配`containerd 2.1+`）后，可再按需评估原生`ImageVolume`。
 
 ## 本地NVMe缓存路径规划与防冲突
 
-确定「受控`hostPath Directory` + `InitContainer`」挂载架构后，宿主机本地`NVMe`盘的**物理挂载分层、目录树规范、跨容器并发写锁与原子切换路径以及主容器只读投影方式**必须一次设计严密，否则在同机多`Pod`并发冷启与多租混跑下极易出现“掉盘写爆系统根盘”、“并发写覆盖或半截脏读”以及“跨租户窥探同机私有权重”三类生产事故。
+![本地NVMe缓存分层路径规范、五项并发防冲突与安全隔离护栏及容量双水位与非特权旁路DaemonSet无TOCTOU竞态LRU回收机制](<assets/无状态模型部署实战：本地NVMe CAS、卷挂载选型与多LoRA复用/image-2.webp>)
+
+确定「受控`hostPath Directory` + `InitContainer`」挂载架构后，宿主机本地`NVMe`盘的**目录分层、并发防冲突机制、权限隔离与离线容量回收**必须一次设计严密，否则在同机多`Pod`并发冷启与长期多租混跑下极易引发掉盘写爆根盘、写冲突脏读、跨租户越权及本地盘爆满等生产事故。
+
+### 目录层级规范与并发防冲突约束
 
 推理节点在装机初始化阶段将独立本地`NVMe`数据盘（推荐`XFS`或`ext4`）挂载至父目录**`/var/lib/ai-platform`**，并仅在该`NVMe`文件系统内部创建**`model-cache/`**子目录与哨兵文件。整套本地`NVMe CAS`目录层级规范如下：
 
@@ -170,7 +165,7 @@ flowchart TB
     end
 
     Engine["<b>主容器: vLLM / SGLang</b><br/>按 subPath 精确只读挂载获授模型与 LoRA"]
-    Cleaner["<b>节点轻量定时 LRU 清理</b><br/>超 80% 仅回收零引用冷目录与孤儿 blob"]
+    Cleaner["<b>平台侧旁路清理 DaemonSet</b><br/>非特权离线巡检 · 超 80% 仅收零引用冷目录"]
 
     Init -->|"① 验哨兵 · 持锁并发拉取"| WriteZone
     Staging -->|"② 全片验签 · 原子 rename"| BaseDir
@@ -193,16 +188,28 @@ flowchart TB
     style ServeZone fill:#ECFDF5,stroke:#6EE7B7,stroke-width:1.5px,color:#065F46;
 ```
 
-这套目录与挂载设计背后的**六项关键工程约束**如下：
+这套目录与挂载设计背后的**五项核心防冲突约束**如下：
 
-1. **挂载点与缓存根分层，双重阻断掉盘误写系统根盘**：许多集群直接把磁盘挂载在`/var/lib/ai-platform/model-cache`本身，一旦节点掉盘或`fstab`卸载失败，该空目录仍在`/`根文件系统上存在，仅靠`hostPath.type: Directory`根本拦不住百`GB`权重灌爆系统盘引发`kubelet DiskPressure`全机驱逐。将独立`NVMe`盘挂载在父目录`/var/lib/ai-platform`、仅在`NVMe`文件系统内创建`model-cache/`与`.mounted`哨兵文件后，掉盘时`model-cache/`目录直接消失，`kubelet`阶段即刻熔断阻断，叠加`model-fetcher`启动首行强校验`/cache/.mounted`形成双重护栏；同时严禁权重落入容器默认`OverlayFS`可写层污染`/var/lib/containerd`。
-2. **`.locks/`跨容器`flock`互斥锁与同盘`.staging/`原子切换，彻底消除同机多`Pod`写冲突与半截脏读**：同机多个推理`Pod`通过`hostPath`共享同一宿主机`Linux`内核与底层`inode`，内核级排他锁`flock(LOCK_EX)`可天然跨容器生效。当多个同模型副本并发冷启时，各`model-fetcher`先对`.locks/<digest>.lock`加排他锁——首副本二次检查（`Double-Check`）`.ready`不存在后执行`16`路并发拉取，其余副本阻塞等待零写盘，待首副本落盘释放锁后二次检查命中即秒级放行。由于`flock`绑定进程文件描述符，即使持锁`Pod`中途被`OOMKill`或`SIGKILL`强杀，内核也会瞬间自动释放锁而无死锁隐患；工程上须注意**释放锁时严禁删除`.lock`文件**（保持`0`字节锁文件复用），防止`unlink`重建导致并发进程锁住不同`inode`而击穿互斥保护。下载分片全程写入按`Pod UID`隔离的同分区`.staging/<pod-uid>-<digest>.tmp/`，逐片核验`SHA-256`无误并最后写入`.ready`标记文件后，执行同文件系统`O(1) POSIX rename()`原子切换至`bases/`或`loras/`目标路径，确保任何并发读容器绝不加载半截损坏权重。
-3. **`blobs/`原子落位加同盘硬链接（`Hardlink`），兼顾跨模型共享块防冲突与`subPath`只读隔离**：不可变分片实体以`0444`权限沉淀于`blobs/sha256/<前两位>/<摘要>`，再以同分区**硬链接**拼装出`bases/<model>@sha256:...`与`loras/<name>@sha256:...`标准`HuggingFace`目录结构。当同机两个`Pod`并发拉取**不同模型**（模型级锁不同）却共用同一词表或公共分片时，写入`blobs/`同样**严禁直写目标路径**，而应先写入各自`.staging/<pod-uid>/`临时文件并设`0444`，再经同盘原子`rename()`或`link()`落位（遇`EEXIST`直接复用既有只读`inode`并删除临时文件），绝不覆写已被其他容器读取的物理`inode`。视图目录刻意选用**硬链接而非软链接（`Symlink`）**：硬链接直接指向底层`inode`，当主容器仅通过`subPath`挂载单个模型子目录时，无需暴露`blobs/`父目录即可完全透明地读取所有权重分片（而软链接会因跨挂载边界找不到目标路径而失效），同时实现跨版本公共分片物理零重复占盘。
-4. **容器双视图权限隔离（`InitContainer`读写根 vs 主容器`subPath`只读）**：`model-fetcher`作为唯一写入者挂载完整`/cache`，落盘并将目录与文件权限统一收口为`0755 / 0444`后退出；随后`kubelet`才启动主推理容器，并通过`volumeMounts[].subPath`配合`readOnly: true`仅将当前服务获授的基座与`LoRA`目录投影至`/models/bases/...`与`/models/loras/...`。主容器既无法篡改缓存，也无法列举`.locks/`、`.staging/`、`.gc-meta/`以及同机其他租户缓存的私有微调模型。
-5. **单节点本地`NVMe`容量定量规划与无竞态定时`LRU`回收**：单份`72B FP8`基座约`72 GB`（`BF16`约`145 GB`），`rank = 64`的`72B`垂类`LoRA`通常约`200 ~ 500 MB`（即便单机累计`50`个也仅约`10 ~ 25 GB`）；计入同机轮转`3 ~ 5`个不同基座版本及`.staging/`原子切换瞬时缓冲，独立本地`NVMe`缓存盘建议按**单机并发活跃模型总体积 × `2 ~ 3`倍**规划（典型推理节点配置`1.92 TB ~ 3.84 TB`独立`NVMe`分区），并设`75% ~ 80%`高水位预警线。节点仅需部署极轻量的定时`LRU`清理任务——扫描本机活跃`Pod`挂载引用并在删目录前以**非阻塞排他锁`flock(LOCK_EX | LOCK_NB)`**试探对应模型锁（持锁则跳过本轮，杜绝`TOCTOU`竞态），当水位超`80%`时自动清理**零活跃引用**的历史冷基座、废弃`LoRA`及超期残留的`.staging/`脏目录，并同步移除硬链接计数降为`1`且**修改时间（`mtime`）超过宽限期（如`30`分钟）**的孤儿`blobs/`物理块（避开新分片尚未硬链接入视图的窗口期），直至水位回落至`65%`以下（`XSKY XEOS`持久化底账丝毫未动）。
-6. **模型亲和调度抑制跨节点缓存碎片化**：集群多模型混跑时，若将扩容副本随机打散至任意空闲节点，每台节点都会沉淀互不相同的百`GB`冷基座。结合软亲和调度策略（在满足同服务多副本跨机高可用反亲和的前提下，优先复用已缓存同基座的节点），既可收敛全集群本地`NVMe`总占用，又能将弹性扩容与滚动升级的热启动耗时压至最低。
+1. **父目录挂载加`.mounted`哨兵，双重阻断掉盘写爆根盘**：若直接把盘挂在`model-cache`本身，掉盘后根盘空目录仍在，`hostPath.type: Directory`无法阻断百`GB`权重灌爆系统盘引发`DiskPressure`驱逐。将`NVMe`挂在父目录`/var/lib/ai-platform`后，掉盘时`model-cache/`会直接消失由`kubelet`熔断，叠加`model-fetcher`强校验`/cache/.mounted`形成双重护栏，并严禁权重写入容器`OverlayFS`层。
+2. **不删锁跨容器`flock`与同盘`.staging/`原子切换，杜绝写冲突与脏读**：同机并发冷启的`model-fetcher`先对`.locks/<digest>.lock`加内核排他锁`flock(LOCK_EX)`并二次检查`.ready`——首副本拉取，其余阻塞等待并在锁释放后直接命中；持锁进程被强杀时内核会自动释锁，但**严禁删除`.lock`文件**以免`unlink`重建出不同`inode`击穿互斥。分片先写入`.staging/<pod-uid>-<digest>.tmp/`，验签`SHA-256`并落`.ready`后经同盘`O(1) rename()`原子切入`bases/`或`loras/`，防止读到半截权重。
+3. **`blobs/`原子落位加同盘硬链接，兼顾跨模型去重与`subPath`穿透**：公共分片落盘`blobs/sha256/`时**严禁直写目标路径**，应先写各自`.staging/`并设`0444`，再经同盘原子`link()`落位并`unlink()`临时路径（遇`EEXIST`直接复用既有`inode`，绝不覆写原文件），避免不同模型并发拉取公共词表或分片时覆写在读文件或分裂`inode`。`bases/`与`loras/`视图刻意用**硬链接而非软链接**，既实现跨版本零重复占盘，又确保主容器仅通过`subPath`挂载单个模型目录时，无需暴露`blobs/`即可透明读取权重。
+4. **容器双视图权限隔离**：仅`model-fetcher`以读写方式挂载完整`/cache`，落盘并将权限收口为`0755 / 0444`后退出；主推理容器仅通过`subPath`叠加`readOnly: true`投影获授基座与`LoRA`目录，既无法篡改缓存，也不可见`.locks/`、`.staging/`及同机其他租户权重。
+5. **模型软亲和调度抑制缓存碎片化**：多模型混跑时，在满足同服务跨机高可用反亲和的前提下，通过软亲和优先调度至已缓存同基座的节点，既收敛全集群本地`NVMe`占用，又压低扩容与滚动发布的热启耗时。
+
+### 本地缓存容量规划与旁路LRU清理
+
+采用宿主机`hostPath`持久缓存后，本地`NVMe`需要明确容量水位与长期稳定的自动回收机制。单份`72B FP8`基座约`72 GB`（`BF16`约`145 GB`），`LoRA`仅数百`MB`；独立缓存盘建议按**单机并发活跃模型总体积 × `2 ~ 3`倍**规划（典型`1.92 TB ~ 3.84 TB`），设`80%`高水位触发清理、`65%`低水位停止。
+
+生产上采用**平台侧非特权旁路`DaemonSet`**执行定时巡检与回收。围绕这一设计需要明确四点工程边界：
+
+1. **为何不能在业务推理`Pod`的`InitContainer`中顺带清理**：安全回收的前提是获取**本节点全租户活跃`Pod`的挂载引用**——无法退而求其次靠文件句柄或访问时间戳盲删，因为推理引擎加载完权重入显存后通常会关闭句柄，且主容器原地异常重启时**不会重跑`InitContainer`**，误删长期运行`Pod`的目录将直接导致原地重启失败。而生产推理`Pod`为守住租户安全边界必须关闭`automountServiceAccountToken: false`，绝不能将跨租户查询全节点`Pod`的权限下放给业务`Pod`，因此清理职责必须收口至独立于业务`Pod`的平台侧`DaemonSet`。
+2. **独立平台载体与最小权限隔离**：该`DaemonSet`部署在独立平台命名空间，不依赖`privileged`特权模式，仅挂载`/var/lib/ai-platform/model-cache`并绑定独立平台`ServiceAccount`（仅授本节点`Pod`只读`RBAC`），与业务推理`Pod`零权限耦合；同时随`Kubernetes`统一灰度升级与观测，还可顺带上报本机已缓存基座标签与指标供软亲和调度消费。
+3. **与数据面常驻`CSI / FUSE DaemonSet`的故障域截然不同**：前文规避的`CSI / FUSE DaemonSet`处在在线推理的**数据面热路径**，一旦异常重启或卡死会直接导致存量容器挂载点失效（`Transport endpoint is not connected`）；而旁路清理`DaemonSet`位于**离线控制面**，低频巡检（如每`10 ~ 30`分钟一次），即便进程停止、崩溃或滚动升级，对正在运行的`vLLM / SGLang`服务**零影响**。
+4. **无竞态回收逻辑**：水位超`80%`时，旁路`DaemonSet`先查询本节点处于`Pending / Running`态的活跃`Pod`挂载引用，并在删目录前用非阻塞锁`flock(LOCK_EX | LOCK_NB)`试探对应模型锁（持锁则跳过，杜绝`TOCTOU`竞态）；依次回收零引用冷目录、超期`.staging/`残留及硬链接数为`1`且`mtime`超宽限期（如`30`分钟）的孤儿`blobs/`，回落至`65%`以下（不影响`XSKY XEOS`底账）。
 
 ## 单基座多LoRA复用与不可变加载
+
+![单基座多LoRA显存复用与不可变初始化加载架构：推理引擎、基座权重与LoRA三层职责解耦、Punica与S-LoRA共享冻结HBM动态路由、关闭热更新声明式拉取及三种加载方案边界分流](<assets/无状态模型部署实战：本地NVMe CAS、卷挂载选型与多LoRA复用/image-3.webp>)
 
 在落地单基座多`LoRA`复用之前，先理清推理部署链路中**推理引擎、基座模型权重与`LoRA`适配器文件**三者的职责边界——用软件工程类比，**推理引擎**相当于无状态运行时内核（不含模型参数），**基座模型权重**相当于百`GB`级只读主程序本体，而**`LoRA`文件**则相当于数十至数百`MB`的轻量业务插件包（必须依附对应版本的基座运行，无法脱离基座独立加载）：
 
@@ -244,8 +251,8 @@ flowchart TB
 mkfs.xfs -f /dev/nvme1n1
 mkdir -p /var/lib/ai-platform
 mount -o noatime,nodiratime /dev/nvme1n1 /var/lib/ai-platform
-# 将设备 UUID 持久化写入 /etc/fstab（确保重启自动挂载，避免回退至系统根盘）
-echo "UUID=$(blkid -s UUID -o value /dev/nvme1n1) /var/lib/ai-platform xfs defaults,noatime,nodiratime 0 0" >> /etc/fstab
+# 将设备 UUID 持久化写入 /etc/fstab（添加 nofail 避免单块缓存盘故障阻塞系统启动；掉盘时 model-cache 不存在仍可由 Directory 熔断）
+echo "UUID=$(blkid -s UUID -o value /dev/nvme1n1) /var/lib/ai-platform xfs defaults,nofail,noatime,nodiratime 0 0" >> /etc/fstab
 
 # 仅在独立 NVMe 文件系统内创建缓存根、子目录与掉盘哨兵文件（严禁在根盘 / 下预建）
 mkdir -p /var/lib/ai-platform/model-cache/{.locks,.staging,blobs/sha256,bases,loras,.gc-meta}
@@ -325,7 +332,7 @@ spec:
             - "--lora-modules"
             - "customer-svc=/models/loras/qwen25-72b-cs@sha256:3b1d8e..."
             - "legal-qa=/models/loras/qwen25-72b-legal@sha256:7a90f1..."
-            - "--disable-log-requests"            # 高并发下关闭逐条请求标准输出打印降低 CPU 抖动
+            - "--no-enable-log-requests"          # 高并发下关闭逐条请求标准输出打印降低 CPU 抖动（vLLM 旧版为 --disable-log-requests）
           lifecycle:
             preStop:
               exec:
@@ -357,15 +364,16 @@ spec:
               readOnly: true
 ```
 
-在`Ubuntu 26.04 LTS`终端应用清单，并通过`/metrics`端点验证`PagedAttention`缓存水位与前缀缓存命中计数器生效：
+在`Ubuntu 26.04 LTS`终端应用清单，并通过`/metrics`端点核验暴露给[`VictoriaMetrics`](https://github.com/VictoriaMetrics/VictoriaMetrics)的`PagedAttention`缓存水位与前缀缓存命中计数器生效：
 
 ```bash
 kubectl apply -f stateless-vllm-deployment.yaml
 kubectl rollout status deployment/qwen25-72b-fp8-infer -n ws-infer-prod
 
-# 连续发送两次携带相同长系统提示词的请求，核验暴露给 VictoriaMetrics 的前缀缓存命中计数递增
+# 连续发送两次携带相同长系统提示词的请求，核验 KV 缓存水位与前缀缓存命中计数递增
+# 注：vLLM V1 指标为 kv_cache_usage_perc，此处正则同时兼容旧版 gpu_cache_usage_perc
 kubectl exec -n ws-infer-prod deploy/qwen25-72b-fp8-infer -- \
-  curl -s http://127.0.0.1:8000/metrics | grep -E "vllm:(gpu_cache_usage_perc|prefix_cache_)"
+  curl -s http://127.0.0.1:8000/metrics | grep -E "vllm:((kv|gpu)_cache_usage_perc|prefix_cache_)"
 ```
 
 ## 总结
@@ -373,22 +381,26 @@ kubectl exec -n ws-infer-prod deploy/qwen25-72b-fp8-infer -- \
 无状态模型部署实战为在线推理池立住了存储解耦、并发防冲突与多租复用的生产交付规范：
 
 1. **以控制面`CAS`账本与数据面`S3`直连实现版本治理与高速分发**：彻底摒弃`Git / Git-LFS`与跨节点共享网盘挂载，依托不可变`@sha256`摘要、`model-fetcher`并发直拉与控制面零转发，斩断训练存储故障域向线上推理的传导。
-2. **立足`Pod.spec.volumes`语义科学选型卷挂载机制**：明确排除共享并行存储`PVC`与节点粘性`Local PVC`，在自建专属池采用受控`hostPath Directory`加`InitContainer`落盘（跨云受限或强`PSS Restricted`合规场景可平滑分流至`emptyDir`、缓存型只读`PVC`、`csi`内联临时卷或原生`ImageVolume`）。
+2. **立足`Pod.spec.volumes`语义科学选型卷挂载机制**：明确排除共享并行存储`PVC`与节点粘性`Local PVC`，在自建专属池采用受控`hostPath Directory`加`InitContainer`落盘（跨云受限或禁用`hostPath`的强安全合规场景可平滑分流至`emptyDir`、缓存型只读`PVC`、`csi`内联临时卷或原生`ImageVolume`）。
 3. **用分层目录、跨容器锁与`subPath`只读隔离护航多副本与多`LoRA`并发落地**：依托独立`NVMe`父目录挂载加`.mounted`哨兵防掉盘写爆根盘，通过不删锁的跨容器`flock`、`.staging/`原子切换、`blobs/`原子落位硬链接及宽限期`LRU`回收根除写冲突，再配合关闭运行期热更新的单基座多`LoRA`不可变滚动发布，以极简运维面换取高确定性上线交付。
 
 单机无状态部署解决了中小与常规`70B`级模型的承载问题；然而当企业上线`671B`全量稀疏`MoE`旗舰大模型或承接`64K ~ 128K`超长上下文高并发流量时，单机显存装不下与`Prefill / Decode`同卡争抢毛刺便会迎面撞来——下一篇我们将深入拆解**多机推理与`PD`分离编排模块**。
 
 ## 参考资料
 
+- [Safetensors: Simple, Safe Way to Store and Distribute Tensors](https://github.com/safetensors/safetensors)
+- [Git LFS: Large File Storage](https://git-lfs.com/)
 - [vLLM: High-Throughput and Memory-Efficient Inference Engine for LLMs](https://github.com/vllm-project/vllm)
 - [SGLang: Fast Serving Framework for Large Language Models and VLMs](https://github.com/sgl-project/sglang)
-- [S-LoRA & Punica: Serving Thousands of Concurrent LoRA Adapters](https://arxiv.org/abs/2311.03285)
+- [S-LoRA: Serving Thousands of Concurrent LoRA Adapters](https://arxiv.org/abs/2311.03285)
+- [Punica: Multi-Tenant LoRA Serving](https://arxiv.org/abs/2310.18547)
 - [Kubernetes Documentation: Volumes (hostPath & emptyDir)](https://kubernetes.io/docs/concepts/storage/volumes/)
 - [Kubernetes Documentation: Persistent Volumes & Local PV](https://kubernetes.io/docs/concepts/storage/persistent-volumes/)
 - [Kubernetes Documentation: CSI Ephemeral Volumes](https://kubernetes.io/docs/concepts/storage/ephemeral-volumes/)
 - [Kubernetes Documentation: Use an Image Volume With a Pod (KEP-4639)](https://kubernetes.io/docs/tasks/configure-pod-container/image-volumes/)
-- [Kubernetes Documentation: Pod Security Standards (PSS)](https://kubernetes.io/docs/concepts/security/pod-security-standards/)
+- [containerd: An Open and Reliable Container Runtime](https://github.com/containerd/containerd)
 - [ModelPack model-csi-driver: Kubernetes CSI Driver for OCI Model Artifacts](https://github.com/modelpack/model-csi-driver)
 - [CNCF Fluid: Cloud-Native Data Orchestration and Acceleration for AI](https://github.com/fluid-cloudnative/fluid)
 - [JuiceFS CSI Driver: Distributed POSIX Filesystem Cache for Kubernetes](https://github.com/juicedata/juicefs-csi-driver)
 - [Mountpoint for Amazon S3 CSI Driver](https://github.com/awslabs/mountpoint-s3-csi-driver)
+- [VictoriaMetrics: Fast, Cost-Effective Monitoring Solution and Time Series Database](https://github.com/VictoriaMetrics/VictoriaMetrics)
