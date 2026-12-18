@@ -19,12 +19,15 @@ keywords:
   - Preempt队内抢占
   - Reclaim跨队列回收
   - PriorityClass
+  - overcommit插件
+  - overcommit-factor
+  - Inqueue队头阻塞
   - Ubuntu 26.04 LTS
 description: "原生Kubernetes缺乏成组调度、部门层级配额借用与按卡型号控额能力，难以直接承载企业多租户千卡训练。拆解Volcano会话动作与插件机制，基于Ubuntu 26.04落地层级队列、卡级配额、Gang防死锁与跨队列抢占。"
 toc_max_heading_level: 3
 date: "2026-12-02"
 last_update:
-  date: "2026-12-11"
+  date: "2026-12-18"
 ---
 
 ## Volcano架构与会话周期
@@ -72,7 +75,7 @@ flowchart LR
 | **`priority`** | 基于`Queue`优先级、`Job PriorityClass`（作业优先级类别）与任务级优先级排序并裁决抢占资格 | 需置于第一层`tier`首位，确保核心业务获得优先调度权 |
 | **`capacity`** | **支持层级队列（`enableHierarchy: true`）**，基于`guarantee / deserved / capability`三水位精确控额与回收 | **与默认启用的`proportion`（按权重比例分池）插件严格互斥，切勿同时开启**！ |
 | **`drf`** | 主导资源公平算法（`Dominant Resource Fairness`），按作业消费最紧缺资源（如`GPU`占比）动态均衡公平度 | 防止单一大户提交海量小任务饿死同队列内其他成员 |
-| **`overcommit`** | 控制`enqueue`阶段准入放大系数，当队列额度或集群总资源不足时提前拦截`PodGroup`转`Inqueue`（入队放行状态） | **关键防过载机制**：避免配额不足时批量创建数千个`Pending Pod`拖慢控制面 |
+| **`overcommit`** | 仅作用于`enqueue`阶段，通过`overcommit-factor`（默认`1.2`）放大集群入队账本窗口，校验`已用 + Inqueue + 新作业 <= 总容量 × 系数` | **入队削峰与防阻塞平衡阀**：既拦截无效`Pending Pod`洪峰保护控制面，又需留出适度超额缓冲防止碎卡诱发入队队头阻塞 |
 | **`predicates`** | 完整复用原生`kube-scheduler`的节点亲和性、污点容忍、端口冲突与卷挂载硬过滤规则 | 常规生产所需的基础过滤层，确保与原生`K8s`调度语义完全兼容 |
 | **`nodeorder` / `binpack`** | 对通过硬过滤的候选节点综合打分；`binpack`支持为`nvidia.com/gpu`配置高权重实现紧密装箱 | 训练碎卡池强烈建议拉高`binpack.resources.nvidia.com/gpu`权重避免碎片 |
 
@@ -115,6 +118,9 @@ data:
           - name: conformance
       - plugins:
           - name: overcommit
+            arguments:
+              # 允许额外 50% 的资源请求进入 Inqueue 缓冲（默认 1.2），缓解碎卡引发的入队队头阻塞
+              overcommit-factor: 1.5
           - name: drf
           - name: predicates
           - name: capacity
@@ -338,6 +344,40 @@ kubectl get vcjob llm-2node-16gpu-train
 
 实测验收时可以直观观察到核心防死锁效果：若集群当时仅剩`1`台空闲八卡节点且无可回收空间，该作业对应的`PodGroup`会稳定保持在`Inqueue / Pending`相位，**绝不会先把那`1`台机器占住引发死锁**；待第`2`台八卡节点空闲就绪后，`2`个八卡`Worker Pod`会在同一`Session`周期内原子完成绑定并同步进入`Running`。
 
+### 避坑实战：碎片化引发的Inqueue队头阻塞与overcommit调优
+
+在真实生产环境中，`Gang`虽然根除了“部分占卡互锁”，却常在算力碎片化时撞上另一种更隐蔽的**入队门禁层队头阻塞（`Enqueue Head-of-Line Blocking`，常被运维称为“伪死锁”）**：假设整个集群账面上恰好还剩`16`张空闲`GPU`，但零散分布在多台半满节点上（例如`4`台节点各剩`4`卡，凑不出`2`台完整八卡整机）。此时先提交一个需`2 × 8`卡的大任务`A`，紧接着再提交一个仅需`4`卡（甚至单机`8`卡）的小任务`B`，却会发现**`A`起不来、`B`也跟着被拒绝调度，集群`16`张空闲卡集体空转浪费**。
+
+要理清这一现象的根因，必须先理解`Volcano`在`Pending`与`Running`之间引入**`enqueue`动作与`Inqueue`状态**的三重设计初衷：
+1. **两阶段削峰，抑制无效`Pending Pod`洪峰（核心目的）**：作业提交后先只创建轻量级`PodGroup`（`Pending`态）；只有通过`enqueue`检查晋升为`Inqueue`后，`vc-controller-manager`才会真正批量实例化底层`Pod`。这避免了集群满载时瞬间创建数千个注定无法调度的`Pending Pod`拖垮`etcd`、`APIServer`广播以及单主`vc-scheduler`每秒一次的`Session`计算；
+2. **`O(1)`总量粗筛，降低`allocate`试排开销**：`enqueue`仅按集群或队列的**资源总量账本**做快速预检，把明显超额的作业提前拦在门外，避免对所有排队任务反复执行昂贵的逐节点`Predicates + NodeOrder + Gang`试排；
+3. **划定活跃候选集**：只有晋升`Inqueue`并生成`Pod`的作业，才会进入后续`allocate / preempt / reclaim / backfill`流水线。
+
+伪死锁的根源，恰恰出在**`enqueue`（全集群/队列总量视野）与`allocate`（单机物理拓扑视野）的维度失配**：
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 460, "nodeSpacing": 16, "rankSpacing": 26, "padding": 12}}}%%
+flowchart LR
+    S1["集群剩余 16 张碎卡<br/>（4 台节点各剩 4 卡，无完整八卡机）"] ==> S2["大任务 A（需 2×8 卡）进入 enqueue<br/>总量 16 ≤ 16 放行转 Inqueue<br/>账本扣减 16 卡虚拟入队额度"]
+    S2 ==> S3["allocate 阶段成组试排失败<br/>Gang 回滚不占物理卡<br/>但 PodGroup 不会退回 Pending"]
+    S3 ==> S4["小任务 B（需 4 卡）进入 enqueue<br/>已用 + Inqueue(16) + 4 > 16<br/>被门禁直接拒绝，碎卡全面空转"]
+```
+
+任务`A`在`enqueue`阶段账面过关后扣掉了`16`张虚拟入队额度，在`allocate`阶段因物理碎片成组失败，但`Volcano`默认不会将`allocate`失败的`PodGroup`退回`Pending`。结果任务`A`既占不到物理卡，又死死攥着入队账本额度，把后面明明能塞进碎卡的小任务`B`直接拦在了门外。
+
+针对这一困局，生产中成本最低、生效最快的破僵手段，是**利用并调大`overcommit`插件的`overcommit-factor`系数**（如前文基线配置中由默认`1.2`调高至`1.5`，允许额外`50%`的资源请求进入`Inqueue`）。需要特别厘清：**`overcommit`插件仅注册`JobEnqueueableFn / JobEnqueuedFn`，只在`enqueue`阶段按`总资源 × overcommit-factor - 已用资源`放大入队缓冲窗口，绝不会导致物理节点上的`GPU`超卖**（节点真实分配仍由`allocate + predicates`严格校验`Allocatable`）。多出的`50%`排队缓冲允许小任务`B`越过卡在碎片里的任务`A`顺利建出`Pod`，再由`allocate / backfill`填进碎片卡，迅速盘活空转算力。
+
+不过，调大`overcommit-factor`只是**放行小任务的短期止血手段**，真实生产落地时还必须警惕以下六类常见问题与边界陷阱：
+
+| 常见生产陷阱 | 底层机理与触发症状 | 工程规避与排查建议 |
+| :--- | :--- | :--- |
+| <NW b>同队列`capability`截断盲区</NW> | `enqueue`对所有插件实行**一票否决**：`overcommit`只放大集群总容量，而`capacity / proportion`仍按队列自身未放大的`capability`校验`allocated + inqueue + minReq <= capability`。若`A`、`B`在**同一队列**且`A`已吃满该队列`capability`，全局`overcommit-factor`调到`2.0`也救不了`B` | 通过`kubectl describe podgroup`区分事件：`resource in cluster is overused`为全局`overcommit`拦截，`queue resource quota insufficient`则为队列`capacity`拦截；同队列场景需合理放大队列`capability`、在自定义队列插件中独立引入队列级超额入队系数，或拆分整机与碎卡队列 |
+| <NW b>缓冲上限二次锁死与控制面反噬</NW> | `50%`缓冲仍是有限水库，若`2 ~ 3`个多机大作业同时被碎片卡在`Inqueue`，会再次打满缓冲触发阻塞；反之若盲目把系数拉到`3.0+`甚至关闭`overcommit`，又会退回海量`Pending Pod`洪峰拖慢`etcd`与单主`Session` | 结合集群最大单作业规模与日常排队深度，从`1.3 ~ 1.5`起步灰度调优，并持续观测`vc-scheduler`单轮`Session`耗时与集群`Pending Pod`总量 |
+| <NW b>反向诱发大作业饿死与碎片恶化</NW> | 小任务`B`不断越过`A`进入集群消费空闲卡，若持续有小任务涌入且打散落点，会把陆续释放的节点再次打碎，令大作业`A`永久凑不齐整机而饿死 | **治本必须打组合拳**：小任务入口叠加高`GPU`权重`binpack`紧塞半满机（详见[训推Binpack与Spread调度实战](/ai/thousand-gpu-cluster/binpack-vs-spread-scheduling-for-training-and-inference)），运行期配合受控`Descheduler`腾退低水位碎卡（详见[智算集群碎片整理与重调度实战](/ai/thousand-gpu-cluster/gpu-defragmentation-and-controlled-descheduler-practice)），并结合`priority / sla`等待提权或抢占保障高优大作业 |
+| <NW b>异构同名卡混算失真</NW> | 原生`overcommit`仅按资源名`nvidia.com/gpu`汇总全局总账，不区分`B200 / H200 / L40S`。当某一昂贵卡型已满载碎片化而另一廉价卡型大量空闲时，全局`1.5`倍总账仍会持续放行大量贵卡作业转`Inqueue`堆积无效`Pending Pod` | 异构多卡集群尽量按节点池/队列隔离，或在卡级配额插件中按具体卡型号分别核算`Inqueue`缓冲 |
+| <NW b>监控误告警与弹性扩容误触发</NW> | 放宽入队后原本留在`PodGroup=Pending`的作业会提前生成真实`Pending Pod`，可能触发按`Pending Pod`数量或时长配置的误告警；若集群接入了按`Pending Pod`驱动的`Cluster Autoscaler`，还可能诱发超出预期的过度扩容 | 将排队告警指标与`PodGroup`相位及队列配额关联解耦；启用云端节点弹性扩容的集群应谨慎评估`overcommit-factor`与节点组上限的联动 |
+| <NW b>扩大`Session`扫描与抢占抖动</NW> | 更多无法立即落位的`Pod`滞留于`Inqueue`中，每轮`1s`周期`Session`的`allocate / preempt / reclaim`都需重复扫描；若低优或核心作业未明确标注抢占边界，易引发无效抢占评估开销与状态抖动 | 严格落实后文`volcano.sh/preemptable: "true/false"`显式标注与`gang`保护阈值规范，控制无效抢占触发 |
+
 ### Preempt队内抢占与Reclaim跨队列回收实战
 
 在实际生产配置中，`Preempt`与`Reclaim`常被混为一谈，其实两者的作用边界与生效前提截然不同：
@@ -485,7 +525,7 @@ kubectl get events --sort-by='.lastTimestamp' | grep -E "Evicted|Reclaim|Preempt
 
 构建扛得住多部门激烈用卡博弈的生产级`Volcano`批调度中枢，关键在于吃透其全内存快照机制与四条配置准则：
 
-1. **吃透`Session`快照下的`Actions × Plugins`正交设计**：依靠单主实例在`OpenSession`内串行执行`enqueue → allocate → preempt → reclaim → backfill`，在启用层级`capacity`时务必剔除与之互斥的默认`proportion`插件，并保留`overcommit`拦截无效`Pending Pod`洪峰。
+1. **吃透`Session`快照下的`Actions × Plugins`正交设计**：依靠单主实例在`OpenSession`内串行执行`enqueue → allocate → preempt → reclaim → backfill`，在启用层级`capacity`时务必剔除与之互斥的默认`proportion`插件；同时合理配置`overcommit-factor`（如`1.3 ~ 1.5`），在拦截无效`Pending Pod`洪峰与防止碎卡诱发`Inqueue`队头阻塞之间取得平衡，并警惕同队列`capability`截断与大作业饿死风险。
 2. **手工锁死`root`上限筑牢层级队列防崩底线**：遵循`guarantee <= deserved <= capability`三水位实现部门间闲时借卡、忙时秒级收回；务必预先为顶层`root`队列写入宽裕的静态`capability`，彻底免疫单机离线或`MIG`拆卡诱发的全局校验停摆，并在多代混插集群按需选择“一卡型一队列”隔离、`DRA / NodeGroup`社区原生新特性或自研插件实现卡型号级`Quota`精准管控。
 3. **显式对齐`Gang`契约与可抢占边界**：所有多机分布式作业必须声明真实的`minAvailable`消除部分就绪死锁，同时养成显式标注`PriorityClass`与`volcano.sh/preemptable: "true/false"`的生产规范，确保紧急作业抢得动、核心长训稳得住。
 
@@ -496,5 +536,6 @@ kubectl get events --sort-by='.lastTimestamp' | grep -E "Evicted|Reclaim|Preempt
 - [Volcano Official Documentation: Architecture, Session Lifecycle & Actions/Plugins](https://volcano.sh/en/docs/architecture/)
 - [Volcano Official Guide: Hierarchical Queue & Capacity Plugin Governance](https://volcano.sh/en/docs/hierarchical_queue/)
 - [Volcano Official Guide: Gang Scheduling, Priority, Preemption & Reclamation](https://volcano.sh/en/docs/plugins/)
+- [Volcano Source Code: Overcommit Plugin (`overcommit.go`)](https://github.com/volcano-sh/volcano/blob/master/pkg/scheduler/plugins/overcommit/overcommit.go)
 - [Volcano User Guide: DeviceClass Quota & NodeGroup Resource Limits](https://github.com/volcano-sh/volcano/blob/master/docs/user-guide/how_to_use_dra_quota.md)
 - [Kubernetes Official Documentation: Pod Priority and Preemption](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/)

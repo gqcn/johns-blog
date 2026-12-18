@@ -25,7 +25,7 @@ keywords:
 description: "深入解析Volcano调度器的Actions和Plugins机制，包括调度器配置、各个Action的执行流程、Plugins的作用和配置方法，帮助用户理解Volcano调度器的核心架构和工作原理。"
 date: "2025-07-19"
 last_update:
-  date: "2025-11-05"
+  date: "2026-12-18"
 ---
 
 
@@ -48,16 +48,16 @@ graph TB
     Reclaim --> Backfill[backfill 回填动作]
     Backfill --> End([调度周期结束])
 
-    Enqueue -.-> E1[drf<br/>proportion<br/>resourcequota<br/>capacity]
+    Enqueue -.-> E1[drf<br/>overcommit<br/>proportion<br/>resourcequota<br/>capacity]
     
     Allocate -.-> A1[priority<br/>gang<br/>drf<br/>predicates<br/>proportion]
     Allocate -.-> A2[nodeorder<br/>binpack<br/>numaaware<br/>task-topology<br/>sla]
-    Allocate -.-> A3[tdm<br/>deviceshare<br/>overcommit<br/>capacity]
+    Allocate -.-> A3[tdm<br/>deviceshare<br/>capacity]
     Allocate -.-> A4[network-topology-aware<br/>resource-strategy-fit]
     
     Preempt -.-> P1[priority<br/>gang<br/>conformance<br/>drf<br/>predicates]
     Preempt -.-> P2[proportion<br/>nodeorder<br/>task-topology<br/>sla<br/>tdm]
-    Preempt -.-> P3[overcommit<br/>pdb]
+    Preempt -.-> P3[pdb]
     
     Reclaim -.-> R1[priority<br/>gang<br/>conformance<br/>drf<br/>predicates]
     Reclaim -.-> R2[proportion<br/>task-topology<br/>sla<br/>pdb<br/>capacity]
@@ -78,9 +78,9 @@ graph TB
 
 | 动作 | 说明 | 动作介绍 | 关联插件 |
 |------|------|------|-------------|
-| `enqueue` | 入队 | 将待调度的作业加入调度队列，检查作业是否满足入队条件（如资源配额、队列容量等） | `drf`, `proportion`, `resourcequota`, `capacity` |
-| `allocate` | 分配 | 为作业分配资源，选择合适的节点进行任务调度，这是最核心的调度动作 | `priority`, `gang`, `drf`, `predicates`, `proportion`, `nodeorder`, `binpack`, `numaaware`, `task-topology`, `sla`, `tdm`, `deviceshare`, `overcommit`, `capacity`, `network-topology-aware`, `resource-strategy-fit` |
-| `preempt` | 抢占 | 当资源不足时，抢占低优先级任务的资源给高优先级任务（同队列内） | `priority`, `gang`, `conformance`, `drf`, `predicates`, `proportion`, `nodeorder`, `task-topology`, `sla`, `tdm`, `overcommit`, `pdb` |
+| `enqueue` | 入队 | 将待调度的作业加入调度队列，检查作业是否满足入队条件（如资源配额、队列容量、入队超额缓冲等） | `drf`, `overcommit`, `proportion`, `resourcequota`, `capacity` |
+| `allocate` | 分配 | 为作业分配资源，选择合适的节点进行任务调度，这是最核心的调度动作 | `priority`, `gang`, `drf`, `predicates`, `proportion`, `nodeorder`, `binpack`, `numaaware`, `task-topology`, `sla`, `tdm`, `deviceshare`, `capacity`, `network-topology-aware`, `resource-strategy-fit` |
+| `preempt` | 抢占 | 当资源不足时，抢占低优先级任务的资源给高优先级任务（同队列内） | `priority`, `gang`, `conformance`, `drf`, `predicates`, `proportion`, `nodeorder`, `task-topology`, `sla`, `tdm`, `pdb` |
 | `reclaim` | 回收 | 回收超出配额队列的资源，重新分配给资源不足的队列（跨队列） | `priority`, `gang`, `conformance`, `drf`, `predicates`, `proportion`, `task-topology`, `sla`, `pdb`, `capacity` |
 | `backfill` | 回填 | 利用碎片资源调度小型任务，提高资源利用率 | `priority`, `gang`, `drf`, `predicates`, `nodeorder`, `binpack`, `numaaware`, `task-topology`, `sla`, `tdm`, `deviceshare`, `network-topology-aware`, `resource-strategy-fit` |
 
@@ -91,7 +91,7 @@ graph TB
 - **节点选择插件**：`nodeorder`、`binpack`、`numaaware`、`task-topology`、`network-topology-aware` - 负责节点打分和选择
 - **资源策略插件**：`resource-strategy-fit` - 提供灵活的资源调度策略（`MostAllocated`/`LeastAllocated`）和异构资源优化
 - **设备管理插件**：`deviceshare` - 负责`GPU`等特殊设备的共享调度
-- **特殊场景插件**：`tdm`（时分复用）、`sla`（服务质量）、`overcommit`（超额分配）
+- **特殊场景插件**：`tdm`（时分复用）、`sla`（服务质量）、`overcommit`（入队超额缓冲）
 - **保护机制插件**：`conformance`、`pdb` - 确保调度符合`Kubernetes`规范和服务可用性
 
 | 插件 | 说明 | 关联动作 | 插件介绍 |
@@ -109,7 +109,7 @@ graph TB
 | `sla` | 服务级别协议 | `allocate`, `backfill`, `preempt`, `reclaim` | 实现服务级别协议管理，确保任务的调度符合特定的服务质量要求 |
 | `tdm` | 时分复用 | `allocate`, `backfill`, `preempt` | 实现时分复用机制，允许不同系统在不同时间段共享同一节点的资源 |
 | `deviceshare` | 设备共享 | `allocate`, `backfill` | 支持在同一节点上安全高效地共享`GPU`、`FPGA`等特殊硬件资源 |
-| `overcommit` | 超额分配 | `allocate`, `preempt` | 允许节点资源被"超额预定"，提高资源利用率 |
+| `overcommit` | 入队超额缓冲 | `enqueue` | 在`enqueue`阶段按`overcommit-factor`放大集群入队缓冲窗口，兼顾抑制`Pending Pod`洪峰与缓解碎卡入队阻塞 |
 | `pdb` | `PodDisruptionBudget`支持 | `preempt`, `reclaim` | 在调度和驱逐任务时，遵守`Kubernetes`的`PDB`约束，保障服务可用性 |
 | `resourcequota` | 资源配额 | `enqueue` | 支持队列或命名空间级别的资源配额限制，防止资源被单一队列/用户占满 |
 | `rescheduling` | 重调度 | 无直接关联 | 动态检测资源碎片或节点利用率低下情况，自动触发任务重调度，提升集群整体利用率 |

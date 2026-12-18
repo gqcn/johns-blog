@@ -10,7 +10,7 @@ description: "全面解析Volcano调度器的24个核心Plugins（priority、gan
 toc_max_heading_level: 2
 date: "2025-11-05"
 last_update:
-  date: "2026-02-02"
+  date: "2026-12-18"
 ---
 
 
@@ -1231,78 +1231,33 @@ spec:
                   volcano.sh/gpu-mem: 4096 # 申请4GB显存分片
 ```
 
-## overcommit（超额分配）
+## overcommit（入队超额缓冲）
 
-**主要功能**：允许节点资源被"超额预定"。
+**主要功能**：在`enqueue`入队阶段放大调度器感知的集群可入队资源上限，在“拦截无效`Pending Pod`洪峰”与“防止碎片化导致入队队头阻塞”之间提供可控的缓冲窗口。
 
-**关联动作**：`allocate`, `preempt`
+**关联动作**：`enqueue`（仅注册`JobEnqueueableFn`与`JobEnqueuedFn`，**不参与`allocate`与`preempt`**，不会导致物理节点上的资源超卖或节点`OOM`）
 
-**工作原理**：
-- 该插件仅在`enqueue`动作生效，`allocate`动作无效。
-- `overcommit` 插件通过调度层面对节点资源进行"超额预定"（`Overcommit`），并不是物理硬件超频，而是放大调度器感知的节点可分配资源。
-- 支持为节点设置超配策略，通过 `overcommit-factor`、`cpu-overcommit-ratio`、`mem-overcommit-ratio` 等参数，将节点的"可分配资源"虚拟放大。例如节点实际 `100` 核 `CPU`，设置 `cpu-overcommit-ratio: 2.0` 后，调度器视为可分配 `200` 核。
-- 在调度决策阶段，允许任务总资源请求超过节点实际物理资源，实现资源的"虚拟扩容"，适合实际资源消耗远低于申请量的场景（如离线批处理、AI 推理等）。
-- `Kubernetes` 本身支持资源 `overcommit`，`Volcano` 通过插件机制进一步增强了资源超配的灵活性和粒度。
-- 超配策略仅影响调度决策，节点 `kubelet` 仍按物理资源运行容器，若所有任务实际消耗接近申请值，可能导致节点资源耗尽、任务 `OOM` 或性能抖动。
-- 建议根据节点实际资源消耗情况合理设置超配比例，平衡资源利用率与稳定性。
+**工作原理**（参考上游源码[`overcommit.go`](https://github.com/volcano-sh/volcano/blob/master/pkg/scheduler/plugins/overcommit/overcommit.go)）：
+- **`enqueue / Inqueue`门禁的设计目的**：新提交的`PodGroup`默认处于`Pending`态，只有通过`enqueue`检查晋升为`Inqueue`后，`vc-controller-manager`才会实例化底层`Pod`。该两阶段门禁用于减少无效`Pending Pod`数量，避免集群满载时大批无法调度的`Pod`拖垮`etcd`、`APIServer`与单主`Session`计算，同时降低`allocate`阶段的无效试排开销。
+- **集群级入队账本校验**：每个`Session`开启时，`overcommit`按`idleResource = totalResource × overcommit-factor - used`计算集群可入队余额，并累计当前处于`Inqueue`（及已`Running`但未全部分配）作业的最小资源需求`inqueueResource`。当新作业申请进入`Inqueue`时，仅当`inqueueResource + jobMinReq <= idleResource`（按作业请求的资源维度校验）才返回`Permit`，否则拒绝并向`PodGroup`写入`resource in cluster is overused`事件。
+- **典型生产用法（破解碎片化引发的`Inqueue`队头阻塞）**：当集群剩余`16`张空闲`GPU`但因碎片化凑不出`2`台八卡整机时，先提交的`16`卡大任务`A`在`enqueue`阶段账面过关进入`Inqueue`并扣减`16`卡入队额度，到了`allocate`阶段成组失败却不会退回`Pending`；随后提交的`4`卡或`8`卡小任务`B`会被`enqueue`判定集群已满而拒绝，导致空卡全员闲置。将`overcommit-factor`调高至`1.5`（允许额外`50%`资源请求入队）后，小任务`B`即可越过任务`A`顺利建出`Pod`，再经`allocate / backfill`填进碎卡盘活利用率。
 
-**注意事项**：
+**常见问题与注意事项**：
 
-1. 需谨慎使用，避免资源争抢导致任务 `OOM` 或性能抖动。
-2. 在`Volcano`的内部插件实现中，比如`overcommit`、`capacity`、`proportion`等插件针对智算卡（如`GPU/NPU/PPU`等）维度的配额管理支持得不好，其内部实现都是按照资源名称（`ResourceName`）进行配额管理，没有考虑卡维度的资源配额。例如，针对`NVIDIA-H200`和`NVIDIA-GeForce-RTX-4090`的资源名称都是`nvidia.com/gpu`，在`overcommit`插件内部实现中都被当做一种资源进行超配，导致配额计算不准确。
+1. **全局`overcommit-factor`无法绕过同队列`capability`截断**：`enqueue`对所有插件实行一票否决——`overcommit`只放大集群总容量，而`capacity`或`proportion`插件仍按队列自身未放大的`capability`校验`allocated + inqueue + minReq <= capability`。若大小任务在同一队列且大任务已吃满本队列`capability`，全局`overcommit-factor`调得再大也无法放行小任务（此时`PodGroup`事件会提示`queue resource quota insufficient`，而非`resource in cluster is overused`）。
+2. **缓冲上限有限，系数过高又会反噬控制面**：`1.5`倍缓冲在多个大作业同时被碎片卡住时仍会被打满而再次阻塞；若将系数拉得过高（如`3.0+`或直接移除`overcommit`），又会重新引爆`Pending Pod`洪峰，加重`etcd`与调度器`Session`负担。
+3. **治标不治本，且需防范大任务饿死**：放行小任务后若缺少`binpack`紧塞或`sla`等待老化提权，持续涌入的小任务反而会进一步切碎释放出的节点，导致大任务长期饿死；生产环境需联合高`GPU`权重`binpack`、整机队列隔离与`Descheduler`碎片整理形成闭环。
+4. **异构卡同名（`nvidia.com/gpu`）混算失真**：原生`overcommit`、`capacity`、`proportion`等插件均按`ResourceName`汇总算账，不区分具体卡型号。例如集群混布`NVIDIA-H200`与`NVIDIA-L40S`时，资源名均为`nvidia.com/gpu`，即便某一卡型已满载碎片化，另一卡型的空闲总量仍会让全局入队窗口持续放行无效`Pending Pod`。
+5. **干扰监控告警与`Cluster Autoscaler`扩容信号**：更多作业提前建出`Pending Pod`，可能触发基于`Pending Pod`数量或时长的误告警，或在启用按`Pending Pod`驱动的弹性扩容时诱发超出预期的节点扩容。
+6. **增大`Session`扫描与抢占评估开销**：滞留于`Inqueue`的待调度`Pod`增多后，每轮`Session`的`allocate / preempt / reclaim`都需重复扫描；未显式声明`volcano.sh/preemptable`与`gang`边界的作业易增加无效抢占评估抖动。
 
 **参数说明**：
 
-**全局插件参数**：
+`overcommit`插件仅支持在调度器全局配置（`volcano-scheduler.conf`）中配置以下唯一参数（不支持`Job`级`spec.plugins`覆写）：
 
-| 参数名                | 类型   | 默认值 | 说明                        |
-|---------------------|--------|--------|-----------------------------|
-| `overcommit-factor`   | `float`  | `1.2`    | 超额分配因子（全局生效）    |
-| `cpu-overcommit-ratio`| `float`  | 无     | `CPU` 资源超配比例，未配置则不超配 |
-| `mem-overcommit-ratio`| `float`  | 无     | 内存资源超配比例，未配置则不超配 |
-
-> **说明：**
-> - `overcommit-factor` 为全局默认超配因子，若未配置 `cpu-overcommit-ratio` 或 `mem-overcommit-ratio` 时生效。
-> - 建议根据节点实际资源消耗情况合理设置，避免因超配导致 `OOM`。
-
-
-**全局插件参数示例**：
-```yaml
-- name: overcommit
-  arguments:
-    overcommit-factor: 1.5
-```
-
-
-**Job插件参数**：
-
-`Volcano` 支持在 `Job` 级别通过 `spec.plugins` 单独配置 `overcommit` 插件参数，实现更细粒度的超配调度控制。
-
-| 参数名                | 类型   | 说明                                  |
-|---------------------|--------|---------------------------------------|
-| `overcommitFactor`      | `float`  | 当前 `Job` 的超配因子，优先生效于全局配置 |
-| `cpuOvercommitRatio`   | `float`  | 当前 `Job` 的 `CPU` 超配比例               |
-| `memOvercommitRatio`   | `float`  | 当前 `Job` 的内存超配比例                |
-
-> **说明：**
-> - `Job` 层级参数仅对当前 `Job` 生效，不影响全局其它任务。
-> - 未配置参数时，默认继承全局 `overcommit` 配置。
-
-**Job插件参数示例**：
-```yaml
-spec:
-  plugins:
-    overcommit:
-      overcommitFactor: 1.3
-      cpuOvercommitRatio: 1.5
-      memOvercommitRatio: 1.2
-```
-
-**Job插件参数与全局参数关系**
-
-- `Job` 层级的 `overcommit` 参数不会覆盖全局配置，而是基于全局配置做细粒度补充。
-- 仅对当前 `Job` 有效，不影响其它 `Job` 和全局调度策略。
-
+| 参数名 | 类型 | 默认值 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `overcommit-factor` | `float` | `1.2` | 集群级入队超额放大系数（须`>= 1.0`，配置小于`1.0`时自动回退为`1.2`） |
 
 **使用示例**：
 ```yaml
@@ -1313,12 +1268,23 @@ metadata:
   namespace: volcano-system
 data:
   volcano-scheduler.conf: |
+    actions: "enqueue, allocate, preempt, reclaim, backfill"
     tiers:
+    - plugins:
+      - name: priority
+      - name: gang
+      - name: conformance
     - plugins:
       - name: overcommit
         arguments:
-          cpu-overcommit-ratio: 2.0   # 允许CPU超配2倍
-          mem-overcommit-ratio: 1.5   # 允许内存超配1.5倍
+          # 允许额外 50% 的资源请求进入 Inqueue 缓冲，缓解碎卡导致的入队队头阻塞
+          overcommit-factor: 1.5
+      - name: drf
+      - name: predicates
+      - name: capacity
+        enableHierarchy: true
+      - name: nodeorder
+      - name: binpack
 ```
 
 ## pdb（PodDisruptionBudget 支持）
