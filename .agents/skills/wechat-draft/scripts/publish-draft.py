@@ -317,7 +317,7 @@ def find_existing(
 
 
 def original_article_type(source_markdown: str) -> int:
-    p = source_markdown.replace("\\", "/")
+    p = "/" + source_markdown.replace("\\", "/").lstrip("/")
     if "/blog/" in p or "/8000-生活笔记/" in p:
         return 17
     return 8
@@ -437,8 +437,11 @@ def save_draft(
     writer_id: str,
     album: dict | None,
 ) -> dict:
-    boxes = crop_boxes(fileid)
-    crop_payload = json.dumps({"crop_list": boxes, "crop_list_percent": boxes}, ensure_ascii=False)
+    if fileid:
+        boxes = crop_boxes(fileid)
+        crop_payload = json.dumps({"crop_list": boxes, "crop_list_percent": boxes}, ensure_ascii=False)
+    else:
+        crop_payload = ""
     updating = bool(app_msg_id)
     data = {
         "token": token,
@@ -523,8 +526,11 @@ def save_error(result: dict) -> str:
     return "; ".join(parts)
 
 
-def run_generate(md_path: Path) -> Path:
-    cmd = ["node", str(HERE / "generate.mjs"), str(md_path)]
+def run_generate(md_path: Path, *, no_cover: bool = False) -> Path:
+    cmd = ["node", str(HERE / "generate.mjs")]
+    if no_cover:
+        cmd.append("--no-cover")
+    cmd.append(str(md_path))
     subprocess.run(cmd, check=True, cwd=str(REPO))
     raw = md_path.read_text(encoding="utf-8")
     m = re.search(r'^slug:\s*"([^"]+)"', raw, re.M) or re.search(r"^slug:\s*(.+)$", raw, re.M)
@@ -557,11 +563,11 @@ def replace_local_images(html: str, mapping: dict[str, str]) -> str:
     return out
 
 
-def preview_dir_from_arg(value: Path) -> Path:
+def preview_dir_from_arg(value: Path, *, no_cover: bool = False) -> Path:
     if value.is_dir():
         return value
     if value.suffix.lower() == ".md":
-        return run_generate(value)
+        return run_generate(value, no_cover=no_cover)
     raise RuntimeError(f"expected a markdown file or preview directory: {value}")
 
 
@@ -577,7 +583,7 @@ def cmd_list(sess, token) -> None:
         print(f"{item_id}\t{title}")
 
 
-def publish(preview: Path, *, cover: Path | None, dry_run: bool) -> None:
+def publish(preview: Path, *, cover: Path | None, no_cover: bool, dry_run: bool) -> None:
     meta_path = preview / "meta.json"
     html_path = preview / "wechat-body.html"
     img_dir = preview / "images"
@@ -591,15 +597,15 @@ def publish(preview: Path, *, cover: Path | None, dry_run: bool) -> None:
     article_type = original_article_type(source_md)
 
     cover_path = cover
-    if cover_path is None:
+    if cover_path is None and not no_cover:
         candidate = img_dir / "cover-235.jpg"
         if candidate.exists():
             cover_path = candidate
-    if cover_path is None or not cover_path.exists():
+    if not no_cover and (cover_path is None or not cover_path.exists()):
         raise RuntimeError(
             "cover image missing: pass --cover or place images/cover-235.jpg in the preview dir"
         )
-    if cover_path.resolve() != (img_dir / "cover-235.jpg").resolve():
+    if cover_path is not None and cover_path.resolve() != (img_dir / "cover-235.jpg").resolve():
         compose_cover(cover_path, img_dir / "cover-235.jpg")
         cover_path = img_dir / "cover-235.jpg"
 
@@ -620,19 +626,23 @@ def publish(preview: Path, *, cover: Path | None, dry_run: bool) -> None:
         print("album (none)")
     if dry_run:
         print("DRY_RUN title", title)
-        print("DRY_RUN cover", cover_path)
+        print("DRY_RUN cover", cover_path or "(none)")
         print("DRY_RUN original", 1, "article_type", article_type)
         return
 
-    cover_id, cover_cdn = upload_image(sess, token, ticket, slave_user, cover_path, scene=1)
-    cdn_235, cdn_11 = crop_cover(sess, token, cover_id, cover_cdn)
-    square = img_dir / "cover-11.jpg"
-    # cropimage often fails and both URLs stay the wide cover, so the 1:1
-    # frame letterboxes. Upload the local center square when that happens.
-    if square.exists() and (cdn_11 == cover_cdn or cdn_11 == cdn_235):
-        _square_id, cdn_11 = upload_image(sess, token, ticket, slave_user, square, scene=1)
-        print("cover-11", _square_id)
-    print("cover", cover_id)
+    if cover_path is not None:
+        cover_id, cover_cdn = upload_image(sess, token, ticket, slave_user, cover_path, scene=1)
+        cdn_235, cdn_11 = crop_cover(sess, token, cover_id, cover_cdn)
+        square = img_dir / "cover-11.jpg"
+        # cropimage often fails and both URLs stay the wide cover, so the 1:1
+        # frame letterboxes. Upload the local center square when that happens.
+        if square.exists() and (cdn_11 == cover_cdn or cdn_11 == cdn_235):
+            _square_id, cdn_11 = upload_image(sess, token, ticket, slave_user, square, scene=1)
+            print("cover-11", _square_id)
+        print("cover", cover_id)
+    else:
+        cover_id, cover_cdn, cdn_235, cdn_11 = "", "", "", ""
+        print("cover (none)")
 
     names = sorted(
         p.name
@@ -707,7 +717,7 @@ def publish(preview: Path, *, cover: Path | None, dry_run: bool) -> None:
     if err:
         print("errmsg", err)
         raise SystemExit(1)
-    meta["cover"] = "images/cover-235.jpg"
+    meta["cover"] = "images/cover-235.jpg" if cover_path is not None else ""
     meta["draft"] = {
         "appMsgId": int(app_msg_id) if str(app_msg_id).isdigit() else app_msg_id,
         "status": "saved",
@@ -734,6 +744,7 @@ def main() -> None:
         help="Markdown article or wechat-preview directory",
     )
     parser.add_argument("--cover", type=Path, help="Source illustration to compose into cover-235.jpg")
+    parser.add_argument("--no-cover", action="store_true", help="Save draft without a cover image")
     parser.add_argument("--list", action="store_true", help="List current drafts and exit")
     parser.add_argument("--dry-run", action="store_true", help="Login and match drafts, do not save")
     args = parser.parse_args()
@@ -748,9 +759,9 @@ def main() -> None:
     target = Path(args.target)
     if not target.is_absolute():
         target = (Path.cwd() / target).resolve()
-    preview = preview_dir_from_arg(target)
+    preview = preview_dir_from_arg(target, no_cover=args.no_cover)
     cover = args.cover.resolve() if args.cover else None
-    publish(preview, cover=cover, dry_run=args.dry_run)
+    publish(preview, cover=cover, no_cover=args.no_cover, dry_run=args.dry_run)
 
 
 if __name__ == "__main__":

@@ -450,21 +450,33 @@ function freezeCodeSpaces(html) {
     .replace(/ {2,}/g, (spaces) => '&#160;'.repeat(spaces.length));
 }
 
+function parseYamlScalar(yaml, key) {
+  const dq = yaml.match(new RegExp(`^${key}:\\s*"((?:\\\\.|[^"\\\\])*)"`, 'm'));
+  if (dq) {
+    try {
+      return JSON.parse(`"${dq[1]}"`).trim();
+    } catch {
+      return dq[1].replace(/\\"/g, '"').replace(/\\\\/g, '\\').trim();
+    }
+  }
+  const sq = yaml.match(new RegExp(`^${key}:\\s*'((?:''|[^'])*)'`, 'm'));
+  if (sq) return sq[1].replace(/''/g, "'").trim();
+  const plain = yaml.match(new RegExp(`^${key}:\\s*(\\S.*)$`, 'm'));
+  return plain ? plain[1].trim() : '';
+}
+
 function parseFrontmatter(raw) {
   const m = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
   if (!m) return { meta: {}, body: raw };
   const yaml = m[1];
   const body = raw.slice(m[0].length);
   const meta = {};
-  const title = yaml.match(/^title:\s*"([^"]+)"/m) || yaml.match(/^title:\s*(.+)$/m);
-  const slug = yaml.match(/^slug:\s*"([^"]+)"/m) || yaml.match(/^slug:\s*(.+)$/m);
-  const desc =
-    yaml.match(/^description:\s*"([^"]*)"/m) ||
-    yaml.match(/^description:\s*'([^']*)'/m) ||
-    yaml.match(/^description:\s*(\S.*)$/m);
-  if (title) meta.title = title[1].trim();
-  if (slug) meta.slug = slug[1].trim().replace(/^\//, '');
-  if (desc) meta.description = desc[1].trim();
+  const title = parseYamlScalar(yaml, 'title');
+  const slug = parseYamlScalar(yaml, 'slug');
+  const desc = parseYamlScalar(yaml, 'description');
+  if (title) meta.title = title;
+  if (slug) meta.slug = slug.replace(/^\//, '');
+  if (desc) meta.description = desc;
   return { meta, body };
 }
 
@@ -1143,7 +1155,30 @@ function wrapAdmonitions(html) {
   return out;
 }
 
+// WeChat already adds generous spacing below the title/author/star header.
+// Zero out the first top-level block's top margin so opening headings, figures,
+// or callouts do not stack extra whitespace at the top of the article.
+function trimLeadingTopMargin(html) {
+  return String(html).replace(
+    /^(\s*<[a-z][a-z0-9-]*\b[^>]*\bstyle=")([^"]*)(")/i,
+    (all, pre, style, post) => {
+      const updated = style
+        .replace(/(^|;\s*)margin-top\s*:\s*[^;]+/gi, '$1margin-top:0')
+        .replace(/(^|;\s*)margin\s*:\s*([^;]+)/gi, (_, sep, val) => {
+          const parts = val.trim().split(/\s+/);
+          if (parts.length === 1) return `${sep}margin:0 ${parts[0]} ${parts[0]}`;
+          if (parts.length === 2) return `${sep}margin:0 ${parts[1]} ${parts[0]}`;
+          if (parts.length === 3) return `${sep}margin:0 ${parts[1]} ${parts[2]}`;
+          if (parts.length === 4) return `${sep}margin:0 ${parts[1]} ${parts[2]} ${parts[3]}`;
+          return `${sep}margin:${val}`;
+        });
+      return `${pre}${updated}${post}`;
+    },
+  );
+}
+
 function articleChrome({ url, body }) {
+  const trimmedBody = trimLeadingTopMargin(body);
   const source = url
     ? `<p style="${S({
         margin: '28px 0 0',
@@ -1167,7 +1202,7 @@ function articleChrome({ url, body }) {
     overflowWrap: 'break-word',
     textAlign: 'left',
     textIndent: '0',
-  })}">${body}${source}</section>`);
+  })}">${trimmedBody}${source}</section>`);
 }
 
 function previewPage({ title, author, date, bodyHtml }) {
@@ -1216,10 +1251,12 @@ function clipDigest(text) {
 }
 
 async function main() {
-  const mdArg = process.argv[2];
+  const args = process.argv.slice(2);
+  const noCover = args.includes('--no-cover');
+  const mdArg = args.find((a) => !a.startsWith('--'));
   if (!mdArg) {
     console.error(
-      'usage: node .agents/skills/wechat-draft/scripts/generate.mjs <markdown-path>',
+      'usage: node .agents/skills/wechat-draft/scripts/generate.mjs [--no-cover] <markdown-path>',
     );
     process.exit(2);
   }
@@ -1292,30 +1329,38 @@ async function main() {
     images.set(`__MERMAID_${i}__`, `images/${outName}`);
   }
 
-  const firstHref = firstFigureHref(body);
-  if (!firstHref) {
-    throw new Error('文章没有可用的首图，不能做公众号封面');
-  }
-  let coverSrc = '';
-  if (firstHref.startsWith('__MERMAID_')) {
-    const rel = images.get(firstHref);
-    if (!rel) throw new Error(`首图未生成: ${firstHref}`);
-    coverSrc = path.join(outDir, rel);
+  let coverFile = '';
+  if (noCover) {
+    await rm(path.join(imgDir, 'cover-235.jpg'), { force: true });
+    await rm(path.join(imgDir, 'cover-11.jpg'), { force: true });
+    console.log('cover skipped (--no-cover)');
   } else {
-    const abs = resolveAsset(mdDir, firstHref);
-    const dedicated = abs && existsSync(path.dirname(abs))
-      ? ['cover.webp', 'cover.jpg', 'cover.png']
-          .map((name) => path.join(path.dirname(abs), name))
-          .find((p) => existsSync(p))
-      : '';
-    if (dedicated) coverSrc = dedicated;
-    else if (existsSync(abs)) coverSrc = abs;
-    else if (images.get(firstHref)) coverSrc = path.join(outDir, images.get(firstHref));
-    else throw new Error(`找不到文章首图: ${firstHref}`);
+    const firstHref = firstFigureHref(body);
+    if (!firstHref) {
+      throw new Error('文章没有可用的首图，不能做公众号封面');
+    }
+    let coverSrc = '';
+    if (firstHref.startsWith('__MERMAID_')) {
+      const rel = images.get(firstHref);
+      if (!rel) throw new Error(`首图未生成: ${firstHref}`);
+      coverSrc = path.join(outDir, rel);
+    } else {
+      const abs = resolveAsset(mdDir, firstHref);
+      const dedicated = abs && existsSync(path.dirname(abs))
+        ? ['cover.webp', 'cover.jpg', 'cover.png']
+            .map((name) => path.join(path.dirname(abs), name))
+            .find((p) => existsSync(p))
+        : '';
+      if (dedicated) coverSrc = dedicated;
+      else if (existsSync(abs)) coverSrc = abs;
+      else if (images.get(firstHref)) coverSrc = path.join(outDir, images.get(firstHref));
+      else throw new Error(`找不到文章首图: ${firstHref}`);
+    }
+    const coverPath = path.join(imgDir, 'cover-235.jpg');
+    console.log('cover source', path.relative(ROOT, coverSrc));
+    await composeCover(coverSrc, coverPath);
+    coverFile = 'images/cover-235.jpg';
   }
-  const coverPath = path.join(imgDir, 'cover-235.jpg');
-  console.log('cover source', path.relative(ROOT, coverSrc));
-  await composeCover(coverSrc, coverPath);
 
   const ctx = { images, mdDir, tables: [], inTable: false };
   // GFM treats a leading run of ` or ~ as plain text. In `甲`~`乙` the second
@@ -1394,7 +1439,6 @@ async function main() {
       prevDraft = undefined;
     }
   }
-  const coverFile = 'images/cover-235.jpg';
   const metaJson = {
     title,
     author: 'John Guo',
