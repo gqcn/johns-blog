@@ -195,7 +195,7 @@ spec:
               - name: dshm
                 emptyDir: { medium: Memory, sizeLimit: 48Gi } # 按 Prefill 内存限额 1/2 显式设定
               - name: local-model-cache
-                hostPath: { path: /var/lib/ai-platform/model-cache, type: DirectoryOrCreate }
+                hostPath: { path: /data/ai-platform/model-cache, type: Directory }
             initContainers:
               - name: model-fetcher
                 image: harbor.ai.internal/platform/model-fetcher:1.4-ubuntu26.04
@@ -228,7 +228,7 @@ spec:
               - name: dshm
                 emptyDir: { medium: Memory, sizeLimit: 80Gi } # 按 Decode 内存限额 1/2 显式设定
               - name: local-model-cache
-                hostPath: { path: /var/lib/ai-platform/model-cache, type: DirectoryOrCreate }
+                hostPath: { path: /data/ai-platform/model-cache, type: Directory }
             initContainers:
               - name: model-fetcher
                 image: harbor.ai.internal/platform/model-fetcher:1.4-ubuntu26.04

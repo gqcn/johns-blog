@@ -45,7 +45,7 @@ last_update:
 2. **不用`Git`如何实现模型权重的版本管理**：如同容器镜像由`OCI Registry`（`Manifest + Layer@sha256`）而非`Git`做版本治理，模型权重的版本与血缘统一收口于[统一AI资产平台](/ai/thousand-gpu-cluster/unified-ai-asset-platform-architecture-and-governance)的**`MySQL`三层不可变模型 + `S3 CAS`内容寻址实体池**：
    - **不可变版本与回滚**：`assets`（逻辑模型）→`asset_versions`（不可变版本号与`manifest_sha256`）→`asset_blobs`（按`SHA-256`存储的物理分片）；线上推理清单强制锁定不可变`@sha256`摘要，任何微调只生成新版本而不覆盖旧版本，异常时切换摘要即可秒级回滚。
    - **跨版本物理去重与安全治理**：不同微调版本共用未改动的词表、配置或底座分片时，底层`S3`仅保留单份物理块并通过引用计数执行防误删`GC`；同时内建“语料快照 → 基座 → 训练作业 → 评测报告”全链路血缘、`Safetensors`防`pickle`投毒校验以及`Ready → Released`上线审批门禁，补齐`Git`原生不具备的`AI`治理能力。
-3. **控制面零转发与`model-fetcher`本地`NVMe CAS`并发缓存**：拉取链路严格执行**控制面与数据面路径分离**——资产控制面仅在部署期校验`Released / Safetensors`准入并返回不可变`@sha256 URI`，在启动期未命中缓存时仅返回数十`KB`的分片`Manifest`与短效只读预签名`URL`（或由`model-fetcher`凭受控只读凭证直读`S3`中的不可变`Manifest`），**绝不经由业务服务代理转发百`GB`权重字节流**。每个推理`Pod`启动时，由自动注入的`model-fetcher InitContainer`先加宿主机本地文件锁防同机多副本重复下载，再检查宿主机本地`NVMe`缓存目录（如`/var/lib/ai-platform/model-cache/bases/<model>@sha256:...`）：命中则零网络传输秒级跳过；未命中则`16`路并发**直连**`XSKY XEOS`对象存储拉取`cas/blobs`物理分片，逐片核验`SHA-256`后原子`rename`落盘，最终由主推理容器按`subPath`只读挂载加载。
+3. **控制面零转发与`model-fetcher`本地`NVMe CAS`并发缓存**：拉取链路严格执行**控制面与数据面路径分离**——资产控制面仅在部署期校验`Released / Safetensors`准入并返回不可变`@sha256 URI`，在启动期未命中缓存时仅返回数十`KB`的分片`Manifest`与短效只读预签名`URL`（或由`model-fetcher`凭受控只读凭证直读`S3`中的不可变`Manifest`），**绝不经由业务服务代理转发百`GB`权重字节流**。每个推理`Pod`启动时，由自动注入的`model-fetcher InitContainer`先加宿主机本地文件锁防同机多副本重复下载，再检查宿主机本地`NVMe`缓存目录（如`/data/ai-platform/model-cache/bases/<model>@sha256:...`）：命中则零网络传输秒级跳过；未命中则`16`路并发**直连**`XSKY XEOS`对象存储拉取`cas/blobs`物理分片，逐片核验`SHA-256`后原子`rename`落盘，最终由主推理容器按`subPath`只读挂载加载。
 
 下面通过端到端交互时序图，完整展示部署期控制面版本解析、启动期本地`NVMe CAS`查重与`S3`并发直拉，以及运行期只读映射入显存的全链路数据流：
 
@@ -100,7 +100,7 @@ sequenceDiagram
 综合故障域隔离、无状态弹性与运维复杂度，**本专栏在自建专属智算集群中采用「受控`hostPath`（`type: Directory`）+ `model-fetcher InitContainer`」作为落地基线**，核心架构决策归纳为三点：
 
 1. **排除两类传统持久化`PVC`**：共享并行存储`PVC`会在高峰突发扩容时引发元数据风暴，并将训练侧异常`I/O`传导至在线业务；节点本地`Local PVC`本质是有状态节点粘性原语，会通过`nodeAffinity`锁死宿主机，破坏`Deployment`跨机漂移、滚动`maxSurge`扩容与同机多副本共享能力。
-2. **以受控`hostPath Directory`平衡极简故障域与安全边界**：同机多副本与滚动新旧`Pod`可零拷贝共享本地`NVMe CAS`缓存，直接消费`XSKY XEOS`唯一事实源（免双写`OCI`镜像）；运行期[`vLLM`](https://github.com/vllm-project/vllm) / [`SGLang`](https://github.com/sgl-project/sglang)直读原生`XFS / ext4`本地盘，彻底规避`FUSE`转发损耗与常驻`CSI / FUSE`守护进程异常引发挂载僵死（`Transport endpoint is not connected`）的风险。安全面则通过平台渲染器与`ValidatingAdmissionPolicy`锁死唯一白名单路径`/var/lib/ai-platform/model-cache`（`type: Directory`），配合主容器`subPath`只读挂载与`automountServiceAccountToken: false`收口权限。
+2. **以受控`hostPath Directory`平衡极简故障域与安全边界**：同机多副本与滚动新旧`Pod`可零拷贝共享本地`NVMe CAS`缓存，直接消费`XSKY XEOS`唯一事实源（免双写`OCI`镜像）；运行期[`vLLM`](https://github.com/vllm-project/vllm) / [`SGLang`](https://github.com/sgl-project/sglang)直读原生`XFS / ext4`本地盘，彻底规避`FUSE`转发损耗与常驻`CSI / FUSE`守护进程异常引发挂载僵死（`Transport endpoint is not connected`）的风险。安全面则通过平台渲染器与`ValidatingAdmissionPolicy`锁死唯一白名单路径`/data/ai-platform/model-cache`（`type: Directory`），配合主容器`subPath`只读挂载与`automountServiceAccountToken: false`收口权限。
 3. **跨云受限与合规演进的分流边界**：禁止`hostPath`的托管云或受限集群可无缝切至带`sizeLimit`的`emptyDir`；严格执行`Pod`安全合规（禁用`hostPath`）且要保留节点级去重的多租平台，可按现有底座分流至缓存型只读`PVC`，或将本地`NVMe CAS`下沉为`csi`内联临时卷（经只读`bind mount`零`hostPath`接入）；待资产流水线全面采用`OCI`模型打包且集群升至`Kubernetes v1.35+`（配`containerd 2.1+`）后，可再按需评估原生`ImageVolume`。
 
 ## 本地NVMe缓存路径规划与防冲突
@@ -111,10 +111,10 @@ sequenceDiagram
 
 ### 目录层级规范与并发防冲突约束
 
-推理节点在装机初始化阶段将独立本地`NVMe`数据盘（推荐`XFS`或`ext4`）挂载至父目录**`/var/lib/ai-platform`**，并仅在该`NVMe`文件系统内部创建**`model-cache/`**子目录与哨兵文件。整套本地`NVMe CAS`目录层级规范如下：
+推理节点在装机初始化阶段将独立本地`NVMe`数据盘（推荐`XFS`或`ext4`）挂载至父目录**`/data/ai-platform`**，并仅在该`NVMe`文件系统内部创建**`model-cache/`**子目录与哨兵文件。整套本地`NVMe CAS`目录层级规范如下：
 
 ```text
-/var/lib/ai-platform/               # Dedicated NVMe mount (XFS/ext4)
+/data/ai-platform/                  # Dedicated NVMe mount (XFS/ext4)
 └── model-cache/                    # Created ONLY on NVMe (Directory guard)
     ├── .mounted                    # Sentinel checked by model-fetcher
     ├── .locks/                     # Per-artifact flock files
@@ -148,7 +148,7 @@ sequenceDiagram
 flowchart TB
     Init["<b>InitContainer: model-fetcher</b><br/>读写挂载 /cache（校验落盘后立即退出）"]
 
-    subgraph WriteZone ["<span style='white-space:nowrap'><b>宿主机 NVMe 控制与写入区</b>（/var/lib/ai-platform/model-cache · 仅 InitContainer 读写）</span>"]
+    subgraph WriteZone ["<span style='white-space:nowrap'><b>宿主机 NVMe 控制与写入区</b>（/data/ai-platform/model-cache · 仅 InitContainer 读写）</span>"]
         direction LR
         Sentinel[".mounted<br/>掉盘哨兵校验"]
         Locks[".locks/<br/>flock 防并发重拉"]
@@ -190,7 +190,7 @@ flowchart TB
 
 这套目录与挂载设计背后的**五项核心防冲突约束**如下：
 
-1. **父目录挂载加`.mounted`哨兵，双重阻断掉盘写爆根盘**：若直接把盘挂在`model-cache`本身，掉盘后根盘空目录仍在，`hostPath.type: Directory`无法阻断百`GB`权重灌爆系统盘引发`DiskPressure`驱逐。将`NVMe`挂在父目录`/var/lib/ai-platform`后，掉盘时`model-cache/`会直接消失由`kubelet`熔断，叠加`model-fetcher`强校验`/cache/.mounted`形成双重护栏，并严禁权重写入容器`OverlayFS`层。
+1. **父目录挂载加`.mounted`哨兵，双重阻断掉盘写爆根盘**：若直接把盘挂在`model-cache`本身，掉盘后根盘空目录仍在，`hostPath.type: Directory`无法阻断百`GB`权重灌爆系统盘引发`DiskPressure`驱逐。将`NVMe`挂在父目录`/data/ai-platform`后，掉盘时`model-cache/`会直接消失由`kubelet`熔断，叠加`model-fetcher`强校验`/cache/.mounted`形成双重护栏，并严禁权重写入容器`OverlayFS`层。
 2. **不删锁跨容器`flock`与同盘`.staging/`原子切换，杜绝写冲突与脏读**：同机并发冷启的`model-fetcher`先对`.locks/<digest>.lock`加内核排他锁`flock(LOCK_EX)`并二次检查`.ready`——首副本拉取，其余阻塞等待并在锁释放后直接命中；持锁进程被强杀时内核会自动释锁，但**严禁删除`.lock`文件**以免`unlink`重建出不同`inode`击穿互斥。分片先写入`.staging/<pod-uid>-<digest>.tmp/`，验签`SHA-256`并落`.ready`后经同盘`O(1) rename()`原子切入`bases/`或`loras/`，防止读到半截权重。
 3. **`blobs/`原子落位加同盘硬链接，兼顾跨模型去重与`subPath`穿透**：公共分片落盘`blobs/sha256/`时**严禁直写目标路径**，应先写各自`.staging/`并设`0444`，再经同盘原子`link()`落位并`unlink()`临时路径（遇`EEXIST`直接复用既有`inode`，绝不覆写原文件），避免不同模型并发拉取公共词表或分片时覆写在读文件或分裂`inode`。`bases/`与`loras/`视图刻意用**硬链接而非软链接**，既实现跨版本零重复占盘，又确保主容器仅通过`subPath`挂载单个模型目录时，无需暴露`blobs/`即可透明读取权重。
 4. **容器双视图权限隔离**：仅`model-fetcher`以读写方式挂载完整`/cache`，落盘并将权限收口为`0755 / 0444`后退出；主推理容器仅通过`subPath`叠加`readOnly: true`投影获授基座与`LoRA`目录，既无法篡改缓存，也不可见`.locks/`、`.staging/`及同机其他租户权重。
@@ -203,7 +203,7 @@ flowchart TB
 生产上采用**平台侧非特权旁路`DaemonSet`**执行定时巡检与回收。围绕这一设计需要明确四点工程边界：
 
 1. **为何不能在业务推理`Pod`的`InitContainer`中顺带清理**：安全回收的前提是获取**本节点全租户活跃`Pod`的挂载引用**——无法退而求其次靠文件句柄或访问时间戳盲删，因为推理引擎加载完权重入显存后通常会关闭句柄，且主容器原地异常重启时**不会重跑`InitContainer`**，误删长期运行`Pod`的目录将直接导致原地重启失败。而生产推理`Pod`为守住租户安全边界必须关闭`automountServiceAccountToken: false`，绝不能将跨租户查询全节点`Pod`的权限下放给业务`Pod`，因此清理职责必须收口至独立于业务`Pod`的平台侧`DaemonSet`。
-2. **独立平台载体与最小权限隔离**：该`DaemonSet`部署在独立平台命名空间，不依赖`privileged`特权模式，仅挂载`/var/lib/ai-platform/model-cache`并绑定独立平台`ServiceAccount`（仅授本节点`Pod`只读`RBAC`），与业务推理`Pod`零权限耦合；同时随`Kubernetes`统一灰度升级与观测，还可顺带上报本机已缓存基座标签与指标供软亲和调度消费。
+2. **独立平台载体与最小权限隔离**：该`DaemonSet`部署在独立平台命名空间，不依赖`privileged`特权模式，仅挂载`/data/ai-platform/model-cache`并绑定独立平台`ServiceAccount`（仅授本节点`Pod`只读`RBAC`），与业务推理`Pod`零权限耦合；同时随`Kubernetes`统一灰度升级与观测，还可顺带上报本机已缓存基座标签与指标供软亲和调度消费。
 3. **与数据面常驻`CSI / FUSE DaemonSet`的故障域截然不同**：前文规避的`CSI / FUSE DaemonSet`处在在线推理的**数据面热路径**，一旦异常重启或卡死会直接导致存量容器挂载点失效（`Transport endpoint is not connected`）；而旁路清理`DaemonSet`位于**离线控制面**，低频巡检（如每`10 ~ 30`分钟一次），即便进程停止、崩溃或滚动升级，对正在运行的`vLLM / SGLang`服务**零影响**。
 4. **无竞态回收逻辑**：水位超`80%`时，旁路`DaemonSet`先查询本节点处于`Pending / Running`态的活跃`Pod`挂载引用，并在删目录前用非阻塞锁`flock(LOCK_EX | LOCK_NB)`试探对应模型锁（持锁则跳过，杜绝`TOCTOU`竞态）；依次回收零引用冷目录、超期`.staging/`残留及硬链接数为`1`且`mtime`超宽限期（如`30`分钟）的孤儿`blobs/`，回落至`65%`以下（不影响`XSKY XEOS`底账）。
 
@@ -249,15 +249,15 @@ flowchart TB
 ```bash
 # 在推理节点装机阶段初始化独立 NVMe 缓存分区（示例设备 /dev/nvme1n1）
 mkfs.xfs -f /dev/nvme1n1
-mkdir -p /var/lib/ai-platform
-mount -o noatime,nodiratime /dev/nvme1n1 /var/lib/ai-platform
+mkdir -p /data/ai-platform
+mount -o noatime,nodiratime /dev/nvme1n1 /data/ai-platform
 # 将设备 UUID 持久化写入 /etc/fstab（添加 nofail 避免单块缓存盘故障阻塞系统启动；掉盘时 model-cache 不存在仍可由 Directory 熔断）
-echo "UUID=$(blkid -s UUID -o value /dev/nvme1n1) /var/lib/ai-platform xfs defaults,nofail,noatime,nodiratime 0 0" >> /etc/fstab
+echo "UUID=$(blkid -s UUID -o value /dev/nvme1n1) /data/ai-platform xfs defaults,nofail,noatime,nodiratime 0 0" >> /etc/fstab
 
 # 仅在独立 NVMe 文件系统内创建缓存根、子目录与掉盘哨兵文件（严禁在根盘 / 下预建）
-mkdir -p /var/lib/ai-platform/model-cache/{.locks,.staging,blobs/sha256,bases,loras,.gc-meta}
-chmod 0755 /var/lib/ai-platform/model-cache /var/lib/ai-platform/model-cache/{bases,loras}
-touch /var/lib/ai-platform/model-cache/.mounted
+mkdir -p /data/ai-platform/model-cache/{.locks,.staging,blobs/sha256,bases,loras,.gc-meta}
+chmod 0755 /data/ai-platform/model-cache /data/ai-platform/model-cache/{bases,loras}
+touch /data/ai-platform/model-cache/.mounted
 ```
 
 完成节点本地缓存盘初始化后，下面以通用覆盖面较广的**`vLLM`**为例，给出集成受控`hostPath Directory`本地`CAS`缓存拉取、`subPath`最小权限只读挂载、`FP8`量化、前缀缓存、分块预填充、多`LoRA`复用及优雅排水钩子的单机`4`卡生产`Deployment`清单：
@@ -295,8 +295,8 @@ spec:
             sizeLimit: 80Gi # 按 Pod 内存限额 1/2 显式设定，支撑 TP=4 机内 NCCL 共享内存与 PyTorch IPC 零拷贝通信
         - name: node-model-cache
           hostPath:
-            path: /var/lib/ai-platform/model-cache
-            type: Directory # 父目录 /var/lib/ai-platform 预挂独立 NVMe 盘，掉盘时子目录不存在可阻断误写系统盘
+            path: /data/ai-platform/model-cache
+            type: Directory # 父目录 /data/ai-platform 预挂独立 NVMe 盘，掉盘时子目录不存在可阻断误写系统盘
       initContainers:
         - name: model-fetcher
           image: harbor.ai.internal/platform/model-fetcher:1.4-ubuntu26.04
