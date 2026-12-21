@@ -23,7 +23,7 @@ description: "在线推理若直接挂载跨节点共享网盘极易引爆扩容
 toc_max_heading_level: 3
 date: "2026-12-18"
 last_update:
-  date: "2026-12-18"
+  date: "2026-12-21"
 ---
 
 ## 无状态权重分发与版本治理
@@ -292,7 +292,7 @@ spec:
         - name: dshm
           emptyDir:
             medium: Memory
-            sizeLimit: 32Gi # 支撑 TP=4 机内 NCCL 共享内存与 PyTorch IPC 零拷贝通信
+            sizeLimit: 80Gi # 按 Pod 内存限额 1/2 显式设定，支撑 TP=4 机内 NCCL 共享内存与 PyTorch IPC 零拷贝通信
         - name: node-model-cache
           hostPath:
             path: /var/lib/ai-platform/model-cache

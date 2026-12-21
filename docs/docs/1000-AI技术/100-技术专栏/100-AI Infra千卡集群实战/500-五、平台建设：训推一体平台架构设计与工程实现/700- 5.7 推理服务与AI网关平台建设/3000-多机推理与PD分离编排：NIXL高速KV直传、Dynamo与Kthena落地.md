@@ -23,7 +23,7 @@ description: "超大模型单机八卡难以容纳，传统一体化混跑更会
 toc_max_heading_level: 3
 date: "2026-12-04"
 last_update:
-  date: "2026-12-15"
+  date: "2026-12-21"
 ---
 
 ## 一体化混跑瓶颈与PD分离机理
@@ -193,7 +193,7 @@ spec:
             automountServiceAccountToken: false
             volumes:
               - name: dshm
-                emptyDir: { medium: Memory, sizeLimit: 32Gi }
+                emptyDir: { medium: Memory, sizeLimit: 48Gi } # 按 Prefill 内存限额 1/2 显式设定
               - name: local-model-cache
                 hostPath: { path: /var/lib/ai-platform/model-cache, type: DirectoryOrCreate }
             initContainers:
@@ -226,7 +226,7 @@ spec:
             automountServiceAccountToken: false
             volumes:
               - name: dshm
-                emptyDir: { medium: Memory, sizeLimit: 32Gi }
+                emptyDir: { medium: Memory, sizeLimit: 80Gi } # 按 Decode 内存限额 1/2 显式设定
               - name: local-model-cache
                 hostPath: { path: /var/lib/ai-platform/model-cache, type: DirectoryOrCreate }
             initContainers:

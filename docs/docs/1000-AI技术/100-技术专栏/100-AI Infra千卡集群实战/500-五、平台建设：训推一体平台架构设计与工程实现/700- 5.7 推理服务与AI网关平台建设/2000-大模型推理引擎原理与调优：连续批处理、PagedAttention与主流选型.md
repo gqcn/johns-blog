@@ -23,7 +23,7 @@ description: "静态批处理与连续显存预留会让在线推理显存浪费
 toc_max_heading_level: 3
 date: "2026-12-04"
 last_update:
-  date: "2026-12-18"
+  date: "2026-12-21"
 ---
 
 ## 自回归推理特征与瓶颈剖析
@@ -148,7 +148,7 @@ last_update:
 ### 生产调优高频避坑与护栏
 
 1. **`CUDA Graph`捕获耗时与显存预留平衡**：默认开启`CUDA Graph`可将小批次解码阶段的`CPU`算子发射开销压至最低——**切勿为图启动快而随意添加`--enforce-eager`关闭计算图**，否则高并发解码`TPOT`往往恶化`20% ~ 35%`。由于引擎启动阶段录制多档`Batch Size`计算图会额外消耗`30 ~ 90`秒及`1 ~ 3 GiB`显存，生产清单务必独立配置宽裕的`startupProbe`（例如`periodSeconds: 5`、`failureThreshold: 120`提供`600`秒冷启窗口，防止被`livenessProbe`误杀陷入重启死循环）。
-2. **多卡`TP`机内共享内存（`/dev/shm`）扩容**：单机`TP=2/4/8`张量并行依赖`NCCL`共享内存与`PyTorch IPC`零拷贝通信，容器默认的`64 MiB` `/dev/shm`极易引发启动崩溃或通信降级，生产部署需显式挂载内存型`emptyDir`（如`medium: Memory`、`sizeLimit: 32Gi`）。
+2. **多卡`TP`机内共享内存（`/dev/shm`）扩容**：单机`TP=2/4/8`张量并行依赖`NCCL`共享内存与`PyTorch IPC`零拷贝通信，容器默认的`64 MiB` `/dev/shm`极易引发启动崩溃或通信降级，生产部署需显式挂载内存型`emptyDir`（`medium: Memory`），并按`Pod`内存限额的`1/2`设置`sizeLimit`（按需分配，与进程共享`cgroup`内存账本）。
 3. **以真实`Prometheus`指标闭环验参**：切忌仅凭单条请求响应快慢判断调优效果，参数变更后应结合`/metrics`端点重点核验三组信号——`vllm:gpu_cache_usage_perc`（是否长期贴近`100%`导致频繁换出重算）、`vllm:num_requests_waiting`（排队深度是否平稳）以及前缀缓存命中率变化，为后续弹性伸缩与容量规划提供真实数据依据。
 
 ## 总结

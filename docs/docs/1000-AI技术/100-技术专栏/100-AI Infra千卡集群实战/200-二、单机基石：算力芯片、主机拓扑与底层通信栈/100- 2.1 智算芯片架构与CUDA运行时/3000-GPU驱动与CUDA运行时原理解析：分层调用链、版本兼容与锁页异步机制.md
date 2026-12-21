@@ -25,7 +25,7 @@ description: "两个CUDA版本号不一致报错、跨代换卡启动崩溃、�
 toc_max_heading_level: 3
 date: "2026-11-27"
 last_update:
-  date: "2026-12-11"
+  date: "2026-12-21"
 ---
 
 ## PyTorch如何穿透五层栈驱动GPU
@@ -229,7 +229,9 @@ flowchart TD
 :::danger 千卡容器化关键双红线：memlock配额与/dev/shm共享内存！
 锁页内存虽然极快，但它占用的物理页连操作系统内核都无权回收——如果进程无节制申请锁页内存，会直接榨干整机物理内存触发系统级`OOM`死机。在把训练任务搬进容器时，有**两道默认内存红线**几乎是开篇报错崩溃的全部元凶：
 1. **锁页内存配额过低（`ulimit -l`即`RLIMIT_MEMLOCK`）**：出于安全保护，`Linux`与常规容器引擎默认的单进程锁页内存上限往往只有区区**`64 KB`**！在大模型容器中，无论是底层显式锁定主机物理页，还是千卡分布式训练中`RDMA`网卡与`NCCL`注册高速通信缓冲区，都必须在容器启动参数或`Kubernetes`运行时层显式放开**`memlock: unlimited`（`-1`）**，否则将直接触发内存分配失败或通信性能断崖式暴跌。
-2. **共享内存空间过小（`/dev/shm`默认仅`64 MB`）**：算法同学在`PyTorch DataLoader`中同时开启多进程加载（`num_workers > 0`）与`pin_memory=True`时，子进程之间默认通过`/dev/shm`内存盘传递张量。常规`Docker`容器默认只给`/dev/shm`分配了**`64 MB`**，训练刚跑第一个`Batch`就会当场报`Bus error`崩溃！因此生产训练容器务必成对配齐**`--ulimit memlock=-1:-1`**与足够大的**`--shm-size`**（在`Kubernetes`中通过挂载内存盘`emptyDir: { medium: Memory }`实现扩容）。
+2. **共享内存空间过小（`/dev/shm`默认仅`64 MB`）**：算法同学在`PyTorch DataLoader`中同时开启多进程加载（`num_workers > 0`）与`pin_memory=True`时，子进程之间默认通过`/dev/shm`内存盘传递张量。常规`Docker`容器默认只给`/dev/shm`分配了**`64 MB`**，训练刚跑第一个`Batch`就会当场报`Bus error`崩溃！因此生产训练容器务必成对配齐**`--ulimit memlock=-1:-1`**与足够大的**`--shm-size`**。
+- 在`Kubernetes`中，需挂载内存型`emptyDir: { medium: Memory }`并按`Pod`内存限额的`1/2`显式设置`sizeLimit`；其中`Pod`配额通常锁定`requests == limits`，同卡型资源池内按最小规格节点扣除固定预留（默认参考`5C / 10 GiB`，可按场景调整）后按卡等比折算。比如内存为`1280GB`的机器，那么单卡申请内存则为`1280/8=80GB`(`/dev/shm`则为`40GB`)，申请`4`卡则内存预估为`320GB`(`/dev/shm`则为`160GB`)，以此类推；`CPU`预估量同理。
+- 由于`tmpfs`按需分配且与进程共享`cgroup`内存账本，定在`1/2`既对齐`Linux`原生`50%`惯例，又防止共享内存泄漏反向挤压匿名内存触发`ExitCode 137`。
 :::
 
 #### 进阶辨析：有了GPUDirect Storage，为何仍离不开锁页内存

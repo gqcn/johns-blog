@@ -24,7 +24,7 @@ description: "整机GPU混跑正则分词与模型打分易致算力空转，单
 toc_max_heading_level: 3
 date: "2026-12-06"
 last_update:
-  date: "2026-12-14"
+  date: "2026-12-21"
 ---
 
 ## 海量语料处理的算力与内存瓶颈
@@ -195,7 +195,7 @@ spec:
               - name: dshm
                 emptyDir:
                   medium: Memory
-                  sizeLimit: 64Gi # 支撑 Apache Arrow 零拷贝列式共享内存块
+                  sizeLimit: 128Gi # 按 Pod 内存限额 1/2 显式设定，支撑 Ray Object Store 与 Apache Arrow 零拷贝共享内存
               - name: recipe-vol
                 configMap:
                   name: dj-pretrain-recipe-v1

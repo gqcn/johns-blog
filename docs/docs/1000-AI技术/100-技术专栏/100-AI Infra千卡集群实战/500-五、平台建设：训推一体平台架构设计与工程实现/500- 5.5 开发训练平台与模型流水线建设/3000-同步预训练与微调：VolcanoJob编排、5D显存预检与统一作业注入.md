@@ -25,7 +25,7 @@ description: "多机同步预训练若仅做YAML透传，易因低估激活显�
 toc_max_heading_level: 3
 date: "2026-12-04"
 last_update:
-  date: "2026-12-15"
+  date: "2026-12-21"
 ---
 
 ## 同步训练提单痛点与算子选型
@@ -311,9 +311,10 @@ platform-cli train validate \
 
 ### 容器系统内存与设备显存双账本边界
 
-转译器在生成`Pod`资源声明时须严防两类极易混淆的账本事故：
-1. **严格区分宿主机系统内存与`GPU`硬件显存**：前文`estimator`保护的是加速卡`HBM`显存（超限抛`CUDA out of memory`）；而`Pod`中的`resources.limits.memory`受宿主机`cgroups v2`管辖，约束的是**宿主机系统内存**——若配额偏小，`DataLoader`多进程解压读取长序列样本超限会被内核`OOM Killer`直接强杀返回`ExitCode 137`。因此转译器必须按申请卡数比例自动配齐充裕的宿主机内存（如每卡配套`64 GiB`系统内存）。
-2. **扩展设备独占锁定与物理`UUID`对齐**：`nvidia.com/gpu`与`rdma/*`扩展资源必须满足`requests == limits`整数声明；且容器内看到的`GPU 0..7`仅为`CDI`重映射后的局部逻辑序号，控制面监控与异常归因统一绑定不可变的物理`GPU UUID`。
+转译器在生成`Pod`资源声明时须严守三条资源账本准则：
+1. **严格区分宿主机系统内存与`GPU`硬件显存，并锁定`Guaranteed QoS`**：前文`estimator`保护的是加速卡`HBM`显存（超限抛`CUDA out of memory`）；`Pod`中的`resources.limits.memory`受宿主机`cgroups v2`管辖，约束的是**宿主机系统内存**（超限触发内核`OOM Killer`返回`ExitCode 137`）。所有训练容器的`cpu`与`memory`必须满足**`requests == limits`**（锁定`Guaranteed QoS`），避免节点承压时退化为`Burstable`被优先驱逐，同时杜绝多租混部超卖或同步训练节点间资源不对称。
+2. **同池异配按最小有效规格折算，并采用固定额度预留**：同卡型节点常因批次差异存在`CPU`/内存不一致。小幅差异在同一调度池内按**池内节点最小有效规格**向下对齐，保障多机成组调度不卡`Pending`；跨档大差异（如`512 GiB`与`1280 GiB`、`2048 GiB`并存）则应按`卡型 + 主机规格档位`打`SKU`标签拆分子池，避免高配机主机资源闲置。单节点有效额度应在`Node.Status.Allocatable`基础上扣除**固定预留额度**（不按百分比扣减——大规格节点按比例预留会造成数十上百`GiB`无谓浪费），默认参考预留**`5C / 10 GiB`**承接常驻`DaemonSet`与系统波动，各团队可按实际组件开销合理调整；随后除以整机卡数并乘以申请卡数得到`Pod`配额（例如池内最小有效节点内存为`1200 GiB`的八卡机，单卡配`150 GiB`）。
+3. **扩展设备独占锁定与物理`UUID`对齐**：`nvidia.com/gpu`与`rdma/*`扩展资源同样满足`requests == limits`整数声明；且容器内看到的`GPU 0..7`仅为`CDI`重映射后的局部逻辑序号，控制面监控与异常归因统一绑定不可变的物理`GPU UUID`。
 
 ### 五道不可绕过的服务端强制注入规则
 
@@ -321,7 +322,7 @@ platform-cli train validate \
 
 1. **高速共享网盘强校验与开发同路径对齐**：调用`asset`模块将所引用的就绪语料与基座权重以**只读影子`PVC`**挂载入容器（若底层使用宿主机预挂载路径映射，强制指定`hostPath.type: Directory`而严禁`DirectoryOrCreate`，阻断掉挂载时写爆本地系统盘）；同时挂载与个人开发机完全一致的`/workspace`读写目录。
 2. **真实非`root`数字身份锁死**：从`iam`模块读取提交人的[`OpenLDAP`](https://www.openldap.org/) `2.6`全局数字`UID/GID`，强制写入`securityContext`（`runAsNonRoot: true`），杜绝`root`进程污染共享网盘`Checkpoint`文件属主。
-3. **按单节点卡数动态扩容`/dev/shm`**：突破容器默认`64 MiB`限制，自动按每卡`8 GiB`（八卡整机`64 GiB`）挂载内存型`emptyDir`至`/dev/shm`，消除多进程`DataLoader`与机内`IPC`共享内存溢出的`Bus error`。
+3. **按`Pod`内存限额的`1/2`显式扩容`/dev/shm`**：突破容器默认`64 MiB`限制，由转译器按`Pod`实际内存`limits`的`1/2`显式设置内存型`emptyDir`的`sizeLimit`（标准套餐下即`池内最小有效节点内存 / 整机卡数 × 申请卡数 × 1/2`；如`512 GiB`内存限额的八卡`Pod`设`256 GiB`，`1200 GiB`有效内存八卡机单卡`150 GiB`对应`75 GiB`）。内存型`tmpfs`采用按需分配（未写入不预占物理页），但已写数据计入同一`cgroup`内存账本：定在`1/2`既对齐`Linux`原生`tmpfs`惯例，足以承接多进程`DataLoader`、机内`IPC`与`Ray Object Store`（默认申请容器内存`30%`）消除`SIGBUS`与磁盘溢写，又可在单卡混部场景显式守住护栏（不省略`sizeLimit`以免被`kubelet`放开至`100% Pod`限额），防止共享内存泄漏反向挤压进程匿名内存触发`ExitCode 137`。
 4. **双平面`RDMA`成对装配与`NCCL`防挂死环境注入**：跨节点作业强制成对注入`Multus`高速参数网注解与`rdma/rdma_hca`字符设备请求（缺一即退化走慢速`eth0 TCP`），并默认写入`NCCL_SOCKET_IFNAME=eth0`、`NCCL_IB_HCA`（按资源池硬件画像注入）、`TORCH_NCCL_ASYNC_ERROR_HANDLING=1`（单`Rank`超时主动中断止损而非无限僵死占卡）与`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`（缓解变长序列显存块碎片）。
 5. **不可变镜像摘要冻结**：提单瞬间调用`registry`模块将`:v1`等可变标签解析冻结为`repo@sha256:...`写入工作负载规格与实验记录。
 
@@ -336,6 +337,7 @@ import (
 	"strconv"
 	"strings"
 
+	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
@@ -352,8 +354,8 @@ type SPMDTrainSpec struct {
 	CreatorGID     int64
 	NumNodes       int32
 	GPUsPerNode    int32
-	CPUsPerNode    string
-	MemPerNode     string
+	CPUsPerNode    string            // 按池内最小有效规格（扣固定预留如 5C/10Gi）按卡等比折算
+	MemPerNode     string            // 同步作为 /dev/shm (1/2) 计算基准，且 requests == limits 锁定 Guaranteed QoS
 	RDMAPorts      int32
 	NetworkAnnot   string // 资源池对应的 Multus RDMA 网卡清单
 	IBHCAFilter    string // 资源池对应的 NCCL_IB_HCA 过滤前缀，如 "mlx5"
@@ -365,12 +367,20 @@ type SPMDTrainSpec struct {
 }
 
 // BuildCommonVolumesAndEnvs 封装五道通用安全挂载与通信防挂死基线（供 SPMD 与 RLHF 转译器共同复用）
+// /dev/shm 按 Pod 实际内存限额的 1/2 显式设定 sizeLimit（tmpfs 按需分配，与进程匿名内存共用 cgroup 账本）
 func BuildCommonVolumesAndEnvs(
-	jobID, workPVC string, roPVCs map[string]string, gpusPerNode int32, extraEnvs []map[string]any,
-) (volumes, mounts, envs []any) {
-	shmGiB := fmt.Sprintf("%dGi", max(gpusPerNode*8, 16))
+	jobID, workPVC string, roPVCs map[string]string, memLimit string, extraEnvs []map[string]any,
+) (volumes, mounts, envs []any, err error) {
+	qty, err := resource.ParseQuantity(memLimit)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("解析容器内存限额 %q 失败: %w", memLimit, err)
+	}
+	if qty.Value() <= 0 {
+		return nil, nil, nil, fmt.Errorf("容器内存限额 %q 必须大于 0", memLimit)
+	}
+	shmLimit := resource.NewQuantity(qty.Value()/2, resource.BinarySI).String()
 	volumes = []any{
-		map[string]any{"name": "dshm", "emptyDir": map[string]any{"medium": "Memory", "sizeLimit": shmGiB}},
+		map[string]any{"name": "dshm", "emptyDir": map[string]any{"medium": "Memory", "sizeLimit": shmLimit}},
 		map[string]any{"name": "workspace", "persistentVolumeClaim": map[string]any{"claimName": workPVC}},
 	}
 	mounts = []any{
@@ -396,7 +406,7 @@ func BuildCommonVolumesAndEnvs(
 	for _, e := range extraEnvs {
 		envs = append(envs, e)
 	}
-	return volumes, mounts, envs
+	return volumes, mounts, envs, nil
 }
 
 // RenderVolcanoJob 将同步预训练 / 微调业务规格确定性转译为原生 VolcanoJob（单同构 worker Task + env/svc 插件）
@@ -407,9 +417,12 @@ func RenderVolcanoJob(spec SPMDTrainSpec) (*unstructured.Unstructured, error) {
 	if spec.NumNodes < 1 || spec.GPUsPerNode < 1 {
 		return nil, fmt.Errorf("节点数与单节点卡数均须 >= 1")
 	}
-	volumes, mounts, envs := BuildCommonVolumesAndEnvs(
-		spec.JobID, spec.WorkPVCName, spec.ReadOnlyPVCs, spec.GPUsPerNode, spec.ExtraEnvs,
+	volumes, mounts, envs, err := BuildCommonVolumesAndEnvs(
+		spec.JobID, spec.WorkPVCName, spec.ReadOnlyPVCs, spec.MemPerNode, spec.ExtraEnvs,
 	)
+	if err != nil {
+		return nil, err
+	}
 
 	// 注入控制面确定性分布式引导变量，配合 env 插件生成的 VC_TASK_INDEX 组成完整 Rank 坐标
 	masterAddr := fmt.Sprintf("%s-worker-0.%s", spec.JobID, spec.JobID)
@@ -484,7 +497,7 @@ func RenderVolcanoJob(spec SPMDTrainSpec) (*unstructured.Unstructured, error) {
 						"command":      []any{"/bin/bash", "-lc"},
 						"args":         []any{launchCmd},
 						"env":          envs,
-						"resources":    map[string]any{"requests": resMap, "limits": resMap},
+						"resources":    map[string]any{"requests": resMap, "limits": resMap}, // 强制 requests == limits 锁定 Guaranteed QoS
 						"volumeMounts": mounts,
 					}},
 				},
@@ -576,7 +589,7 @@ spec:
             runAsGroup: 10001
           volumes:
             - name: dshm
-              emptyDir: { medium: Memory, sizeLimit: 64Gi }
+              emptyDir: { medium: Memory, sizeLimit: 256Gi } # 按 Pod 内存限额 1/2 显式设定
             - name: workspace
               persistentVolumeClaim: { claimName: pvc-ws-llm-work }
             - name: ro-base-model
@@ -632,7 +645,7 @@ kubectl logs -n ws-llm qwen-sft-2x8-worker-0 -f
 
 1. **在有自研控制面与深度`Volcano`底座时坚持执行面减法**：对比`VolcanoJob`与`Kubeflow Trainer v2`的维护边界，采用“原生`VolcanoJob`单同构`worker`任务 + `env / svc`基础插件”统一承接`SPMD`预训练、微调、离线偏好对齐（`DPO / KTO`）、`RM`训练与`MPI / NCCL`压测，零新增`CRD`与外围控制器，将模板事实源统一收口至控制面并原生承接`HyperNode`拓扑与`PodEvicted / PodFailed`整组止损。
 2. **将`16Ψ`显存账本与`5D`拓扑红线前置固化为代码门禁**：通过无副作用`estimator`子包在任务入队前精确拦下长序列激活`OOM`、跨机`TP`错配与高流水线气泡配置，消除无效成组排队浪费。
-3. **服务端强制覆盖五道安全通信基线**：严格区分宿主机`cgroup`内存与设备显存双账本，统一注入只读影子资产卷、非`root`数字身份、按卡扩容`/dev/shm`、成对`RDMA`资源与镜像`@sha256`不可变摘要，并在启用`svc`插件时按生产规范避开默认`NetworkPolicy`与未就绪解析陷阱。
+3. **服务端强制覆盖五道安全通信基线**：严格区分宿主机`cgroup`内存与设备显存双账本，统一注入只读影子资产卷、非`root`数字身份、按`Pod`内存限额`1/2`显式扩容`/dev/shm`、成对`RDMA`资源与镜像`@sha256`不可变摘要，并在启用`svc`插件时按生产规范避开默认`NetworkPolicy`与未就绪解析陷阱。
 
 模型完成监督微调（`SFT`）与常规离线偏好对齐、具备基础指令遵循能力后，若需进一步通过在线交互试错激发长思维链推理与复杂任务规划能力，便要进入打破同构`SPMD`假设的多角色异构训练深水区——接下来我们将用两篇专章纵向拆解**强化学习异构后训练**：下一篇先聚焦**混合引擎与跨池分离范式、`KubeRay`成组编排与控制面转译实战**，再进一步深挖权重在线热同步、长尾治理与外置`Verifier`安全判题沙箱。
 

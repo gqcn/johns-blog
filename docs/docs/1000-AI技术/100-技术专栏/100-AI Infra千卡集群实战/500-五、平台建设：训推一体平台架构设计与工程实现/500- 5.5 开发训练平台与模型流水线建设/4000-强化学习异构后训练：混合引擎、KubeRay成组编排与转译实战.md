@@ -24,7 +24,7 @@ description: "强化学习后训练交织在线采样、判分与梯度更新，
 toc_max_heading_level: 3
 date: "2026-12-15"
 last_update:
-  date: "2026-12-16"
+  date: "2026-12-21"
 ---
 
 ## 强化学习后训练入门与角色分工
@@ -463,9 +463,12 @@ func RenderKubeRayRLHFJob(spec RLHFJobSpec) (*unstructured.Unstructured, error) 
 	}
 
 	// 1. 构造强制 0-GPU 的纯 CPU Head 协调节点（仅挂载工作区与只读资产，不申请 GPU 与 RDMA）
-	headVols, headMnts, headEnvs := BuildCommonVolumesAndEnvs(
-		spec.JobID, spec.WorkPVCName, spec.ReadOnlyPVCs, 2, extra,
+	headVols, headMnts, headEnvs, err := BuildCommonVolumesAndEnvs(
+		spec.JobID, spec.WorkPVCName, spec.ReadOnlyPVCs, "32Gi", extra,
 	)
+	if err != nil {
+		return nil, err
+	}
 	headSpec := map[string]any{
 		"rayStartParams": map[string]any{
 			"dashboard-host": "0.0.0.0",
@@ -494,9 +497,12 @@ func RenderKubeRayRLHFJob(spec RLHFJobSpec) (*unstructured.Unstructured, error) 
 	workerSpecs := make([]any, 0, len(spec.WorkerGroups))
 	needCrossNodeRDMA := totalNodes > 1 || spec.Mode == PlacementDisaggregated
 	for _, wg := range spec.WorkerGroups {
-		vols, mnts, envs := BuildCommonVolumesAndEnvs(
-			spec.JobID, spec.WorkPVCName, spec.ReadOnlyPVCs, wg.GPUsPerNode, extra,
+		vols, mnts, envs, err := BuildCommonVolumesAndEnvs(
+			spec.JobID, spec.WorkPVCName, spec.ReadOnlyPVCs, wg.MemPerNode, extra,
 		)
+		if err != nil {
+			return nil, fmt.Errorf("角色组 %q 构造公共基线失败: %w", wg.GroupName, err)
+		}
 		res := map[string]any{
 			"cpu":            wg.CPUsPerNode,
 			"memory":         wg.MemPerNode,
@@ -616,6 +622,8 @@ spec:
           schedulerName: volcano
           securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001 }
           volumes:
+            - name: dshm
+              emptyDir: { medium: Memory, sizeLimit: 16Gi } # 按 Head 内存限额 1/2 显式设定
             - name: shared-work
               persistentVolumeClaim: { claimName: pvc-ws-llm-work }
           containers:
@@ -627,6 +635,7 @@ spec:
                 requests: { cpu: "8", memory: "32Gi" }
                 limits:   { cpu: "8", memory: "32Gi" }
               volumeMounts:
+                - { name: dshm, mountPath: /dev/shm }
                 - { name: shared-work, mountPath: /workspace }
     workerGroupSpecs:
       - groupName: hybrid-actor-rollout
@@ -643,7 +652,7 @@ spec:
             securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001 }
             volumes:
               - name: dshm
-                emptyDir: { medium: Memory, sizeLimit: 64Gi }
+                emptyDir: { medium: Memory, sizeLimit: 256Gi } # 按 Worker 内存限额 1/2 显式设定
               - name: shared-work
                 persistentVolumeClaim: { claimName: pvc-ws-llm-work }
             containers:
@@ -671,7 +680,7 @@ spec:
 | `actor_rollout_ref.rollout.free_cache_engine=True` | 开启采样期结束后的`vLLM KV Cache`与显存释放机制，腾出显存给原地唤醒的训练引擎防`OOM`（底层机理详见下一篇） |
 | `num-gpus: "0"`（位于`headGroupSpec`） | 锁死`Head`节点纯`CPU`运行`GCS`与`Driver`主循环，绝不白占旗舰`GPU` |
 | `PLATFORM_VERIFIER_ENDPOINT` | 指向独立无网`CPU`安全判题沙箱服务，阻断容器内直接执行不可信生成代码（网关与隔离清单详见下一篇） |
-| `dshm`（`64Gi`）与`TORCH_NCCL_ASYNC_ERROR_HANDLING=1` | 扩容`/dev/shm`防止多进程`IPC`与`Ray Object Store`爆内存，同时防止单卡异常拖垮全群僵死 |
+| `dshm`（`256Gi`）与`TORCH_NCCL_ASYNC_ERROR_HANDLING=1` | 按`Pod`内存限额`1/2`显式扩容`/dev/shm`（按需分配，承接`Ray Object Store`默认`30%`配额与多进程`IPC`），同时防止单卡异常拖垮全群僵死 |
 
 第三步，提交清单并观察`Head + 2 Worker`共`3`个`Pod`经同一`Volcano PodGroup`一次性原子放行：
 
