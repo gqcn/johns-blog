@@ -164,6 +164,7 @@
   top: 74px;
   max-height: calc(100vh - 90px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #dbe2ea transparent;
 }
@@ -491,7 +492,7 @@
 }
 
 /* ==========================================================================
-   3. Main Right Column: Toolbar + List Panel
+   3. Main Right Column: List Panel + Integrated Controls
    ========================================================================== */
 .contentCol {
   min-width: 0;
@@ -500,118 +501,12 @@
   gap: 16px;
 }
 
-.toolbarCard {
-  background: #ffffff;
-  border: 1px solid var(--up-border);
-  border-radius: 16px;
-  box-shadow: var(--up-shadow-sm);
-  padding: 13px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.searchBox {
-  position: relative;
-  flex: 1 1 300px;
-  min-width: 220px;
-  display: flex;
-  align-items: center;
-}
-
-.searchIcon {
-  position: absolute;
-  left: 12px;
-  color: var(--up-text-subtle);
-  pointer-events: none;
-}
-
-.searchInput {
-  width: 100%;
-  height: 38px;
-  padding: 0 36px 0 36px;
-  border: 1px solid #dde4ed;
-  border-radius: 10px;
-  background: #f8fafc;
-  color: var(--up-text-main);
-  font-family: inherit;
-  font-size: 13.5px;
-  line-height: 1.4;
-  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
-  appearance: none;
-  -webkit-appearance: none;
-}
-
-.searchInput::-webkit-search-cancel-button {
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.searchInput::placeholder {
-  color: var(--up-text-subtle);
-}
-
-.searchInput:hover {
-  border-color: #cbd5e1;
-}
-
-.searchInput:focus {
-  outline: none;
-  background: #ffffff;
-  border-color: var(--up-primary);
-  box-shadow: 0 0 0 3px rgba(47, 128, 237, 0.12);
-}
-
-.clearBtn {
-  position: absolute;
-  right: 8px;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  border: none;
-  background: #e2e8f0;
-  color: #475569;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  padding: 0;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.clearBtn:hover {
-  background: #cbd5e1;
-  color: var(--up-text-main);
-}
-
-.searchKbd {
-  position: absolute;
-  right: 10px;
-  font-family: var(--up-font-mono);
-  font-size: 11px;
-  line-height: 1;
-  padding: 3px 6px;
-  border-radius: 5px;
-  border: 1px solid #dbe2ea;
-  background: #ffffff;
-  color: #94a3b8;
-  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.04);
-  pointer-events: none;
-}
-
 .toolbarRight {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
+  margin-left: auto;
 }
 
 .segmented {
@@ -619,7 +514,7 @@
   align-items: center;
   padding: 3px;
   background: #f1f5f9;
-  border-radius: 10px;
+  border-radius: 9px;
   gap: 2px;
 }
 
@@ -627,10 +522,10 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 32px;
-  padding: 0 11px;
+  height: 30px;
+  padding: 0 10px;
   border: none;
-  border-radius: 8px;
+  border-radius: 7px;
   background: transparent;
   color: #64748b;
   font-family: inherit;
@@ -661,6 +556,9 @@
   display: none;
   flex-direction: column;
   gap: 10px;
+  padding: 10px 20px 12px;
+  background: #fbfcfe;
+  border-bottom: 1px solid #eef2f6;
 }
 
 .categoryRow {
@@ -806,12 +704,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 12px 16px;
   flex-wrap: wrap;
-  padding: 11px 24px;
+  padding: 11px 20px 11px 24px;
   border-bottom: 1px solid #f1f5f9;
   background: #ffffff;
-  min-height: 44px;
+  min-height: 54px;
 }
 
 .statusLeft {
@@ -869,15 +767,16 @@
 .resetBtn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 7px;
+  gap: 4px;
+  padding: 2.5px 8px;
+  border-radius: 999px;
   border: 1px solid #e2e8f0;
   background: #ffffff;
   color: #475569;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
+  line-height: 1.4;
   cursor: pointer;
   flex-shrink: 0;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
@@ -1146,14 +1045,6 @@
   white-space: nowrap;
 }
 
-/* Search Highlight */
-.highlight {
-  background: #fef08a;
-  color: #0f172a;
-  padding: 0 2px;
-  border-radius: 3px;
-}
-
 /* Empty State */
 .emptyState {
   padding: 56px 24px;
@@ -1378,22 +1269,9 @@
     padding: 16px 0 42px;
   }
 
-  .toolbarCard {
-    padding: 12px 14px;
-    border-radius: 14px;
-    gap: 10px;
-  }
-
-  .searchBox {
-    min-width: 100%;
-  }
-
-  .searchKbd {
-    display: none;
-  }
-
   .toolbarRight {
     width: 100%;
+    margin-left: 0;
     justify-content: space-between;
   }
 
@@ -1413,7 +1291,12 @@
   }
 
   .statusBar {
-    padding: 11px 16px;
+    padding: 12px 16px;
+    gap: 10px;
+  }
+
+  .mobileFilters {
+    padding: 10px 16px 12px;
   }
 
   .monthHeader {

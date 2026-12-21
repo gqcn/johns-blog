@@ -5,6 +5,10 @@ const {
   isCategoryListMarkdown,
   resolveArticleDates,
 } = require('./article-dates');
+const {
+  buildSearchBootstrap,
+  buildSearchPayload,
+} = require('./site-search-builder');
 
 const SITE_URL = 'https://johng.cn';
 const SITE_TITLE = "John's Blog";
@@ -2021,6 +2025,29 @@ function aiReadyPlugin(context) {
   const siteDir = context.siteDir;
   let collectedDocs = [];
   let columnGeoState = null;
+  let devSearchCache = null;
+
+  function getDevSearchPayload() {
+    if (!devSearchCache && collectedDocs.length > 0) {
+      const payload = buildSearchPayload({
+        collectedDocs,
+        columnGeoState,
+        classifyHomepageDoc,
+        extractPlainExcerpt,
+        compareRelPaths,
+        stripNowrapWrappersInLine,
+      });
+      devSearchCache = {
+        metaJson: JSON.stringify(payload.meta),
+        vocabJson: JSON.stringify(payload.vocab),
+        postingsJson: payload.postingsShards.map((shard) =>
+          JSON.stringify(shard),
+        ),
+        docsJson: payload.docSections.map((sec) => JSON.stringify(sec)),
+      };
+    }
+    return devSearchCache;
+  }
 
   function loadKnowledgeGraph() {
     const knowledgeGraphPath = path.join(
@@ -2147,6 +2174,82 @@ function aiReadyPlugin(context) {
                   }
                 }
 
+                // 1.75 Live site search engine endpoints (`meta.json`, `vocab.json`, `postings-<n>.json`, `docs/<id>.json`)
+                if (decodedPath === '/search-data/meta.json') {
+                  try {
+                    const cache = getDevSearchPayload();
+                    if (cache) {
+                      sendText('application/json', cache.metaJson);
+                      return;
+                    }
+                  } catch (err) {
+                    console.error(
+                      '[ai-ready] Dev search meta render failed:',
+                      err,
+                    );
+                  }
+                }
+                if (decodedPath === '/search-data/vocab.json') {
+                  try {
+                    const cache = getDevSearchPayload();
+                    if (cache) {
+                      sendText('application/json', cache.vocabJson);
+                      return;
+                    }
+                  } catch (err) {
+                    console.error(
+                      '[ai-ready] Dev search vocab render failed:',
+                      err,
+                    );
+                  }
+                }
+                const postingsMatch = /^\/search-data\/postings-(\d+)\.json$/.exec(
+                  decodedPath,
+                );
+                if (postingsMatch) {
+                  try {
+                    const cache = getDevSearchPayload();
+                    const shardIdx = Number(postingsMatch[1]);
+                    if (
+                      cache &&
+                      Number.isInteger(shardIdx) &&
+                      shardIdx >= 0 &&
+                      shardIdx < cache.postingsJson.length
+                    ) {
+                      sendText('application/json', cache.postingsJson[shardIdx]);
+                      return;
+                    }
+                  } catch (err) {
+                    console.error(
+                      `[ai-ready] Dev search shard render failed for ${decodedPath}:`,
+                      err,
+                    );
+                  }
+                }
+                const docSecMatch = /^\/search-data\/docs\/(\d+)\.json$/.exec(
+                  decodedPath,
+                );
+                if (docSecMatch) {
+                  try {
+                    const cache = getDevSearchPayload();
+                    const docIdx = Number(docSecMatch[1]);
+                    if (
+                      cache &&
+                      Number.isInteger(docIdx) &&
+                      docIdx >= 0 &&
+                      docIdx < cache.docsJson.length
+                    ) {
+                      sendText('application/json', cache.docsJson[docIdx]);
+                      return;
+                    }
+                  } catch (err) {
+                    console.error(
+                      `[ai-ready] Dev search doc render failed for ${decodedPath}:`,
+                      err,
+                    );
+                  }
+                }
+
                 // 2. Static AI index endpoints (serve built copy if present in build/)
                 const buildBacked = {
                   '/llms.txt': 'text/plain',
@@ -2200,7 +2303,10 @@ function aiReadyPlugin(context) {
     getPathsToWatch() {
       return [
         path.join(siteDir, 'src/plugins/ai-ready.js'),
+        path.join(siteDir, 'src/plugins/search-lexicon.js'),
+        path.join(siteDir, 'src/plugins/site-search-builder.js'),
         path.join(siteDir, 'src/data/thousandGpuKnowledgeGraph.json'),
+        path.join(siteDir, 'src/data/search-lexicon.json'),
       ];
     },
 
@@ -2332,6 +2438,7 @@ function aiReadyPlugin(context) {
           String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')),
         );
       collectedDocs = [...docsList, ...blogList];
+      devSearchCache = null;
 
       // Expose lightweight summary to frontend (for Phase 2 homepage & stats)
       const articlesOnly = collectedDocs.filter((d) => !d.isCategoryIndex);
@@ -2389,6 +2496,28 @@ function aiReadyPlugin(context) {
         component: '@site/src/components/UpdatesPage',
         modules: {
           updatesData: updatesDataPath,
+        },
+        exact: true,
+      });
+
+      const searchBootstrap = buildSearchBootstrap({
+        collectedDocs,
+        columnGeoState,
+        compareRelPaths,
+        extractPlainExcerpt,
+      });
+      const searchBootstrapPath = await actions.createData(
+        'search-bootstrap.json',
+        JSON.stringify(searchBootstrap),
+      );
+      const searchRoutePath = baseUrl.endsWith('/')
+        ? `${baseUrl}search`
+        : `${baseUrl}/search`;
+      actions.addRoute({
+        path: searchRoutePath,
+        component: '@site/src/components/SearchPage',
+        modules: {
+          searchBootstrap: searchBootstrapPath,
         },
         exact: true,
       });
@@ -2618,8 +2747,38 @@ function aiReadyPlugin(context) {
         `${JSON.stringify(kgPayload, null, 2)}\n`,
       );
 
+      // 7. Emit sharded BM25F search engine artifacts under `/search-data/`
+      const searchPayload = buildSearchPayload({
+        collectedDocs,
+        columnGeoState,
+        classifyHomepageDoc,
+        extractPlainExcerpt,
+        compareRelPaths,
+        stripNowrapWrappersInLine,
+      });
+      ensureWriteFile(
+        path.join(outDir, 'search-data', 'meta.json'),
+        JSON.stringify(searchPayload.meta),
+      );
+      ensureWriteFile(
+        path.join(outDir, 'search-data', 'vocab.json'),
+        JSON.stringify(searchPayload.vocab),
+      );
+      for (let i = 0; i < searchPayload.postingsShards.length; i += 1) {
+        ensureWriteFile(
+          path.join(outDir, 'search-data', `postings-${i}.json`),
+          JSON.stringify(searchPayload.postingsShards[i]),
+        );
+      }
+      for (let i = 0; i < searchPayload.docSections.length; i += 1) {
+        ensureWriteFile(
+          path.join(outDir, 'search-data', 'docs', `${i}.json`),
+          JSON.stringify(searchPayload.docSections[i]),
+        );
+      }
+
       console.log(
-        `[ai-ready] Generated ${collectedDocs.length} .md files, /llms.txt, ${bundleSummaries.length} topic bundles, ${columnIndexSummaries.length} column .llms.txt indexes, /search-index.json, /feed.xml, /feed.json, and knowledge graph JSON.`,
+        `[ai-ready] Generated ${collectedDocs.length} .md files, /llms.txt, ${bundleSummaries.length} topic bundles, ${columnIndexSummaries.length} column .llms.txt indexes, /search-index.json, /search-data (${searchPayload.postingsShards.length} BM25F shards + ${searchPayload.docSections.length} per-doc contexts), /feed.xml, /feed.json, and knowledge graph JSON.`,
       );
     },
   };

@@ -1,0 +1,89 @@
+.searchButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px 0 12px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #64748b;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.searchButton:hover {
+  background: #ffffff;
+  border-color: rgba(47, 128, 237, 0.45);
+  color: #0f172a;
+  box-shadow: 0 1px 4px rgba(47, 128, 237, 0.12);
+}
+
+.searchButton:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+.searchButtonActive,
+.searchButtonActive:hover {
+  background: #eff6ff;
+  border-color: rgba(47, 128, 237, 0.4);
+  color: #2f80ed;
+}
+
+.searchIcon {
+  flex-shrink: 0;
+  color: currentColor;
+}
+
+.placeholder {
+  margin-right: 4px;
+}
+
+.keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid #dbe2ea;
+  background: #ffffff;
+  color: #64748b;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.05);
+}
+
+.searchButtonActive .key {
+  border-color: rgba(47, 128, 237, 0.28);
+  color: #2f80ed;
+}
+
+/* Match navbar tightening breakpoints in custom.css so the top bar never wraps */
+@media (max-width: 1180px) {
+  .searchButton {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .placeholder,
+  .keys {
+    display: none;
+  }
+}

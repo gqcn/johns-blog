@@ -9,6 +9,7 @@ import {
   getInitialClientQueryReady,
   markClientQueryReady,
 } from '@site/src/sidebarContext';
+import SearchMatchLocator from '@site/src/components/SearchMatchLocator';
 
 type Props = WrapperProps<typeof LayoutType>;
 
@@ -29,6 +30,7 @@ export default function LayoutWrapper(props: Props): JSX.Element {
   return (
     <ClientQueryReadyContext.Provider value={clientQueryReady}>
       <Layout {...props} />
+      <SearchMatchLocator />
     </ClientQueryReadyContext.Provider>
   );
 }

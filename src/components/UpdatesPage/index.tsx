@@ -8,6 +8,7 @@ import React, {
 import Layout from '@theme/Layout';
 import Head from '@docusaurus/Head';
 import Link from '@docusaurus/Link';
+import {useHistory} from '@docusaurus/router';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import clsx from 'clsx';
 import {
@@ -16,11 +17,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  FolderOpen,
   FolderTree,
   LayoutList,
   List,
   RotateCcw,
-  Search,
   X,
 } from 'lucide-react';
 import StructuredData from '@site/src/components/StructuredData';
@@ -120,33 +121,6 @@ function formatMonthLabel(monthKey: string, forHeader = false): string {
     return '其他日期';
   }
   return `${m[1]} 年 ${Number(m[2])} 月`;
-}
-
-function escapeRegExp(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function renderHighlightedText(text: string, tokens: string[]): React.ReactNode {
-  if (!text || tokens.length === 0) {
-    return text;
-  }
-  const uniqueTokens = Array.from(new Set(tokens)).sort(
-    (a, b) => b.length - a.length,
-  );
-  const pattern = new RegExp(`(${uniqueTokens.map(escapeRegExp).join('|')})`, 'gi');
-  const parts = text.split(pattern);
-  if (parts.length <= 1) {
-    return text;
-  }
-  return parts.map((part, idx) =>
-    idx % 2 === 1 ? (
-      <mark key={idx} className={styles.highlight}>
-        {part}
-      </mark>
-    ) : (
-      part
-    ),
-  );
 }
 
 function buildPaginationItems(
@@ -267,15 +241,15 @@ export default function UpdatesPage({
   const [expandedCats, setExpandedCats] = useState<Set<string>>(() => new Set());
   const [selectedMonth, setSelectedMonth] = useState<string>('');
   const [expandedYear, setExpandedYear] = useState<string>('');
-  const [query, setQuery] = useState<string>('');
   const [sortMode, setSortMode] = useState<SortMode>('updated');
   const [viewMode, setViewMode] = useState<ViewMode>('card');
   const [page, setPage] = useState<number>(1);
   const [hydrated, setHydrated] = useState<boolean>(false);
 
-  const searchInputRef = useRef<HTMLInputElement>(null);
   const listAnchorRef = useRef<HTMLDivElement>(null);
 
+  const history = useHistory();
+  const searchPageUrl = useBaseUrl('/search');
   const feedXmlUrl = useBaseUrl('/feed.xml');
   const llmsTxtUrl = useBaseUrl('/llms.txt');
 
@@ -285,6 +259,11 @@ export default function UpdatesPage({
       return;
     }
     const params = new URLSearchParams(window.location.search);
+    const qParam = params.get('q')?.trim();
+    if (qParam) {
+      history.replace(`${searchPageUrl}?q=${encodeURIComponent(qParam)}`);
+      return;
+    }
     const rawCat = params.get('cat');
     const rawSub = params.get('sub');
     if (rawCat) {
@@ -312,10 +291,6 @@ export default function UpdatesPage({
         setExpandedYear(monthParam.slice(0, 4));
       }
     }
-    const qParam = params.get('q');
-    if (qParam) {
-      setQuery(qParam);
-    }
     const sortParam = params.get('sort');
     if (sortParam === 'published' || sortParam === 'updated') {
       setSortMode(sortParam);
@@ -329,62 +304,13 @@ export default function UpdatesPage({
       setPage(pageParam);
     }
     setHydrated(true);
-  }, [nodeById, parentById]);
+  }, [history, searchPageUrl, nodeById, parentById]);
 
-  // Keyboard shortcut: `/` focuses search input
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.key !== '/' ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey
-      ) {
-        return;
-      }
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      event.preventDefault();
-      searchInputRef.current?.focus();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  const searchTokens = useMemo(
-    () =>
-      query
-        .trim()
-        .toLowerCase()
-        .split(/\s+/)
-        .filter(Boolean),
-    [query],
-  );
-
-  // Step 1: search-matched articles
-  const searchMatchedArticles = useMemo(() => {
-    if (searchTokens.length === 0) {
-      return articles;
-    }
-    return articles.filter((item) => {
-      const haystack =
-        `${item.title} ${item.excerpt} ${item.category} ${item.subCategory} ${item.categoryPath.join(' ')}`.toLowerCase();
-      return searchTokens.every((token) => haystack.includes(token));
-    });
-  }, [articles, searchTokens]);
-
-  // Step 2: compute live category tree counts (applying time filter if active)
+  // Step 1: compute live category tree counts (applying time filter if active)
   const {nodeCounts, allCatTotal} = useMemo(() => {
     const counts = new Map<string, number>();
     let total = 0;
-    for (const item of searchMatchedArticles) {
+    for (const item of articles) {
       if (!matchesTimeFilter(item, sortMode, selectedMonth)) {
         continue;
       }
@@ -395,7 +321,7 @@ export default function UpdatesPage({
       }
     }
     return {nodeCounts: counts, allCatTotal: total};
-  }, [searchMatchedArticles, selectedMonth, sortMode]);
+  }, [articles, selectedMonth, sortMode]);
 
   const activeCategoryPathIds = useMemo(
     () => (selectedCat === 'all' ? [] : getAncestorIds(selectedCat, parentById)),
@@ -412,15 +338,13 @@ export default function UpdatesPage({
     [selectedCat, nodeById],
   );
 
-  // Step 3: category + search matched (before time filter), used to build year/month facets
+  // Step 2: category matched (before time filter), used to build year/month facets
   const categoryMatchedArticles = useMemo(() => {
     if (selectedCat === 'all') {
-      return searchMatchedArticles;
+      return articles;
     }
-    return searchMatchedArticles.filter((item) =>
-      matchesCategory(item, selectedCat),
-    );
-  }, [searchMatchedArticles, selectedCat]);
+    return articles.filter((item) => matchesCategory(item, selectedCat));
+  }, [articles, selectedCat]);
 
   const {yearFacets, legacyFacetCount} = useMemo(() => {
     const map = new Map<string, number>();
@@ -506,10 +430,6 @@ export default function UpdatesPage({
     if (selectedMonth) {
       params.set('month', selectedMonth);
     }
-    const trimmedQ = query.trim();
-    if (trimmedQ) {
-      params.set('q', trimmedQ);
-    }
     if (sortMode !== 'updated') {
       params.set('sort', sortMode);
     }
@@ -525,15 +445,7 @@ export default function UpdatesPage({
     if (nextUrl !== currentUrl) {
       window.history.replaceState(null, '', nextUrl);
     }
-  }, [
-    hydrated,
-    selectedCat,
-    selectedMonth,
-    query,
-    sortMode,
-    viewMode,
-    safePage,
-  ]);
+  }, [hydrated, selectedCat, selectedMonth, sortMode, viewMode, safePage]);
 
   // Month totals across filtered set
   const monthTotals = useMemo(() => {
@@ -589,16 +501,32 @@ export default function UpdatesPage({
     [safePage, totalPages],
   );
 
-  const hasActiveFilters =
-    selectedCat !== 'all' || selectedMonth !== '' || query.trim() !== '';
+  const hasActiveFilters = selectedCat !== 'all' || selectedMonth !== '';
+
+  const scrollToListTop = useCallback(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    window.requestAnimationFrame(() => {
+      if (!listAnchorRef.current) {
+        return;
+      }
+      const rect = listAnchorRef.current.getBoundingClientRect();
+      if (rect.top < 76) {
+        const targetY = Math.max(0, window.scrollY + rect.top - 76);
+        window.scrollTo({top: targetY, behavior: 'smooth'});
+      }
+    });
+  }, []);
 
   const handleSelectCat = useCallback(
     (catId: string) => {
       setSelectedCat(catId);
       setExpandedCats(expandPathForSelection(catId, nodeById, parentById));
       setPage(1);
+      scrollToListTop();
     },
-    [nodeById, parentById],
+    [nodeById, parentById, scrollToListTop],
   );
 
   const handleToggleCatExpand = useCallback((catId: string) => {
@@ -613,49 +541,49 @@ export default function UpdatesPage({
     });
   }, []);
 
-  const handleSelectMonth = useCallback((monthKey: string) => {
-    setSelectedMonth((prev) => (prev === monthKey ? '' : monthKey));
-    if (/^\d{4}/.test(monthKey)) {
-      setExpandedYear(monthKey.slice(0, 4));
-    }
-    setPage(1);
-  }, []);
-
-  const handleQueryChange = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      setQuery(event.target.value);
+  const handleSelectMonth = useCallback(
+    (monthKey: string) => {
+      setSelectedMonth((prev) => (prev === monthKey ? '' : monthKey));
+      if (/^\d{4}/.test(monthKey)) {
+        setExpandedYear(monthKey.slice(0, 4));
+      }
       setPage(1);
+      scrollToListTop();
     },
-    [],
+    [scrollToListTop],
   );
 
-  const handleSortChange = useCallback((mode: SortMode) => {
-    setSortMode(mode);
+  const handleClearMonth = useCallback(() => {
     setSelectedMonth('');
     setPage(1);
-  }, []);
+    scrollToListTop();
+  }, [scrollToListTop]);
+
+  const handleSortChange = useCallback(
+    (mode: SortMode) => {
+      setSortMode(mode);
+      setSelectedMonth('');
+      setPage(1);
+      scrollToListTop();
+    },
+    [scrollToListTop],
+  );
 
   const handleResetFilters = useCallback(() => {
     setSelectedCat('all');
     setExpandedCats(new Set());
     setSelectedMonth('');
-    setQuery('');
     setPage(1);
-  }, []);
+    scrollToListTop();
+  }, [scrollToListTop]);
 
   const handlePageChange = useCallback(
     (nextPage: number) => {
       const clamped = Math.min(Math.max(1, nextPage), totalPages);
       setPage(clamped);
-      if (typeof window !== 'undefined' && listAnchorRef.current) {
-        const rect = listAnchorRef.current.getBoundingClientRect();
-        const targetY = window.scrollY + rect.top - 76;
-        if (rect.top < 76) {
-          window.scrollTo({top: Math.max(0, targetY), behavior: 'smooth'});
-        }
-      }
+      scrollToListTop();
     },
-    [totalPages],
+    [totalPages, scrollToListTop],
   );
 
   const structuredData = useMemo(
@@ -676,7 +604,7 @@ export default function UpdatesPage({
     [stats.totalCount, stats.latestDate],
   );
 
-  const useLiveCounts = searchTokens.length > 0 || selectedMonth !== '';
+  const useLiveCounts = selectedMonth !== '';
 
   const renderCategoryNodes = (
     nodes: UpdatesCategory[],
@@ -771,7 +699,7 @@ export default function UpdatesPage({
         <title>全部更新 | John&apos;s Blog</title>
         <meta
           name="description"
-          content={`按更新时间排序浏览 John's Blog 全部 ${stats.totalCount} 篇技术文档，支持栏目筛选、关键词检索与时间线归档。`}
+          content={`按更新时间排序浏览 John's Blog 全部 ${stats.totalCount} 篇技术文档，支持栏目筛选与时间线归档。`}
         />
         <meta property="og:type" content="website" />
         <meta property="og:title" content="全部更新 | John's Blog" />
@@ -914,10 +842,7 @@ export default function UpdatesPage({
                               selectedMonth === '' && styles.treeItemActive,
                             )}
                             aria-pressed={selectedMonth === ''}
-                            onClick={() => {
-                              setSelectedMonth('');
-                              setPage(1);
-                            }}>
+                            onClick={handleClearMonth}>
                             <span className={styles.treeLabel}>全部时间</span>
                             <span className={styles.treeCount}>
                               {categoryMatchedArticles.length}
@@ -1039,48 +964,64 @@ export default function UpdatesPage({
 
               {/* Main Right Column */}
               <div ref={listAnchorRef} className={styles.contentCol}>
-                {/* Compact Top Toolbar */}
-                <div className={styles.toolbarCard}>
-                  <div className={styles.toolbar}>
-                    <div className={styles.searchBox}>
-                      <Search
-                        size={15}
-                        strokeWidth={1.9}
-                        className={styles.searchIcon}
-                        aria-hidden="true"
-                      />
-                      <input
-                        ref={searchInputRef}
-                        type="search"
-                        value={query}
-                        onChange={handleQueryChange}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Escape') {
-                            setQuery('');
-                            setPage(1);
-                            searchInputRef.current?.blur();
-                          }
-                        }}
-                        placeholder="按标题、摘要或分类筛选文章…"
-                        aria-label="筛选文章"
-                        className={styles.searchInput}
-                      />
-                      {query ? (
-                        <button
-                          type="button"
-                          className={styles.clearBtn}
-                          onClick={() => {
-                            setQuery('');
-                            setPage(1);
-                            searchInputRef.current?.focus();
-                          }}
-                          aria-label="清空搜索词">
-                          <X size={14} strokeWidth={2} />
-                        </button>
-                      ) : (
-                        <kbd className={styles.searchKbd} aria-hidden="true">
-                          /
-                        </kbd>
+                {/* Results Panel */}
+                <section className={styles.listPanel} aria-label="文章更新列表">
+                  <div className={styles.statusBar}>
+                    <div className={styles.statusLeft}>
+                      <div className={styles.statusText}>
+                        {totalMatches > 0 ? (
+                          <>
+                            共 <strong>{totalMatches}</strong> 篇文章
+                            {totalMatches > PAGE_SIZE && (
+                              <>
+                                <span className={styles.statusSep}>·</span>
+                                <span>
+                                  当前显示第 {rangeStart}–{rangeEnd} 篇
+                                </span>
+                              </>
+                            )}
+                          </>
+                        ) : (
+                          <span>暂无匹配文章</span>
+                        )}
+                      </div>
+
+                      {hasActiveFilters && (
+                        <div className={styles.activeChips}>
+                          {activeCategoryNode && (
+                            <button
+                              type="button"
+                              className={styles.activeChip}
+                              onClick={() => handleSelectCat('all')}
+                              title="移除栏目筛选">
+                              <span>
+                                {activeCategoryNode.id.split('/').join(' / ')}
+                              </span>
+                              <X size={11.5} strokeWidth={2.2} />
+                            </button>
+                          )}
+                          {selectedMonth && (
+                            <button
+                              type="button"
+                              className={styles.activeChip}
+                              onClick={handleClearMonth}
+                              title="移除月份筛选">
+                              <span>{formatMonthLabel(selectedMonth)}</span>
+                              <X size={11.5} strokeWidth={2.2} />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className={styles.resetBtn}
+                            onClick={handleResetFilters}>
+                            <RotateCcw
+                              size={12}
+                              strokeWidth={2}
+                              aria-hidden="true"
+                            />
+                            <span>重置筛选</span>
+                          </button>
+                        </div>
                       )}
                     </div>
 
@@ -1161,7 +1102,7 @@ export default function UpdatesPage({
                     </div>
                   </div>
 
-                  {/* Tablet / Mobile Horizontal Filter Strips (hidden on >= 1080px) */}
+                  {/* Tablet / Mobile Horizontal Filter Strips (hidden on >= 1081px) */}
                   <div className={styles.mobileFilters}>
                     <div
                       className={styles.categoryRow}
@@ -1262,99 +1203,17 @@ export default function UpdatesPage({
                       );
                     })}
                   </div>
-                </div>
-
-                {/* Results Panel */}
-                <section className={styles.listPanel} aria-label="文章更新列表">
-                  <div className={styles.statusBar}>
-                    <div className={styles.statusLeft}>
-                      <div className={styles.statusText}>
-                        {totalMatches > 0 ? (
-                          <>
-                            共 <strong>{totalMatches}</strong> 篇文章
-                            {totalMatches > PAGE_SIZE && (
-                              <>
-                                <span className={styles.statusSep}>·</span>
-                                <span>
-                                  当前显示第 {rangeStart}–{rangeEnd} 篇
-                                </span>
-                              </>
-                            )}
-                          </>
-                        ) : (
-                          <span>暂无匹配文章</span>
-                        )}
-                      </div>
-
-                      {hasActiveFilters && (
-                        <div className={styles.activeChips}>
-                          {activeCategoryNode && (
-                            <button
-                              type="button"
-                              className={styles.activeChip}
-                              onClick={() => handleSelectCat('all')}
-                              title="移除栏目筛选">
-                              <span>
-                                {activeCategoryNode.id.split('/').join(' / ')}
-                              </span>
-                              <X size={11.5} strokeWidth={2.2} />
-                            </button>
-                          )}
-                          {selectedMonth && (
-                            <button
-                              type="button"
-                              className={styles.activeChip}
-                              onClick={() => {
-                                setSelectedMonth('');
-                                setPage(1);
-                              }}
-                              title="移除月份筛选">
-                              <span>{formatMonthLabel(selectedMonth)}</span>
-                              <X size={11.5} strokeWidth={2.2} />
-                            </button>
-                          )}
-                          {query.trim() && (
-                            <button
-                              type="button"
-                              className={styles.activeChip}
-                              onClick={() => {
-                                setQuery('');
-                                setPage(1);
-                              }}
-                              title="清空关键词">
-                              <span>“{query.trim()}”</span>
-                              <X size={11.5} strokeWidth={2.2} />
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    {hasActiveFilters && (
-                      <button
-                        type="button"
-                        className={styles.resetBtn}
-                        onClick={handleResetFilters}>
-                        <RotateCcw
-                          size={12.5}
-                          strokeWidth={2}
-                          aria-hidden="true"
-                        />
-                        <span>重置筛选</span>
-                      </button>
-                    )}
-                  </div>
 
                   {totalMatches === 0 ? (
                     <div className={styles.emptyState}>
                       <div className={styles.emptyIcon} aria-hidden="true">
-                        <Search size={24} strokeWidth={1.6} />
+                        <FolderOpen size={24} strokeWidth={1.6} />
                       </div>
                       <div className={styles.emptyTitle}>
                         没有找到符合条件的文章
                       </div>
                       <p className={styles.emptyDesc}>
-                        尝试缩短关键词、切换栏目或月份，或重置筛选条件查看全部{' '}
+                        尝试切换其他栏目或月份，或重置筛选条件查看全部{' '}
                         {stats.totalCount} 篇技术文档。
                       </p>
                       <button
@@ -1451,19 +1310,13 @@ export default function UpdatesPage({
                                         </time>
                                       )}
                                       <span className={styles.compactTitle}>
-                                        {renderHighlightedText(
-                                          article.title,
-                                          searchTokens,
-                                        )}
+                                        {article.title}
                                       </span>
                                       <span className={styles.compactMeta}>
                                         {article.subCategory && (
                                           <span
                                             className={styles.compactSubCat}>
-                                            {renderHighlightedText(
-                                              article.subCategory,
-                                              searchTokens,
-                                            )}
+                                            {article.subCategory}
                                           </span>
                                         )}
                                         {isRevised && (
@@ -1500,10 +1353,7 @@ export default function UpdatesPage({
                                       </span>
                                       {article.subCategory && (
                                         <span className={styles.articleSubCat}>
-                                          {renderHighlightedText(
-                                            article.subCategory,
-                                            searchTokens,
-                                          )}
+                                          {article.subCategory}
                                         </span>
                                       )}
                                       <span
@@ -1532,17 +1382,11 @@ export default function UpdatesPage({
                                       </span>
                                     </div>
                                     <div className={styles.articleTitle}>
-                                      {renderHighlightedText(
-                                        article.title,
-                                        searchTokens,
-                                      )}
+                                      {article.title}
                                     </div>
                                     {article.excerpt && (
                                       <p className={styles.articleExcerpt}>
-                                        {renderHighlightedText(
-                                          article.excerpt,
-                                          searchTokens,
-                                        )}
+                                        {article.excerpt}
                                       </p>
                                     )}
                                   </Link>

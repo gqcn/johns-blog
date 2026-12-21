@@ -1,5 +1,6 @@
 import React, {
   isValidElement,
+  useEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -9,6 +10,7 @@ import clsx from 'clsx';
 import useIsomorphicLayoutEffect from '@docusaurus/useIsomorphicLayoutEffect';
 import {ChevronDown} from 'lucide-react';
 import CodeBlock from '@theme-original/CodeBlock';
+import {EXPAND_CODEBLOCK_EVENT} from '@site/src/components/SearchPage/constants';
 
 import styles from './styles.module.css';
 
@@ -131,6 +133,20 @@ export default function CodeBlockWrapper(
       setExpanded(false);
     }
   }, [collapsible, expanded]);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) {
+      return undefined;
+    }
+    const handleExpandRequest = () => {
+      setExpanded(true);
+    };
+    root.addEventListener(EXPAND_CODEBLOCK_EVENT, handleExpandRequest);
+    return () => {
+      root.removeEventListener(EXPAND_CODEBLOCK_EVENT, handleExpandRequest);
+    };
+  }, []);
 
   useIsomorphicLayoutEffect(() => {
     if (!collapseScrollRef.current) {

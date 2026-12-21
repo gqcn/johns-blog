@@ -224,15 +224,6 @@ pre {
     padding-right: 0.38rem;
     font-size: 0.9rem;
   }
-
-  .navbar__items--right .DocSearch-Button {
-    padding: 0 8px;
-  }
-
-  .navbar__items--right .DocSearch-Button-Placeholder,
-  .navbar__items--right .DocSearch-Button-Keys {
-    display: none;
-  }
 }
 
 @media (max-width: 996px) {
@@ -580,4 +571,18 @@ html.blog-wrapper ul.table-of-contents > li > ul > li > ul > li > ul > li::befor
   min-width: 0;
   width: 100%;
   margin-bottom: calc(-1 * var(--ifm-toc-padding-vertical));
+}
+
+/* 搜索页直达正文关键字高亮（旧版浏览器回退 <mark> 样式；现代浏览器由 SearchMatchLocator 动态注入 ::highlight 规则） */
+mark.johng-search-mark {
+  background-color: #fef08a;
+  color: #0f172a;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+mark.johng-search-mark[data-johng-search-active='1'] {
+  background-color: #fbbf24;
+  color: #0f172a;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.32);
 }

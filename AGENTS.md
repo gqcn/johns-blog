@@ -8,6 +8,10 @@
 # 静态页面生成的额外要求
 - 站点与`CI`构建时的文章日期展示与排序（首页最近更新、`/updates`全部更新页、`RSS/JSON Feed`、`Sitemap`与结构化数据）完全从文章顶部`frontmatter`读取，严格禁止读取`Git`提交历史作为排序元数据来源。
 
+# 站内搜索词库维护要求
+- `src/data/search-lexicon.json` 由 AI 自动维护（基础领域专词、双向同义词组与误报黑名单），不依赖人工维护；全站分词词典（`domainWords`）在编译期由 `src/plugins/search-lexicon.js` 结合所有公开文章的 `frontmatter.keywords` 与栏目名实时内存聚合，禁止生成并提交派生词库文件（如 `search-lexicon.generated.json`）到版本管理。
+- 新增或修订文章后，运行 `make sync-search`（`make up` 也会在检测到 `docs/` 或 `blog/` 变动时自动按需触发）由 AI 审校新增双语同义词候选并更新 `src/data/search-lexicon.json`，改完需确保 `yarn check:search` 校验通过。
+
 # 专栏文章内容编写要求
 
 ## AI Infra千卡集群实战

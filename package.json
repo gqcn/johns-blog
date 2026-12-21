@@ -4,6 +4,9 @@
   "private": true,
   "scripts": {
     "docusaurus": "docusaurus",
+    "sync:search": "node scripts/sync-search-lexicon.js --show-candidates",
+    "sync:search:ai": "node scripts/sync-search-lexicon.js --ai",
+    "check:search": "node scripts/sync-search-lexicon.js --check",
     "start": "docusaurus start",
     "build": "docusaurus build",
     "swizzle": "docusaurus swizzle",

@@ -12,7 +12,6 @@ up:
 		fi; \
 		exit 0; \
 	fi; \
-	git add -A; \
 	AI_TOOL="$(strip $(or $(tool),$(t),claude))"; \
 	AI_MODEL="$(strip $(or $(model),$(m)))"; \
 	if [ "$$AI_TOOL" = "claude" ] && [ -z "$$AI_MODEL" ]; then \
@@ -26,6 +25,14 @@ up:
 		*) echo "Error: Unsupported AI tool '$$AI_TOOL'. Supported tools: claude, codex"; exit 1 ;; \
 	esac; \
 	command -v "$$AI_TOOL" >/dev/null 2>&1 || { echo "Error: '$$AI_TOOL' command not found"; exit 1; }; \
+	if git status --porcelain -- docs/ blog/ | grep -q .; then \
+		LEXICON_MODEL_ARG=""; \
+		if [ "$$AI_TOOL" = "codex" ] || [ -n "$(strip $(or $(model),$(m)))" ]; then \
+			LEXICON_MODEL_ARG="--model $$AI_MODEL"; \
+		fi; \
+		node scripts/sync-search-lexicon.js --ai --tool "$$AI_TOOL" $$LEXICON_MODEL_ARG --best-effort; \
+	fi; \
+	git add -A; \
 	PROMPT="Analyze the git diff above and generate a concise commit message (single line, max 72 chars, lowercase, no quotes). Output only the commit message itself, nothing else."; \
 	generate_input() { \
 		git diff --cached --stat; \
@@ -75,6 +82,20 @@ dev:
 .PHONY: stop
 stop:
 	@DEV_PORT=$(DEV_PORT) bash scripts/dev-server.sh stop
+
+.PHONY: sync-search
+## sync-search: 由 AI 自动维护搜索词库配置（扫描未收录双语同义词候选并写入 search-lexicon.json）[tool|t=claude|codex] [model|m=模型名]
+sync-search:
+	@AI_TOOL="$(strip $(or $(tool),$(t),claude))"; \
+	AI_MODEL="$(strip $(or $(model),$(m)))"; \
+	if [ "$$AI_TOOL" = "codex" ] && [ -z "$$AI_MODEL" ]; then \
+		AI_MODEL="gpt-5.4"; \
+	fi; \
+	if [ -n "$$AI_MODEL" ]; then \
+		node scripts/sync-search-lexicon.js --ai --tool "$$AI_TOOL" --model "$$AI_MODEL"; \
+	else \
+		node scripts/sync-search-lexicon.js --ai --tool "$$AI_TOOL"; \
+	fi
 
 .PHONY: build
 build:

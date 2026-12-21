@@ -378,30 +378,6 @@ const config: Config = {
       // 默认支持的语言 https://github.com/FormidableLabs/prism-react-renderer/blob/master/packages/generate-prism-languages/index.ts#L9-L23
       // 默认支持的语言 "markup","jsx","tsx","swift","kotlin","objectivec","js-extras","reason","rust","graphql","yaml","go","cpp","markdown","python","json"
     },
-    // 搜索配置
-    algolia: {
-      // The application ID provided by Algolia
-      appId: 'XGS1CPQERK',
-
-      // Public API key: it is safe to commit it
-      apiKey: '4b3972b5af1d9371cb020b1a79cdccb4',
-
-      indexName: 'johng',
-
-      // Temporarily disabled while migrating site locale from `en` to `zh-CN`
-      // so existing `language:en` Algolia records remain searchable until the
-      // next DocSearch recrawl indexes `language:zh-CN`. Restore to `true` after recrawl.
-      contextualSearch: false,
-
-      // Optional: Algolia search parameters
-      searchParameters: {},
-
-      // Optional: path for search page that enabled by default (`false` to disable it)
-      searchPagePath: 'search',
-
-      // Optional: whether the insights feature is enabled or not on Docsearch (`false` by default)
-      insights: false,
-    },
   } satisfies Preset.ThemeConfig,
   scripts: [
     {
