@@ -570,7 +570,13 @@ html.blog-wrapper ul.table-of-contents > li > ul > li > ul > li > ul > li::befor
   flex: 1 0 100%;
   min-width: 0;
   width: 100%;
+  margin-right: 0;
+  padding-right: 0;
   margin-bottom: calc(-1 * var(--ifm-toc-padding-vertical));
+}
+
+.table-of-contents li > ul li {
+  margin-right: 0;
 }
 
 /* 搜索页直达正文关键字高亮（旧版浏览器回退 <mark> 样式；现代浏览器由 SearchMatchLocator 动态注入 ::highlight 规则） */
@@ -585,4 +591,88 @@ mark.johng-search-mark[data-johng-search-active='1'] {
   background-color: #fbbf24;
   color: #0f172a;
   box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.32);
+}
+
+/* 搜索定位激活时，右侧 TOC 目录上的章节命中计数角标 */
+.johng-toc-match-badge {
+  appearance: none;
+  flex: 0 0 auto;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 17px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid rgba(217, 119, 6, 0.24);
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 120ms ease;
+}
+
+.johng-toc-match-badge:hover {
+  background: #fde68a;
+  border-color: rgba(217, 119, 6, 0.45);
+  color: #78350f;
+}
+
+.johng-toc-match-badge:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 1px;
+}
+
+.johng-toc-match-badge--active {
+  background: #f59e0b;
+  border-color: #d97706;
+  color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22);
+}
+
+.johng-toc-match-badge--active:hover {
+  background: #d97706;
+  border-color: #b45309;
+  color: #ffffff;
+}
+
+html[data-theme='dark'] .johng-toc-match-badge {
+  background: rgba(251, 191, 36, 0.16);
+  border-color: rgba(251, 191, 36, 0.3);
+  color: #fde68a;
+}
+
+html[data-theme='dark'] .johng-toc-match-badge:hover {
+  background: rgba(251, 191, 36, 0.28);
+  border-color: rgba(251, 191, 36, 0.5);
+  color: #fef3c7;
+}
+
+html[data-theme='dark'] .johng-toc-match-badge--active {
+  background: #f59e0b;
+  border-color: #fbbf24;
+  color: #0f172a;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.26);
+}
+
+html[data-theme='dark'] .johng-toc-match-badge--active:hover {
+  background: #fbbf24;
+  border-color: #fde68a;
+  color: #0f172a;
+}
+
+@media print {
+  .johng-toc-match-badge {
+    display: none !important;
+  }
 }

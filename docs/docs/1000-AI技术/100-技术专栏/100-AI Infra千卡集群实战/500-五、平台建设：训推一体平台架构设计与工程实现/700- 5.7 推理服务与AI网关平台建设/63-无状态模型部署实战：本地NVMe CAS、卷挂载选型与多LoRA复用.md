@@ -105,7 +105,7 @@ sequenceDiagram
 
 ## 本地NVMe缓存路径规划与防冲突
 
-![本地NVMe缓存分层路径规范、五项并发防冲突与安全隔离护栏及容量双水位与非特权旁路DaemonSet无TOCTOU竞态LRU回收机制](<assets/无状态模型部署实战：本地NVMe CAS、卷挂载选型与多LoRA复用/image-2.webp>)
+![本地NVMe缓存分层路径规范、五项并发防冲突与安全隔离护栏及容量双水位与model-cache-gc非特权DaemonSet无TOCTOU竞态LRU回收机制](<assets/无状态模型部署实战：本地NVMe CAS、卷挂载选型与多LoRA复用/image-2.webp>)
 
 确定「受控`hostPath Directory` + `InitContainer`」挂载架构后，宿主机本地`NVMe`盘的**目录分层、并发防冲突机制、权限隔离与离线容量回收**必须一次设计严密，否则在同机多`Pod`并发冷启与长期多租混跑下极易引发掉盘写爆根盘、写冲突脏读、跨租户越权及本地盘爆满等生产事故。
 
@@ -165,7 +165,7 @@ flowchart TB
     end
 
     Engine["<b>主容器: vLLM / SGLang</b><br/>按 subPath 精确只读挂载获授模型与 LoRA"]
-    Cleaner["<b>平台侧旁路清理 DaemonSet</b><br/>非特权离线巡检 · 超 80% 仅收零引用冷目录"]
+    Cleaner["<b>独立清理 DaemonSet: model-cache-gc</b><br/>非特权定时巡检 · 超 80% 仅收零引用冷目录"]
 
     Init -->|"① 验哨兵 · 持锁并发拉取"| WriteZone
     Staging -->|"② 全片验签 · 原子 rename"| BaseDir
@@ -196,16 +196,16 @@ flowchart TB
 4. **容器双视图权限隔离**：仅`model-fetcher`以读写方式挂载完整`/cache`，落盘并将权限收口为`0755 / 0444`后退出；主推理容器仅通过`subPath`叠加`readOnly: true`投影获授基座与`LoRA`目录，既无法篡改缓存，也不可见`.locks/`、`.staging/`及同机其他租户权重。
 5. **模型软亲和调度抑制缓存碎片化**：多模型混跑时，在满足同服务跨机高可用反亲和的前提下，通过软亲和优先调度至已缓存同基座的节点，既收敛全集群本地`NVMe`占用，又压低扩容与滚动发布的热启耗时。
 
-### 本地缓存容量规划与旁路LRU清理
+### 本地缓存容量规划与LRU自动回收
 
 采用宿主机`hostPath`持久缓存后，本地`NVMe`需要明确容量水位与长期稳定的自动回收机制。单份`72B FP8`基座约`72 GB`（`BF16`约`145 GB`），`LoRA`仅数百`MB`；独立缓存盘建议按**单机并发活跃模型总体积 × `2 ~ 3`倍**规划（典型`1.92 TB ~ 3.84 TB`），设`80%`高水位触发清理、`65%`低水位停止。
 
-生产上采用**平台侧非特权旁路`DaemonSet`**执行定时巡检与回收。围绕这一设计需要明确四点工程边界：
+生产上建议由平台在推理节点上单独部署一个**非特权清理`DaemonSet`**（建议命名为`model-cache-gc`），专门负责定时巡检与缓存回收。围绕这一设计需要明确四点工程边界：
 
-1. **为何不能在业务推理`Pod`的`InitContainer`中顺带清理**：安全回收的前提是获取**本节点全租户活跃`Pod`的挂载引用**——无法退而求其次靠文件句柄或访问时间戳盲删，因为推理引擎加载完权重入显存后通常会关闭句柄，且主容器原地异常重启时**不会重跑`InitContainer`**，误删长期运行`Pod`的目录将直接导致原地重启失败。而生产推理`Pod`为守住租户安全边界必须关闭`automountServiceAccountToken: false`，绝不能将跨租户查询全节点`Pod`的权限下放给业务`Pod`，因此清理职责必须收口至独立于业务`Pod`的平台侧`DaemonSet`。
-2. **独立平台载体与最小权限隔离**：该`DaemonSet`部署在独立平台命名空间，不依赖`privileged`特权模式，仅挂载`/data/ai-platform/model-cache`并绑定独立平台`ServiceAccount`（仅授本节点`Pod`只读`RBAC`），与业务推理`Pod`零权限耦合；同时随`Kubernetes`统一灰度升级与观测，还可顺带上报本机已缓存基座标签与指标供软亲和调度消费。
-3. **与数据面常驻`CSI / FUSE DaemonSet`的故障域截然不同**：前文规避的`CSI / FUSE DaemonSet`处在在线推理的**数据面热路径**，一旦异常重启或卡死会直接导致存量容器挂载点失效（`Transport endpoint is not connected`）；而旁路清理`DaemonSet`位于**离线控制面**，低频巡检（如每`10 ~ 30`分钟一次），即便进程停止、崩溃或滚动升级，对正在运行的`vLLM / SGLang`服务**零影响**。
-4. **无竞态回收逻辑**：水位超`80%`时，旁路`DaemonSet`先查询本节点处于`Pending / Running`态的活跃`Pod`挂载引用，并在删目录前用非阻塞锁`flock(LOCK_EX | LOCK_NB)`试探对应模型锁（持锁则跳过，杜绝`TOCTOU`竞态）；依次回收零引用冷目录、超期`.staging/`残留及硬链接数为`1`且`mtime`超宽限期（如`30`分钟）的孤儿`blobs/`，回落至`65%`以下（不影响`XSKY XEOS`底账）。
+1. **为何不能在业务推理`Pod`的`InitContainer`中顺带清理**：安全回收的前提是获取**本节点全租户活跃`Pod`的挂载引用**——无法退而求其次靠文件句柄或访问时间戳盲删，因为推理引擎加载完权重入显存后通常会关闭句柄，且主容器原地异常重启时**不会重跑`InitContainer`**，误删长期运行`Pod`的目录将直接导致原地重启失败。而生产推理`Pod`为守住租户安全边界必须关闭`automountServiceAccountToken: false`，绝不能将跨租户查询全节点`Pod`的权限下放给业务`Pod`，因此清理职责必须收口至独立于业务`Pod`的平台清理`DaemonSet`（`model-cache-gc`）。
+2. **独立部署与最小权限隔离**：`model-cache-gc`部署在独立的平台系统命名空间（如`ai-platform-system`），以普通非特权容器运行（`privileged: false`），仅挂载`/data/ai-platform/model-cache`并绑定独立的平台`ServiceAccount`（仅授予本节点`Pod`只读权限，若启用缓存拓扑上报再按需补充节点标签更新权限），与业务推理`Pod`零权限耦合；除定时回收外，还可随`Kubernetes`统一灰度升级与观测，并顺带上报本机已缓存基座标签与容量指标，供软亲和调度和监控消费。
+3. **不介入数据面读写链路，与`CSI / FUSE DaemonSet`故障域截然不同**：前文规避的`CSI / FUSE DaemonSet`处在在线推理的**数据面热路径**，一旦异常重启或卡死会直接导致存量容器挂载点失效（`Transport endpoint is not connected`）；而`model-cache-gc`只是在后台低频定时巡检（如每`10 ~ 30`分钟一次）的**离线运维组件**，不承接任何模型文件读写流量，即便进程停止、崩溃或滚动升级，对正在运行的`vLLM / SGLang`服务也**零影响**。
+4. **无竞态回收逻辑**：水位超`80%`时，`model-cache-gc`先查询本节点处于`Pending / Running`态的活跃`Pod`挂载引用，并在删目录前用非阻塞锁`flock(LOCK_EX | LOCK_NB)`试探对应模型锁（持锁则跳过，杜绝`TOCTOU`竞态）；依次回收零引用冷目录、超期`.staging/`残留及硬链接数为`1`且`mtime`超宽限期（如`30`分钟）的孤儿`blobs/`，回落至`65%`以下（不影响`XSKY XEOS`底账）。
 
 ## 单基座多LoRA复用与不可变加载
 

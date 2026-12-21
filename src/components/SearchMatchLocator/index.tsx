@@ -11,6 +11,16 @@ import {
   stripSearchJumpParamsFromUrl,
   type SearchJumpTarget,
 } from '@site/src/components/SearchPage/searchJump';
+import OverviewRuler from './OverviewRuler';
+import {
+  clearSearchMatchSummary,
+  normalizePathname,
+  publishSearchMatchSummary,
+  registerSectionJumpHandler,
+  type LiveMatch,
+  type MatchPreview,
+  type MatchSpan,
+} from './matchStore';
 
 import styles from './styles.module.css';
 
@@ -98,19 +108,7 @@ interface TextStream {
   lower: string;
   map: Array<CharMapping | null>;
   sectionIds: Set<string>;
-}
-
-interface MatchSpan {
-  start: number;
-  end: number;
-  sectionId: string;
-  inHeading: boolean;
-  inTitle: boolean;
-}
-
-interface LiveMatch {
-  span: MatchSpan;
-  range: Range;
+  sectionParentMap: Map<string, string>;
 }
 
 interface PulseBox {
@@ -247,9 +245,12 @@ function collectArticleTextStream(root: HTMLElement): TextStream {
   const lowerChars: string[] = [];
   const map: Array<CharMapping | null> = [];
   const sectionIds = new Set<string>(['']);
+  const sectionParentMap = new Map<string, string>();
 
   let lastWasSpace = true;
   let currentSectionId = '';
+  let currentH2Id = '';
+  let currentH3Id = '';
   let currentHeadingEl: HTMLElement | null = null;
   let currentTitleEl: HTMLElement | null = null;
 
@@ -290,6 +291,20 @@ function collectArticleTextStream(root: HTMLElement): TextStream {
         currentSectionId = el.id || '';
         if (currentSectionId) {
           sectionIds.add(currentSectionId);
+          if (tag === 'H2') {
+            currentH2Id = currentSectionId;
+            currentH3Id = '';
+          } else if (tag === 'H3') {
+            if (currentH2Id && currentH2Id !== currentSectionId) {
+              sectionParentMap.set(currentSectionId, currentH2Id);
+            }
+            currentH3Id = currentSectionId;
+          } else if (tag === 'H4') {
+            const parent = currentH3Id || currentH2Id;
+            if (parent && parent !== currentSectionId) {
+              sectionParentMap.set(currentSectionId, parent);
+            }
+          }
         }
       } else if (tag === 'H1') {
         currentTitleEl = el;
@@ -351,6 +366,19 @@ function collectArticleTextStream(root: HTMLElement): TextStream {
     lower: lowerChars.join(''),
     map,
     sectionIds,
+    sectionParentMap,
+  };
+}
+
+function buildMatchPreview(streamRaw: string, span: MatchSpan): MatchPreview {
+  const WINDOW_CHARS = 22;
+  const beforeRaw = streamRaw.slice(Math.max(0, span.start - WINDOW_CHARS), span.start);
+  const match = streamRaw.slice(span.start, span.end);
+  const afterRaw = streamRaw.slice(span.end, Math.min(streamRaw.length, span.end + WINDOW_CHARS));
+  return {
+    before: beforeRaw.trimStart(),
+    match,
+    after: afterRaw.trimEnd(),
   };
 }
 
@@ -737,7 +765,11 @@ function locateTargetAndMatches(
     ) {
       activeIndex = matches.length;
     }
-    matches.push({span, range});
+    matches.push({
+      span,
+      range,
+      preview: buildMatchPreview(stream.raw, span),
+    });
   }
 
   if (activeIndex < 0 && matches.length > 0) {
@@ -1068,16 +1100,46 @@ export default function SearchMatchLocator(): JSX.Element | null {
 
   const [uiState, setUiState] = useState<LocatorUiState | null>(null);
   const [pulseBox, setPulseBox] = useState<PulseBox | null>(null);
+  const [matchesRevision, setMatchesRevision] = useState<number>(0);
 
   const rootRef = useRef<HTMLElement | null>(null);
   const matchesRef = useRef<LiveMatch[]>([]);
+  const sectionParentMapRef = useRef<Map<string, string>>(new Map());
   const activeIndexRef = useRef<number>(-1);
   const targetRef = useRef<SearchJumpTarget | null>(null);
+  const pathnameRef = useRef<string>(normalizePathname(location.pathname));
+  pathnameRef.current = normalizePathname(location.pathname);
   const usedCssHighlightRef = useRef<boolean>(true);
   const pulseSeqRef = useRef<number>(0);
   const pulseTimerRef = useRef<number | null>(null);
   const pulseDelayTimerRef = useRef<number | null>(null);
   const stabilizeCleanupRef = useRef<(() => void) | null>(null);
+
+  const syncMatchSummaryStore = useCallback(
+    (matches: LiveMatch[], activeIdx: number) => {
+      if (matches.length === 0) {
+        clearSearchMatchSummary();
+        return;
+      }
+      const sectionCounts = new Map<string, number>();
+      for (let i = 0; i < matches.length; i += 1) {
+        const sid = matches[i].span.sectionId;
+        if (sid) {
+          sectionCounts.set(sid, (sectionCounts.get(sid) || 0) + 1);
+        }
+      }
+      const activeSectionId = matches[activeIdx]?.span.sectionId || '';
+      publishSearchMatchSummary({
+        active: true,
+        pathname: pathnameRef.current,
+        sectionCounts,
+        sectionParentMap: new Map(sectionParentMapRef.current),
+        activeSectionId,
+        totalMatches: matches.length,
+      });
+    },
+    [],
+  );
 
   const stopStabilization = useCallback(() => {
     if (stabilizeCleanupRef.current) {
@@ -1103,8 +1165,10 @@ export default function SearchMatchLocator(): JSX.Element | null {
     clearPulse();
     clearCssHighlights();
     clearFallbackMarks(rootRef.current);
+    clearSearchMatchSummary();
     rootRef.current = null;
     matchesRef.current = [];
+    sectionParentMapRef.current = new Map();
     activeIndexRef.current = -1;
     targetRef.current = null;
     setUiState(null);
@@ -1147,18 +1211,20 @@ export default function SearchMatchLocator(): JSX.Element | null {
 
       // If a DOM subtree re-rendered (e.g. CodeBlock hydration remount) and detached
       // or collapsed a text range, rebuild cleanly from the live DOM.
+      let didRebuild = false;
       if (!isRangeHealthy(match.range)) {
         const target = targetRef.current;
         if (!target) {
           return;
         }
         clearFallbackMarks(root);
-        const rebuilt = locateTargetAndMatches(
-          collectArticleTextStream(root),
-          target,
-        );
+        const rebuiltStream = collectArticleTextStream(root);
+        const rebuilt = locateTargetAndMatches(rebuiltStream, target);
         matchesRef.current = rebuilt.matches;
+        sectionParentMapRef.current = rebuiltStream.sectionParentMap;
+        didRebuild = true;
         if (rebuilt.matches.length === 0) {
+          clearSearchMatchSummary();
           return;
         }
       }
@@ -1185,6 +1251,8 @@ export default function SearchMatchLocator(): JSX.Element | null {
           const stream = collectArticleTextStream(root);
           const rebuilt = locateTargetAndMatches(stream, target);
           matchesRef.current = rebuilt.matches;
+          sectionParentMapRef.current = stream.sectionParentMap;
+          didRebuild = true;
           const idx = Math.min(safeIdx, Math.max(0, rebuilt.matches.length - 1));
           activeIndexRef.current = idx;
           const activeMark = applyFallbackMarks(root, rebuilt.matches, idx);
@@ -1194,6 +1262,11 @@ export default function SearchMatchLocator(): JSX.Element | null {
             rebuilt.matches[idx].range = freshRange;
           }
         }
+      }
+
+      syncMatchSummaryStore(matchesRef.current, activeIndexRef.current);
+      if (didRebuild) {
+        setMatchesRevision((v) => v + 1);
       }
 
       const currentRange =
@@ -1210,20 +1283,21 @@ export default function SearchMatchLocator(): JSX.Element | null {
           return null;
         }
         if (usedCssHighlightRef.current) {
-          const rebuilt = locateTargetAndMatches(
-            collectArticleTextStream(root),
-            target,
-          );
+          const rebuiltStream = collectArticleTextStream(root);
+          const rebuilt = locateTargetAndMatches(rebuiltStream, target);
           if (rebuilt.matches.length === 0) {
             return null;
           }
           matchesRef.current = rebuilt.matches;
+          sectionParentMapRef.current = rebuiltStream.sectionParentMap;
           const idx = Math.min(
             Math.max(0, activeIndexRef.current),
             rebuilt.matches.length - 1,
           );
           activeIndexRef.current = idx;
           applyHighlights(root, rebuilt.matches, idx);
+          syncMatchSummaryStore(rebuilt.matches, idx);
+          setMatchesRevision((v) => v + 1);
           const fresh = rebuilt.matches[idx]?.range ?? null;
           return isRangeHealthy(fresh) ? fresh : null;
         }
@@ -1308,7 +1382,7 @@ export default function SearchMatchLocator(): JSX.Element | null {
         performScrollAndPulse();
       }
     },
-    [stopStabilization, triggerPulseForRange],
+    [clearPulse, stopStabilization, syncMatchSummaryStore, triggerPulseForRange],
   );
 
   const handleDismiss = useCallback(() => {
@@ -1350,6 +1424,75 @@ export default function SearchMatchLocator(): JSX.Element | null {
     }
     focusMatchAtIndex(activeIndexRef.current, 'smooth', false);
   }, [focusMatchAtIndex, stopStabilization]);
+
+  const handleJumpToIndex = useCallback(
+    (targetIdx: number, behavior: ScrollBehavior = 'smooth') => {
+      stopStabilization();
+      if (matchesRef.current.length === 0) {
+        return;
+      }
+      focusMatchAtIndex(targetIdx, behavior, false);
+    },
+    [focusMatchAtIndex, stopStabilization],
+  );
+
+  // Allow TOC section match badges to jump directly to matches inside that section
+  useEffect(() => {
+    if (!uiState) {
+      registerSectionJumpHandler(null);
+      return undefined;
+    }
+
+    const belongsToSection = (rawSectionId: string, targetId: string): boolean => {
+      let cur: string | undefined = rawSectionId;
+      let guard = 0;
+      while (cur && guard < 8) {
+        if (cur === targetId) {
+          return true;
+        }
+        cur = sectionParentMapRef.current.get(cur);
+        guard += 1;
+      }
+      return false;
+    };
+
+    registerSectionJumpHandler(
+      (sectionId: string, includedSectionIds?: readonly string[]) => {
+        const matches = matchesRef.current;
+        if (!sectionId || matches.length === 0) {
+          return;
+        }
+        const includedSet =
+          includedSectionIds && includedSectionIds.length > 0
+            ? new Set(includedSectionIds)
+            : null;
+        const indices: number[] = [];
+        for (let i = 0; i < matches.length; i += 1) {
+          const sid = matches[i].span.sectionId;
+          const matched = includedSet
+            ? includedSet.has(sid)
+            : belongsToSection(sid, sectionId);
+          if (matched) {
+            indices.push(i);
+          }
+        }
+        if (indices.length === 0) {
+          return;
+        }
+        const currentPos = indices.indexOf(activeIndexRef.current);
+        const nextIdx =
+          currentPos >= 0 && indices.length > 1
+            ? indices[(currentPos + 1) % indices.length]
+            : indices[0];
+        stopStabilization();
+        focusMatchAtIndex(nextIdx, 'smooth', false);
+      },
+    );
+
+    return () => {
+      registerSectionJumpHandler(null);
+    };
+  }, [uiState, focusMatchAtIndex, stopStabilization]);
 
   // Run locator when navigating to an article with `?hl=...`
   // Gated on `isBrowser` so post-hydration remounts (such as Docusaurus's
@@ -1409,6 +1552,7 @@ export default function SearchMatchLocator(): JSX.Element | null {
       }
 
       matchesRef.current = matches;
+      sectionParentMapRef.current = stream.sectionParentMap;
       activeIndexRef.current = activeIndex;
 
       if (matches.length === 0 || activeIndex < 0) {
@@ -1420,6 +1564,8 @@ export default function SearchMatchLocator(): JSX.Element | null {
       }
 
       usedCssHighlightRef.current = Boolean(getCssHighlightSupport());
+      syncMatchSummaryStore(matches, activeIndex);
+      setMatchesRevision((v) => v + 1);
       setUiState({
         focusTerm: target.focusTerm,
         allTerms: target.highlightTerms,
@@ -1443,7 +1589,14 @@ export default function SearchMatchLocator(): JSX.Element | null {
       window.cancelAnimationFrame(rafId2);
       clearAll();
     };
-  }, [isBrowser, location.pathname, location.search, clearAll, focusMatchAtIndex]);
+  }, [
+    isBrowser,
+    location.pathname,
+    location.search,
+    clearAll,
+    focusMatchAtIndex,
+    syncMatchSummaryStore,
+  ]);
 
   // Keyboard shortcuts while locator bar is active: Esc to clear, F3 / Shift+F3 to step
   useEffect(() => {
@@ -1496,6 +1649,14 @@ export default function SearchMatchLocator(): JSX.Element | null {
           aria-hidden="true"
         />
       )}
+
+      <OverviewRuler
+        root={rootRef.current}
+        matches={matchesRef.current}
+        activeIndex={uiState.activeIndex}
+        revision={matchesRevision}
+        onJumpToMatch={handleJumpToIndex}
+      />
 
       <div
         className={styles.bar}
