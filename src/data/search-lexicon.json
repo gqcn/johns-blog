@@ -198,7 +198,8 @@
     ["row remapping", "行重映射"],
     ["slash commands", "斜杠命令"],
     ["supervised learning", "监督学习"],
-    ["unsupervised learning", "无监督学习"]
+    ["unsupervised learning", "无监督学习"],
+    ["crd", "自定义资源"]
   ],
   "ignoredSynonymPairs": [
     ["opensandbox", "阿里巴巴"],

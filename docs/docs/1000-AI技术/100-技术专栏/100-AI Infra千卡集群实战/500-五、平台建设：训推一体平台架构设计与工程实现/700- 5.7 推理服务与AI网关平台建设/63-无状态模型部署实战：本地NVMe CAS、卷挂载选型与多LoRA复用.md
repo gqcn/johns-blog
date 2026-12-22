@@ -211,6 +211,26 @@ flowchart TB
 
 ![单基座多LoRA显存复用与不可变初始化加载架构：推理引擎、基座权重与LoRA三层职责解耦、Punica与S-LoRA共享冻结HBM动态路由、关闭热更新声明式拉取及三种加载方案边界分流](<assets/无状态模型部署实战：本地NVMe CAS、卷挂载选型与多LoRA复用/image-3.webp>)
 
+企业落地大模型时，往往需要围绕同一通用基座派生出客服、法务、财报抽取等多个垂类版本。若对每个业务都执行全参微调并独立部署，不仅训练与存储开销高昂，线上显存资源也会成倍闲置。本节先简要介绍`LoRA`原理与微调后权重文件的几种工程交付方式，再深入拆解单基座多`LoRA`复用的三层职责解耦与不可变加载设计。
+
+### LoRA简介与微调权重交付方式
+
+**[`LoRA`](https://arxiv.org/abs/2106.09685)（Low-Rank Adaptation，低秩自适应）**是目前广泛使用的参数高效微调（`PEFT`）方法。与监督微调（`SFT`）中直接改写全部原始参数的“全量微调”不同，`LoRA`在训练期**冻结原基座模型的权重矩阵`W_0`**，仅在注意力层（如`q_proj / k_proj / v_proj / o_proj`）或前馈网络（`MLP`）等目标线性层旁路挂载一对极小的低秩分解矩阵`A`与`B`（秩`r`远小于原矩阵维度，典型取值`8 ~ 64`），只训练这对旁路小矩阵来拟合业务增量`ΔW = (α / r)·B·A`。由于可训练参数量通常仅占原基座的`0.1% ~ 2%`，单个垂类微调产物的体量也从数十上百`GB`压缩至**数十至数百`MB`**。
+
+微调完成后，生成的增量权重既可以与基座分开存放并在推理期外挂加载，也可以算术合并回基座作为独立完整模型交付。生产中常见的三种权重交付与加载方式对照如下：
+
+| 交付方式 | 磁盘产物形态 | 推理加载机制 | 适用场景 |
+| :---: | :--- | :--- | :--- |
+| **分离存放，旁路挂载**<br/>（`Adapter-only`） | 与基座分目录存放，仅产出数十至数百`MB`适配器（[`PEFT`](https://github.com/huggingface/peft)等框架默认输出） | 基座常驻显存，按需预声明或热挂载多`LoRA`，推理实时叠加`ΔW·x` | 显存与存储复用率最高，有轻微旁路开销；**适合多业务共享基座与高频迭代** |
+| **离线合并，独立导出**<br/>（`Merge & Unload`） | 离线算术融合`W' = W_0 + ΔW`（非简单拷入同目录），重导出数十至上百`GB`完整权重 | 按普通独立模型加载，运行期**零旁路开销**，兼容任意引擎与量化流程 | 尾延迟稳但独占大权重与`GPU`；**适合高`QPS`、低延迟核心单业务** |
+| **分离存放，启动合并**<br/>（`On-the-fly Merge`） | 仍与基座分开存放，免生成多份百`GB`完整副本 | 单业务服务加载入显存时实时`Merge`后对外服务 | 省存储且运行期零旁路开销，但单实例无法多`LoRA`复用；**适合单业务专属池** |
+
+> **量化基座合并提示**：若在`QLoRA`（`4-bit / FP8`等低精度量化基座）上微调并计划**离线合并**，切勿直接在低比特权重上执行矩阵加法，应优先基于原始未量化的`BF16 / FP16`母基座（或反量化回高精度权重）完成`Merge`，再按需重新执行量化校准；若保持**分离挂载**，则需确认目标推理引擎支持对应量化基座叠加高精度`LoRA`的混合计算内核。
+
+在多部门共享同一基座的企业推理平台中，**分离存放 + 旁路挂载（`Adapter-only`）**正是实现单基座多`LoRA`复用的基础形态——下文基于该模式展开三层职责解耦与不可变加载策略设计。
+
+### 三层职责解耦与不可变加载选型
+
 在落地单基座多`LoRA`复用之前，先理清推理部署链路中**推理引擎、基座模型权重与`LoRA`适配器文件**三者的职责边界——用软件工程类比，**推理引擎**相当于无状态运行时内核（不含模型参数），**基座模型权重**相当于百`GB`级只读主程序本体，而**`LoRA`文件**则相当于数十至数百`MB`的轻量业务插件包（必须依附对应版本的基座运行，无法脱离基座独立加载）：
 
 | 层次组件 | 载体形态与体量 | 核心职责与依赖关系 | 变更与加载方式 |
@@ -392,6 +412,8 @@ kubectl exec -n ws-infer-prod deploy/qwen25-72b-fp8-infer -- \
 - [Git LFS: Large File Storage](https://git-lfs.com/)
 - [vLLM: High-Throughput and Memory-Efficient Inference Engine for LLMs](https://github.com/vllm-project/vllm)
 - [SGLang: Fast Serving Framework for Large Language Models and VLMs](https://github.com/sgl-project/sglang)
+- [LoRA: Low-Rank Adaptation of Large Language Models](https://arxiv.org/abs/2106.09685)
+- [Hugging Face PEFT: State-of-the-art Parameter-Efficient Fine-Tuning](https://github.com/huggingface/peft)
 - [S-LoRA: Serving Thousands of Concurrent LoRA Adapters](https://arxiv.org/abs/2311.03285)
 - [Punica: Multi-Tenant LoRA Serving](https://arxiv.org/abs/2310.18547)
 - [Kubernetes Documentation: Volumes (hostPath & emptyDir)](https://kubernetes.io/docs/concepts/storage/volumes/)
