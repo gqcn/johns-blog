@@ -278,7 +278,7 @@ flowchart LR
 
 ## 临时NodePort编排与SSH网关参考代码
 
-下面分别给出大仓`apps/backend/internal/service/devbox`模块中两种`Remote-SSH`接入模式的核心`Go 1.24+`参考代码。
+下面分别给出大仓`apps/backend/internal/service/devbox`模块中两种`Remote-SSH`接入模式的核心`Go`参考代码。
 
 ### 按需临时NodePort分配与休眠即时释放
 

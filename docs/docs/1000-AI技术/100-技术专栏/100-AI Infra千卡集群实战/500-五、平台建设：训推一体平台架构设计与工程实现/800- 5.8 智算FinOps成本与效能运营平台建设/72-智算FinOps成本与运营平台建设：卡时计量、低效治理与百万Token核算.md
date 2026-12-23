@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting"
-title: "68 | 智算FinOps成本与运营平台建设：卡时计量、低效治理与百万Token核算"
+title: "72 | 智算FinOps成本与运营平台建设：卡时计量、低效治理与百万Token核算"
 hide_title: true
 keywords:
   - 千卡集群实战
@@ -62,7 +62,7 @@ last_update:
 
 ### 底层卡时账本加网关Token双层穿透归因架构
 
-在基于`Go 1.24+`构建的大仓控制面打造统一的`apps/backend/internal/service/finops`运营模块，依托`MySQL`持久化存储将**第`1`层基础设施算力卡时账本**与**第`2`层`AI`网关多租流式`Token`计量账本**实时咬合对账，并通过`React 19`运营门户与`platform-cli`统一输出透明报表：
+在基于`Go`构建的大仓控制面打造统一的`apps/backend/internal/service/finops`运营模块，依托`MySQL`持久化存储将**第`1`层基础设施算力卡时账本**与**第`2`层`AI`网关多租流式`Token`计量账本**实时咬合对账，并通过`React 19`运营门户与`platform-cli`统一输出透明报表：
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#475569", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}, "flowchart": {"curve": "basis", "wrappingWidth": 520, "nodeSpacing": 24, "rankSpacing": 50, "padding": 16, "subGraphTitleMargin": {"top": 10, "bottom": 16}}}}%%

@@ -75,7 +75,7 @@ ai-platform-monorepo/
 ├── openspec/                     # 需求提案、技术架构设计、增量规格与变更追踪
 ├── apps/
 │   ├── frontend/                 # 统一 React 19 控制台前端（按角色权限与模块开关动态装配导航路由）
-│   └── backend/                  # Go 1.24+ / GoFrame v2 模块化控制面宿主与 CLI
+│   └── backend/                  # Go / GoFrame v2 模块化控制面宿主与 CLI
 │       ├── cmd/
 │       │   ├── platform-server/  # 统一控制面服务端入口（支持内嵌前端静态产物编译为单一二进制交付）
 │       │   └── platform-cli/     # 面向研发人员与外部 AI Agent 的一等公民命令行客户端

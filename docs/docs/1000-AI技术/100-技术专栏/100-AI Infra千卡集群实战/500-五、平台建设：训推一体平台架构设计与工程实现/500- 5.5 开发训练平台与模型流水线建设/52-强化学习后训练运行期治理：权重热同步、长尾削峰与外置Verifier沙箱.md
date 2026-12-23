@@ -170,7 +170,7 @@ flowchart TB
 1. **物理资源彻底解耦**：判题服务部署在独立的**高密纯`CPU`资源池**，完全不申请`GPU`与`RDMA`设备，也绝不挂载`XSKY MeshFS`业务共享网盘，且可按并发判题洪峰独立弹性扩缩，成本远低于挤占旗舰训练机。
 2. **分层隔离的执行底座**：按业务隔离等级与并发需求，开源生态主要有两条成熟落地路线——
    - **面向大模型代码评测的轻量硬隔离沙箱**：例如字节开源的[`SandboxFusion`](https://github.com/bytedance/SandboxFusion)，原生面向`RLVR`代码判题与多语言评测场景，通过统一`HTTP`接口（`POST /run_code`）借助`Linux Namespace`、`Cgroups`资源硬限额、临时叠加文件系统（`OverlayFS`）与独立断网命名空间，高并发承接`20+`种编程语言的隔离编译单测；
-   - **内核级微虚机强隔离（`MicroVM`）**：面向多租户高合规要求或复杂多步工具执行场景，依托[`Firecracker`](https://github.com/firecracker-microvm/firecracker)或[`Kata Containers`](https://github.com/kata-containers/kata-containers)为执行实例提供独立轻量内核，从宿主机内核层面彻底阻断容器逃逸风险（万级并发微虚机快照沙箱底座的工程实现，详见后续智能体安全沙箱专章）。
+   - **内核级微虚机强隔离（`MicroVM`）**：面向多租户高合规要求或复杂多步工具执行场景，依托[`Firecracker`](https://github.com/firecracker-microvm/firecracker)或[`Kata Containers`](https://github.com/kata-containers/kata-containers)为执行实例提供独立轻量内核，从宿主机内核层面彻底阻断容器逃逸风险（通用`Agent`安全沙箱平台可参考站内[OpenSandbox](/ai/opensandbox-alibaba-ai-sandbox-platform)、[Daytona](/ai/daytona-ai-sandbox-runtime-platform)与[OpenShell](/ai/openshell-nvidia-ai-agent-sandbox-runtime)专题详解，本专栏仅聚焦训练侧外置判题隔离契约）。
 3. **单次执行四重硬锁（防坏代码拖死沙箱）**：每一次代码执行均强制施加四重约束——**物理或策略彻底断网（`Air-Gapped`，零出站访问）**、**严格限核限内存限进程数（阻断`fork`炸弹与内存泄漏）**、**毫秒级超时强杀（如`3 ~ 5`秒未结束直接`SIGKILL`并判`0`分）**，以及**用完即焚（临时文件层即时销毁、零状态残留）**。
 
 下面这张协作边界图清晰展示了训练集群与外置安全沙箱之间“只传受控请求、只回纯数值分”的生产级隔离链路：
@@ -247,7 +247,7 @@ flowchart TB
 
 ## 平台侧长尾预检与判题网关参考代码
 
-前面梳理了训练平台在长尾防爆与判题隔离上的核心职责，下面直接给出大仓`training`域与`verifier`网关中两段最关键的`Go 1.24+`参考实现——一段把“最坏长尾`KV Cache`显存风险”拦在入队前，一段在运行期稳住多租户并发判题洪峰。
+前面梳理了训练平台在长尾防爆与判题隔离上的核心职责，下面直接给出大仓`training`域与`verifier`网关中两段最关键的`Go`参考实现——一段把“最坏长尾`KV Cache`显存风险”拦在入队前，一段在运行期稳住多租户并发判题洪峰。
 
 ### 最坏长尾KV Cache显存预检
 

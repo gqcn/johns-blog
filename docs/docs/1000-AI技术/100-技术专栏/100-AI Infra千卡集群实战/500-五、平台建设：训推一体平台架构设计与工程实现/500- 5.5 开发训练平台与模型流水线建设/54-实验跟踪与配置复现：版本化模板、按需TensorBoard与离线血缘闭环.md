@@ -290,7 +290,7 @@ flowchart LR
 
 ### 超参Diff与按需缩零共享看板代理
 
-下面给出大仓`apps/backend/internal/service/template`与`training/tracker`中，实现**两次实验结构化超参`Diff`计算**以及**带并发防击穿与`30`分钟自动缩零的按需`TensorBoard`共享代理控制器**核心`Go 1.24+`参考代码。阅读时可以重点关注两个工程细节：一是`DiffExperimentParams`先对并集键名排序，确保前后端对比展示顺序稳定；二是`ReapIdleViewers`在缩容成功后会加锁做一次**二次活跃时间校验**，防止正在执行缩零的瞬间恰好有新用户点开看板而误删活跃时间戳。
+下面给出大仓`apps/backend/internal/service/template`与`training/tracker`中，实现**两次实验结构化超参`Diff`计算**以及**带并发防击穿与`30`分钟自动缩零的按需`TensorBoard`共享代理控制器**核心`Go`参考代码。阅读时可以重点关注两个工程细节：一是`DiffExperimentParams`先对并集键名排序，确保前后端对比展示顺序稳定；二是`ReapIdleViewers`在缩容成功后会加锁做一次**二次活跃时间校验**，防止正在执行缩零的瞬间恰好有新用户点开看板而误删活跃时间戳。
 
 ```go
 // apps/backend/internal/service/training/tracker/repro_and_hub_ref.go —— 实验超参结构化 Diff 与按需缩零看板代理参考示例
@@ -402,7 +402,7 @@ func (h *OnDemandBoardHub) ReapIdleViewers(ctx context.Context, now time.Time) [
 
 ### 跨基座不可比预警与有界超参搜索熔断
 
-下面给出大仓`apps/backend/internal/service/training/tracker/sweep_guard_ref.go`中，实现**多实验跨基座、跨词表与跨验证集不可比主动预警**，以及**有界超参搜索并发上限与总卡时预算硬熔断**的核心`Go 1.24+`参考代码。两段校验逻辑均以纯确定性代码运行在控制面，不受模型幻觉影响，是`Agent`自主调优的安全底线。
+下面给出大仓`apps/backend/internal/service/training/tracker/sweep_guard_ref.go`中，实现**多实验跨基座、跨词表与跨验证集不可比主动预警**，以及**有界超参搜索并发上限与总卡时预算硬熔断**的核心`Go`参考代码。两段校验逻辑均以纯确定性代码运行在控制面，不受模型幻觉影响，是`Agent`自主调优的安全底线。
 
 ```go
 // apps/backend/internal/service/training/tracker/sweep_guard_ref.go —— 跨基座不可比校验与有界超参搜索预算熔断参考示例

@@ -379,7 +379,7 @@ flowchart TB
 
 ## 强化学习规格校验与RayJob转译代码
 
-在阅读下方`Go 1.24+`控制面参考代码前，初学者可以先抓住转译器完成的**四条核心主线**，再对照代码细节会非常轻松：
+在阅读下方`Go`控制面参考代码前，初学者可以先抓住转译器完成的**四条核心主线**，再对照代码细节会非常轻松：
 
 1. **入口安全与模式防呆校验**：禁止`root (UID=0)`提单，并校验编排模式与角色组数量是否自洽（`hybrid_colocated`同卡模式必须恰好`1`组对称整机，`disaggregated`分离模式至少需声明`rollout`与`trainer`两组）；
 2. **构造强制`0-GPU`的纯`CPU Head`**：复用公共安全挂载基线`BuildCommonVolumesAndEnvs`，显式注入外部判题器地址`PLATFORM_VERIFIER_ENDPOINT`，并锁死`num-gpus: "0"`且不分配显卡与`RDMA`；

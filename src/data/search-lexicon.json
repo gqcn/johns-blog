@@ -227,6 +227,7 @@
     ["reclaim", "回收"],
     ["session", "会话"],
     ["spec", "规范"],
+    ["tpm", "吞吐"],
     ["transactional outbox", "事务发件箱"]
   ]
 }

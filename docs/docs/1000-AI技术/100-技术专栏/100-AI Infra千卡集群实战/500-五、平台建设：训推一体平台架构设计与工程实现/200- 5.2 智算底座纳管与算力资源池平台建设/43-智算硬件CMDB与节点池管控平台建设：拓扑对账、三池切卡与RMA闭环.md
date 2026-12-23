@@ -63,7 +63,7 @@ last_update:
 | **集群节点特征发现** | **[`Node Feature Discovery` (`NFD`)](https://github.com/kubernetes-sigs/node-feature-discovery)** + **`NVIDIA GFD`**：自动探测宿主机`CPU NUMA`、`PCIe`设备、驱动版本、`GPU`型号与`MIG`档位并打上标准`Node Labels` | 仅反映当前在线节点的瞬态标签，无法管理待上架库存、下电`RMA`返修历史、预期线缆拓扑对账及批次采购折旧成本 |
 | **云原生裸金属编排** | **[`Cluster API`](https://github.com/kubernetes-sigs/cluster-api)** + **[`Metal3` (`Ironic`)](https://github.com/metal3-io/baremetal-operator)**：通过`BareMetalHost CRD`调用[`DMTF Redfish`](https://www.dmtf.org/standards/redfish)带外接口声明式驱动裸机上下电与镜像灌装 | 独立控制组件链条较重；对于已完成Day-1批量装机（详见[千卡裸金属批量交付实战](/ai/thousand-gpu-cluster/bare-metal-provisioning-architecture-and-os-baseline-practice)）的智算中心，日常重心在于拓扑对账、准入池化与切卡切换 |
 
-结合千卡集群工程实践，本平台采取**“外接或轻建五级智算`CMDB`（`Configuration Management Database`，配置管理数据库，用于统一登记与管理硬件资产及拓扑关系）底账 + 复用节点侧`NFD / DCGM / LLDP`实测自动上报 + 大仓自研`cmdb / node`生命周期与池化编排引擎”**的高性价比选型路线：若企业已有集团级`NetBox`，则只读同步机柜、服务器`SN`与设计线缆表；核心的**智算组件细粒度拓扑对账、烤机准入守卫、三池与切卡动态切换及`RMA`状态机**统一内聚于大仓控制面（`Go 1.24+` + [`GoFrame v2`](https://github.com/gogf/gf) + `MySQL`）实现。
+结合千卡集群工程实践，本平台采取**“外接或轻建五级智算`CMDB`（`Configuration Management Database`，配置管理数据库，用于统一登记与管理硬件资产及拓扑关系）底账 + 复用节点侧`NFD / DCGM / LLDP`实测自动上报 + 大仓自研`cmdb / node`生命周期与池化编排引擎”**的高性价比选型路线：若企业已有集团级`NetBox`，则只读同步机柜、服务器`SN`与设计线缆表；核心的**智算组件细粒度拓扑对账、烤机准入守卫、三池与切卡动态切换及`RMA`状态机**统一内聚于大仓控制面（`Go` + [`GoFrame v2`](https://github.com/gogf/gf) + `MySQL`）实现。
 
 ### 智算底座管控平台四层架构与功能矩阵
 
@@ -239,7 +239,7 @@ flowchart LR
 
 ## 关键模块核心代码参考实现
 
-下面给出大仓`apps/backend/internal/service/node`模块中，基于`Go 1.24+`、[`GoFrame v2`](https://github.com/gogf/gf)与[`client-go`](https://github.com/kubernetes/client-go) `Server-Side Apply`实现**节点烤机拓扑双门禁准入（`AdmitNodeToPool`）**以及**零负载安全切池与切卡规格编排（`SwitchNodePoolAndSliceMode`）**的核心`Go`参考代码：
+下面给出大仓`apps/backend/internal/service/node`模块中，基于`Go`、[`GoFrame v2`](https://github.com/gogf/gf)与[`client-go`](https://github.com/kubernetes/client-go) `Server-Side Apply`实现**节点烤机拓扑双门禁准入（`AdmitNodeToPool`）**以及**零负载安全切池与切卡规格编排（`SwitchNodePoolAndSliceMode`）**的核心`Go`参考代码：
 
 ```go
 // apps/backend/internal/service/node/pool_lifecycle_ref.go —— 节点准入双门禁与三池/切卡规格安全切换参考示例

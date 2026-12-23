@@ -91,7 +91,7 @@ last_update:
 
 1. **控制与声明式编排流（实线蓝）**：
    - 企业`OpenLDAP 2.6 + OIDC`目录向控制面提供统一身份认证与确定性非`root`数字`POSIX UID/GID`推导；
-   - 前端`React 19`控制台与`Go 1.24+`编写的`platform-cli / Agent Skill`通过强类型`OpenAPI`契约调用平台业务控制面；
+   - 前端`React 19`控制台与`Go`编写的`platform-cli / Agent Skill`通过强类型`OpenAPI`契约调用平台业务控制面；
    - 控制面经编排防腐层（`WorkloadOrchestrator`）以`Server-Side Apply`幂等调谐各数据面集群的`Volcano Queue`及`VolcanoJob`、`RayJob`、`Kthena ModelServing`等标准`CRD`（端到端流水线由控制面内置轻量`DAG`状态机直调业务模块驱动，免引入额外编排`CRD`），同时向`Harbor`解析不可变`@sha256`摘要并向`XSKY XEOS`签发`S3`分片秒传预签名凭证。
 2. **业务流量与制品数据流（实线绿）**：
    - 南北向在线推理`SSE`流式请求与`IDE / SSH`交互流量分别经`Envoy AI Gateway`及开发双网关**直达数据面容器**，绝不绕行平台业务控制面；
@@ -113,10 +113,10 @@ last_update:
 | <span style={{whiteSpace: 'nowrap'}}><strong>所属架构层</strong></span> | <span style={{whiteSpace: 'nowrap'}}><strong>核心服务与组件</strong></span> | <span style={{whiteSpace: 'nowrap'}}><strong>平台选型版本</strong></span> | 在训推平台中的核心定位与跨组件协作机制 |
 | :---: | :--- | :--- | :--- |
 | <span style={{whiteSpace: 'nowrap'}}><strong>接入与网关层</strong></span> | 企业身份目录服务 | `OpenLDAP 2.6` + `OIDC` | 统一单点登录与组织同步，直接提取`uidNumber / gidNumber`推导全局非`root`数字身份对齐共享网盘内核权限 |
-| **接入与网关层** | 统一门户与`CLI / Skill` | `React 19` + `Go 1.24+` | 提供动态菜单`Web`控制台与一等公民`platform-cli / Agent Skill`，共享`OpenAPI`契约与高危写操作确认门禁 |
+| **接入与网关层** | 统一门户与`CLI / Skill` | `React 19` + `Go 1.27+` | 提供动态菜单`Web`控制台与一等公民`platform-cli / Agent Skill`，共享`OpenAPI`契约与高危写操作确认门禁 |
 | **接入与网关层** | 交互式开发双网关 | 自研`Go`七层泛域名代理 + 四层`SSH`网关 | 免`NodePort`暴露转发`JupyterLab / code-server`流量，并在单一`:2222`端口按握手身份复用直通本地`IDE` |
 | **接入与网关层** | 企业级流式`AI`网关 | `Envoy AI Gateway v1.3.0` + `Semantic Router v0.3+` | 承载高并发`SSE`流式转发、虚拟`API Key`与`TPM`限流，经`ExtProc`执行混合模型语义分诊与`KV`前缀亲和路由 |
-| **业务控制面** | 模块化业务控制面宿主 | `Go 1.24+` + `GoFrame v2` + `client-go v0.35.0` | 单一`Monorepo`大仓内聚各业务与治理模块；依托`GoFrame ORM/gcron`承接账本与分治调度，经`Server-Side Apply`与瘦身`Informer`双通道纳管多集群 |
+| **业务控制面** | 模块化业务控制面宿主 | `Go 1.27+` + `GoFrame v2` + `client-go v0.35.0` | 单一`Monorepo`大仓内聚各业务与治理模块；依托`GoFrame ORM/gcron`承接账本与分治调度，经`Server-Side Apply`与瘦身`Informer`双通道纳管多集群 |
 | **业务控制面** | 模型自动化流水线引擎 | 控制面内置轻量`DAG`状态机（自研`Go`） | 复用`MySQL / gcron / 选主`直调训练与评测模块（零新增外部编排中间件），依托`XSKY MeshFS`共享网盘指针实现零拷贝交接；开放任意容器脚本场景可按需扩展对接[`Argo Workflows`](https://github.com/argoproj/argo-workflows) |
 | **存储制品底座** | 关系型元数据与账本库 | `MySQL 8.4 LTS` | 平台配置的唯一事实源，基于`InnoDB`行锁承载多租`RBAC`、配额账本、`Outbox`发件箱、成本流水与`30s`轻量选主租约 |
 | **存储制品底座** | 容器镜像与加速转换中心 | `Harbor v2.14+` + `acceld v0.2+` | 托管预置与在线差量固化的`OCI`镜像（后端挂接`XSKY XEOS`），经`Webhook`异步转换`Nydus`索引并挂载`OCI 1.1 Referrer` |

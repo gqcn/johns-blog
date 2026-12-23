@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling"
-title: "64 | 多机推理与PD分离编排：NIXL高速KV直传、Dynamo与Kthena落地"
+title: "66 | 多机推理与PD分离编排：NIXL高速KV直传、Dynamo与Kthena落地"
 hide_title: true
 keywords:
   - 千卡集群实战
@@ -32,7 +32,7 @@ last_update:
 
 ### 单机一体化推理的两道物理瓶颈
 
-在上一篇中，我们基于[`vLLM`](https://github.com/vllm-project/vllm)与[`SGLang`](https://github.com/sgl-project/sglang)落地了单机无状态推理服务：模型完整加载在一台服务器的`4`张或`8`张`GPU`上，同一组显卡既负责一次性读完用户输入的全部提示词（`Prefill`预填充阶段），也负责随后逐字生成回答（`Decode`解码阶段）。在业界，这种“单机内部、由同一组`GPU`同时包揽预填充与解码两个阶段”的常规部署方式，被称为**一体化混跑（`Colocated Serving`）**。
+在前面的单机无状态部署与企业级`AI`网关实战中，我们已经跑通了基于[`vLLM`](https://github.com/vllm-project/vllm)与[`SGLang`](https://github.com/sgl-project/sglang)的单机在线推理最小闭环：模型完整加载在一台服务器的`4`张或`8`张`GPU`上，同一组显卡既负责一次性读完用户输入的全部提示词（`Prefill`预填充阶段），也负责随后逐字生成回答（`Decode`解码阶段）。在业界，这种“单机内部、由同一组`GPU`同时包揽预填充与解码两个阶段”的常规部署方式，被称为**一体化混跑（`Colocated Serving`）**。
 
 面对`70B`级常规模型和中等长度对话，单机一体化混跑简洁高效。但当企业开始上线数千亿参数的旗舰大模型，或者承接动辄`32K ~ 128K`超长上下文的高并发生产流量时，这种形态很快会撞上**两道绕不开的物理硬墙**：
 
@@ -98,7 +98,7 @@ sequenceDiagram
 ![高密多芯片协同推理计算主板实拍：NVIDIA GB200 Grace Blackwell NVL4计算主板在同一基板上集成上方4颗Blackwell加速芯片与下方2颗Grace处理器及LPDDR5X内存阵列，底部排布高密MCIO高速扩展接口对接RDMA网卡，为跨实例低延迟KV Cache直传提供硬件支撑](<assets/多机分布式推理平台建设：PD分离、Dynamo与Kthena编排及弹性伸缩/image-1.webp>)
 
 :::warning 在线推理无状态底线重申
-即便架构升级为跨多机`TP / Wide EP`推理或`PD`分离模式，**所有`Prefill`与`Decode Pod`依然`100%`不挂载`XSKY MeshFS`等任何跨节点共享网盘**。静态模型权重继续沿用上一篇确立的“节点本地`NVMe CAS`缓存盘只读加载”规范，而运行期动态产生的`KV Cache`完全经[`NVIDIA NIXL`](https://github.com/ai-dynamo/nixl)或[`Mooncake Transfer Engine`](https://github.com/kvcache-ai/Mooncake)在显存/内存间点对点`RDMA`流转，全程不落盘污染训练共享文件系统。
+即便架构升级为跨多机`TP / Wide EP`推理或`PD`分离模式，**所有`Prefill`与`Decode Pod`依然`100%`不挂载`XSKY MeshFS`等任何跨节点共享网盘**。静态模型权重继续沿用前文[无状态模型部署实战](/ai/thousand-gpu-cluster/stateless-model-serving-local-nvme-cas-and-multi-lora)确立的“节点本地`NVMe CAS`缓存盘只读加载”规范，而运行期动态产生的`KV Cache`完全经[`NVIDIA NIXL`](https://github.com/ai-dynamo/nixl)或[`Mooncake Transfer Engine`](https://github.com/kvcache-ai/Mooncake)在显存/内存间点对点`RDMA`流转，全程不落盘污染训练共享文件系统。
 :::
 
 ## 四大多机推理编排方案选型对比
@@ -106,7 +106,7 @@ sequenceDiagram
 ![四大多机推理编排方案横向对比、Kthena三级声明式拓扑同叶聚拢架构与基于ISL/OSL画像的xPyD配比准则](<assets/多机推理与PD分离编排：NIXL高速KV直传、Dynamo与Kthena落地/image.webp>)
 
 
-理清了数据面的多机协同与`PD`高速直传机理后，下一个绕不开的工程挑战落在**云原生编排控制面**。在上一篇的单机推理部署中，一个`Pod`就代表一个完整可用的模型副本，标准[`Kubernetes`](https://kubernetes.io/) `Deployment`完全够用；但当单个逻辑推理服务本身由**`2`台以上机器的`Pod`跨机并行组成**，或者内部包含**`2`组`Prefill`配`4`组`Decode`（`2P4D`）等多角色协同组**时，以“单个`Pod`为独立调度与替换单元”的原生`Deployment`会在三个层面直接失效：
+理清了数据面的多机协同与`PD`高速直传机理后，下一个绕不开的工程挑战落在**云原生编排控制面**。在单机无状态推理部署中，一个`Pod`就代表一个完整可用的模型副本，标准[`Kubernetes`](https://kubernetes.io/) `Deployment`完全够用；但当单个逻辑推理服务本身由**`2`台以上机器的`Pod`跨机并行组成**，或者内部包含**`2`组`Prefill`配`4`组`Decode`（`2P4D`）等多角色协同组**时，以“单个`Pod`为独立调度与替换单元”的原生`Deployment`会在三个层面直接失效：
 
 1. **缺乏成组调度（`Gang Scheduling`），极易陷入“资源半死锁”**：原生调度器逐个放置`Pod`。如果集群当前空闲显卡只够拉起`Prefill`却不够拉起配对的`Decode`（或只起了一半跨机`TP`节点），先启动的`Pod`就会占着珍贵的`GPU`原地空等，既无法对外服务，又阻塞了其他可运行任务。
 2. **缺乏多角色模板与组级原子运维语义**：一个`Deployment`只维护同构的单一`Pod`模板，无法将硬件规格和启动参数各异的`Prefill`与`Decode`纳管到同一个逻辑服务组内协同扩缩；在滚动发版或单点故障恢复时，单`Pod`独立重启更会直接撕裂正在运行的分布式通信组。
@@ -217,7 +217,7 @@ flowchart TB
 在阅读清单时，可重点留意四处与前文设计一一对应的核心配置：
 
 - **成组与同叶拓扑约束**：位于`spec.template.gangPolicy`与`spec.template.networkTopology`，确保单组内的`prefill`与`decode`同时落位在同一叶交换机（`Tier 1`）下；
-- **纯无状态本地`NVMe CAS`只读加载**：沿用上一篇规范，先由`model-fetcher InitContainer`校验`.mounted`哨兵并将`XSKY XEOS`上的不可变`@sha256`权重拉入本地缓存盘，主推理容器再通过`subPath`叠加`readOnly: true`精确只读挂载，既不挂共享网盘，也不暴露宿主机其他缓存目录；
+- **纯无状态本地`NVMe CAS`只读加载**：沿用前文无状态部署规范，先由`model-fetcher InitContainer`校验`.mounted`哨兵并将`XSKY XEOS`上的不可变`@sha256`权重拉入本地缓存盘，主推理容器再通过`subPath`叠加`readOnly: true`精确只读挂载，既不挂共享网盘，也不暴露宿主机其他缓存目录；
 - **双链路`RDMA`成对注入**：每个角色模板均同时配置`k8s.v1.cni.cncf.io/networks`参数网注解与`rdma/rdma_hca: "1"`资源配额；
 - **`NIXL`生产/消费角色配对**：`prefill`与`decode`单角色均在单机卡数内，因此只定义`entryTemplate`（若未来单个角色跨多机，只需再补充`workerReplicas`与`workerTemplate`），并通过`--kv-transfer-config`分别启用`NixlConnector`的`kv_producer`与`kv_consumer`角色。
 
@@ -333,7 +333,7 @@ kubectl get modelserving,podgroup,pods -n ws-infer-prod -o wide
 
 ### 统一推理拓扑规格转译参考代码
 
-在平台工程侧，业务人员只需提交高层`xPyD`业务参数（服务组数、`Prefill / Decode`副本数与卡数），由大仓`apps/backend/internal/service/inference/topology/renderer_ref.go`自动校验安全护栏并转译为上述`Kthena ModelServing`清单。核心`Go 1.24+`参考代码如下：
+在平台工程侧，业务人员只需提交高层`xPyD`业务参数（服务组数、`Prefill / Decode`副本数与卡数），由大仓`apps/backend/internal/service/inference/topology/renderer_ref.go`自动校验安全护栏并转译为上述`Kthena ModelServing`清单。核心`Go`参考代码如下：
 
 ```go
 // apps/backend/internal/service/inference/topology/renderer_ref.go —— PD 分离拓扑校验与 Kthena ModelServing 转译参考示例
@@ -465,7 +465,7 @@ func RenderKthenaPDModelServing(plan DisaggPDPlan) (*unstructured.Unstructured, 
 2. **用`Kthena v1.1.0 + Volcano`三级模型补齐原生编排短板**：依托`ServingGroup > Role > Entry + Worker Pods`声明式抽象，原生联动`Volcano subGroupPolicy`防半调度死锁与`HyperNode Tier-1`同叶交换机硬聚拢，并在控制面强制成对注入`Multus RDMA`参数网与`rdma/rdma_hca`设备，避免静默回退`TCP`。
 3. **依据业务`ISL / OSL`画像科学调配`xPyD`配比**：长输入`RAG`场景向`Prefill`算力倾斜（`2P1D / 3P1D`），长思维链推理场景向`Decode`显存带宽倾斜（`1P2D / 1P3D`），实现性能与硬件成本的双向平衡。
 
-当多组`ServingGroup`在生产集群上线承载昼夜波动流量并持续迭代新模型版本时，平台紧接着必须回答线上运维的生死三问：“早高峰怎么提前预热快扩、夜间怎么安全退卡给训练？新模型发版怎么按完整`ServingGroup`灰度不撕裂通信组？万一某组引擎`NCCL`卡死假活怎么自动摘流自愈且不掐断在途`SSE`长连接？”下一篇我们将深入拆解**在线推理弹性伸缩、灰度发布与自愈模块**。
+当多组`ServingGroup`在生产集群上线承载昼夜波动流量并持续迭代新模型版本时，平台紧接着必须回答线上运维的生死三问：“早高峰怎么提前预热快扩、夜间怎么无损排空`SSE`长连接并安全退卡给训练？新模型发版怎么按完整`ServingGroup`灰度并完成前向预热而不撕裂通信组？万一某组引擎`NCCL`卡死假活怎么防误判自动摘流并熔断自愈？”接下来两篇我们将先拆解**在线推理弹性伸缩与无损缩容**，再深入**在线推理灰度发布与假死自愈**。
 
 ## 参考资料
 

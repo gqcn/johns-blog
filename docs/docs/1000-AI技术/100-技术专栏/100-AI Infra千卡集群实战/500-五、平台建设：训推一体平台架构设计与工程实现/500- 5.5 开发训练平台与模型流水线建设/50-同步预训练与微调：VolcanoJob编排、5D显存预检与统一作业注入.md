@@ -326,7 +326,7 @@ platform-cli train validate \
 4. **双平面`RDMA`成对装配与`NCCL`防挂死环境注入**：跨节点作业强制成对注入`Multus`高速参数网注解与`rdma/rdma_hca`字符设备请求（缺一即退化走慢速`eth0 TCP`），并默认写入`NCCL_SOCKET_IFNAME=eth0`、`NCCL_IB_HCA`（按资源池硬件画像注入）、`TORCH_NCCL_ASYNC_ERROR_HANDLING=1`（单`Rank`超时主动中断止损而非无限僵死占卡）与`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`（缓解变长序列显存块碎片）。
 5. **不可变镜像摘要冻结**：提单瞬间调用`registry`模块将`:v1`等可变标签解析冻结为`repo@sha256:...`写入工作负载规格与实验记录。
 
-下面给出将统一训练规格（`SPMDTrainSpec`）注入五道基线并确定性渲染为**原生`VolcanoJob`单同构`worker`任务**的**核心`Go 1.24+`参考实现**：
+下面给出将统一训练规格（`SPMDTrainSpec`）注入五道基线并确定性渲染为**原生`VolcanoJob`单同构`worker`任务**的**核心`Go`参考实现**：
 
 ```go
 // apps/backend/internal/service/training/spmd_adapter_ref.go —— SPMD 同步训练安全基线注入与 VolcanoJob 转译参考示例

@@ -1,7 +1,7 @@
 {
   "id": "root",
   "title": "千卡集群实战",
-  "summary": "循序渐进的 AI Infra 基础设施与云原生训推平台建设全栈图谱",
+  "summary": "AI Infra 基础设施与云原生训推平台建设全栈图谱",
   "children": [
     {
       "id": "c1",
@@ -555,29 +555,56 @@
             },
             {
               "id": "a5-7-4",
-              "title": "64 | 多机推理与PD分离编排：NIXL高速KV直传、Dynamo与Kthena落地",
-              "summary": "攻克超大模型单机显存超限与长提示词穿插打断解码的吐词毛刺，详解PD分离与NIXL/Mooncake跨机GPUDirect RDMA零拷贝KV直传机理，对比LWS/AIBrix/Dynamo/Kthena编排方案，结合ISL/OSL配比落地同叶交换机拓扑聚拢部署。",
-              "href": "/ai/thousand-gpu-cluster/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling"
-            },
-            {
-              "id": "a5-7-5",
-              "title": "65 | 在线推理弹性伸缩、灰度发布与自愈：复合水位扩缩、组级升级与优雅排水",
-              "summary": "衔接混部池删除成本底座，设计融合日历潮汐护栏与等待队列/KV显存双水位的复合弹性控制器，落地ServingGroup组级原子金丝雀升级、真实前向推理预热探针、解码步进停滞假死自动摘流以及在途SSE归零无损优雅排水。",
-              "href": "/ai/thousand-gpu-cluster/inference-autoscaling-canary-release-and-self-healing"
-            },
-            {
-              "id": "a5-7-6",
-              "title": "66 | 企业级AI网关流式治理：多租虚拟密钥、两阶段Token计费与合规回流",
-              "summary": "对比Envoy AI Gateway、Higress、LiteLLM与Bifrost开源路线，落地单向摘要虚拟密钥与三维白名单、两阶段SSE流式Token预冻冲正与缓存折扣、首包前安全重试、客户端断连级联取消、双向PII合规护栏及线上脱敏Badcase数据飞轮回流。",
+              "title": "64 | 企业级AI网关鉴权与计量：多租虚拟密钥、环境隔离与两阶段Token计费",
+              "summary": "对比Envoy AI Gateway、Higress、LiteLLM与Bifrost开源路线，拆解单向摘要虚拟密钥与出口凭证托管、三维防伪护栏与测生环境隔离、进程内LRU加单调水位秒级吊销与双钥平滑轮换，并落地两阶段SSE预冻冲正与缓存命中差异化折扣账本。",
               "href": "/ai/thousand-gpu-cluster/enterprise-ai-gateway-streaming-billing-quota-and-canary-practice",
               "featured": true
             },
             {
-              "id": "a5-7-7",
-              "title": "67 | 大模型智能推理路由：KVCache前缀亲和路由与混合模型语义路由",
-              "summary": "构建“语义选模+缓存选点”双层接力智能路由管线，基于Envoy ExtProc与vLLM Semantic Router实现私密不出域硬约束先行与复杂度分级选模，结合ZMQ KV块事件与多信号Fail-Open软亲和评分规避热点雪崩并最大化前缀命中率。",
-              "href": "/ai/thousand-gpu-cluster/intelligent-inference-routing-kvcache-affinity-and-semantic-router-practice",
+              "id": "a5-7-5",
+              "title": "65 | 企业级AI网关流量控制与容错：多维限流、优先级削峰、流式超时与摘流契约",
+              "summary": "攻克大模型入口长文脉冲打穿、混跑互抢算力、默认超时误杀长思考与摘流竞态难题，系统落地RPM/加权TPM/最大在途并发三维流控、InferenceObjective优先级过载429削峰、SSE四段式超时与断连级联取消、draining/traffic-isolated/Outlier Detection统一摘流契约、首包前安全重试跨池降级及灰度影子流量。",
+              "href": "/ai/thousand-gpu-cluster/enterprise-ai-gateway-traffic-control-resilience-and-isolation",
               "featured": true
+            },
+            {
+              "id": "a5-7-6",
+              "title": "66 | 多机推理与PD分离编排：NIXL高速KV直传、Dynamo与Kthena落地",
+              "summary": "攻克超大模型单机显存超限与长提示词穿插打断解码的吐词毛刺，详解PD分离与NIXL/Mooncake跨机GPUDirect RDMA零拷贝KV直传机理，对比LWS/AIBrix/Dynamo/Kthena编排方案，结合ISL/OSL配比落地同叶交换机拓扑聚拢部署。",
+              "href": "/ai/thousand-gpu-cluster/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling",
+              "featured": true
+            },
+            {
+              "id": "a5-7-7",
+              "title": "67 | 在线推理弹性伸缩与无损缩容：潮汐双水位、防过冲与SSE优雅排水",
+              "summary": "衔接混部池删除成本底座，设计融合日历潮汐护栏、多引擎等待队列与KV显存双水位MAX压力比、WarmingGroups防过冲、TTL保底锁及监控断流降级的复合弹性控制器，并落地两阶段SSE归零优雅排水、洪峰原地复活与三档pod-deletion-cost精准退卡。",
+              "href": "/ai/thousand-gpu-cluster/inference-autoscaling-and-sse-graceful-draining"
+            },
+            {
+              "id": "a5-7-8",
+              "title": "68 | 在线推理灰度发布与假死自愈：ServingGroup原子升级、前向预热与熔断闭环",
+              "summary": "杜绝单Pod滚动发版撕裂跨机与PD分离通信组，落地ServingGroup组级原子金丝雀升级与自动健康门禁、startupProbe一次性16-Token真前向预热与readinessProbe防雪崩隔离，并构建双Token联合步进假死判定、Xid硬件分级与25%防雪崩熔断自愈闭环。",
+              "href": "/ai/thousand-gpu-cluster/inference-canary-release-warmup-and-self-healing"
+            },
+            {
+              "id": "a5-7-9",
+              "title": "69 | 大模型KVCache感知前缀亲和路由：事件目录、EPP协议与防热点打分",
+              "summary": "系统剖析聊天历史与物理Prefix KV Cache边界、Token加权命中率度量与六大开源路由器选型，深挖ZMQ缓存事件目录与在途预测补盲、Gateway API InferencePool v1与EPP有序候选协议、防短Prompt失真的软亲和打分及PD分离双池选点适配。",
+              "href": "/ai/thousand-gpu-cluster/kvcache-aware-prefix-affinity-routing-and-epp-practice",
+              "featured": true
+            },
+            {
+              "id": "a5-7-10",
+              "title": "70 | 混合模型语义路由架构与实践：Envoy ExtProc、分级选模与缓存协同",
+              "summary": "破解异构模型池全量打旗舰与选模逻辑侵入业务代码困局，拆解vLLM Semantic Router约束优先八大组件管线、大小模型分级与按需深度思考、Envoy ExtProc流式透传、与AI网关PII单次扫描去重及多轮会话只升不降防KVCache撕裂治理。",
+              "href": "/ai/thousand-gpu-cluster/hybrid-model-semantic-routing-envoy-extproc-practice",
+              "featured": true
+            },
+            {
+              "id": "a5-7-11",
+              "title": "71 | AI网关合规护栏与数据飞轮：双向PII脱敏、流式拦截与Badcase回流",
+              "summary": "按需选装的网关合规增强与数据运营选修篇：拆解入向正则校验和+Presidio/LLM Guard两级PII识别与可逆占位脱敏、跨Chunk流式还原、出向带重叠区滑动窗口拦截与content_filter截断，以及指标正文解耦、异步不可逆擦除与训练/盲测互斥双飞轮。",
+              "href": "/ai/thousand-gpu-cluster/ai-gateway-pii-guardrails-streaming-moderation-and-badcase-flywheel"
             }
           ]
         },
@@ -587,7 +614,7 @@
           "children": [
             {
               "id": "a5-8-1",
-              "title": "68 | 智算FinOps成本与运营平台建设：卡时计量、低效治理与百万Token核算",
+              "title": "72 | 智算FinOps成本与运营平台建设：卡时计量、低效治理与百万Token核算",
               "summary": "划清横向FinOps运营大脑同物理硬件CMDB、AI数字资产平台及训练运行期止损治理的职责分工，对比OpenCost/Kubecost与三大成本分摊模型，汇聚硬件TCO、多池卡时、冷热存储与网关Token四路事实，设计5分钟时间桶卡时账本、低效治理周报及单百万等效Token真实硬件成本穿透归因。",
               "href": "/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting"
             }
@@ -606,14 +633,14 @@
           "children": [
             {
               "id": "a6-1-1",
-              "title": "69 | 智算集群五维监控体系建设：基础资源、DCGM遥测、RDMA与调度拓扑大盘",
+              "title": "73 | 智算集群五维监控体系建设：基础资源、DCGM遥测、RDMA与调度拓扑大盘",
               "summary": "整合Node/cAdvisor基础监控、DCGM Exporter GPU精细指标（SM活跃度/温度功耗/ECC）、光模块光衰、RoCE暂停帧与Volcano指标，剖析MPS（止步MPS Server）、MIG（GI/CI直达Pod与DCP指标）及DRA动态资源监控实现，并在平台侧研发物理交换机拓扑与作业诊断大盘。",
               "href": "",
               "featured": true
             },
             {
               "id": "a6-1-2",
-              "title": "70 | 训推与AI网关追踪实践：eBPF/NCCL毛刺剖析与OpenTelemetry审计",
+              "title": "74 | 训推与AI网关追踪实践：eBPF/NCCL毛刺剖析与OpenTelemetry审计",
               "summary": "深入请求与通信耗时黑盒，利用eBPF与NCCL剖析工具非侵入捕获跨机集合通信阻塞毛刺，并在AI网关与推理服务层落地OpenTelemetry GenAI语义追踪与租户级Token审计。",
               "href": ""
             }
@@ -625,72 +652,15 @@
           "children": [
             {
               "id": "a6-2-1",
-              "title": "71 | NVIDIA GPU Xid与RDMA硬件故障全景排障及平台自动化隔离顶替闭环研发",
+              "title": "75 | NVIDIA GPU Xid与RDMA硬件故障全景排障及平台自动化隔离顶替闭环研发",
               "summary": "系统拆解生产高频Xid分级字典、ECC双比特错误、掉卡与光模块闪断成因，落地任务启动前秒级Preflight硬件快检与节点健康守护Agent，联动平台自动执行白名单无损Cordon、冻结任务快照、优雅驱逐、热备替换与自检重入池。",
               "href": "",
               "featured": true
             },
             {
               "id": "a6-2-2",
-              "title": "72 | 千卡训练高可用容错：慢节点检测与NVRx秒级异步Checkpoint续训",
+              "title": "76 | 千卡训练高可用容错：慢节点检测与NVRx秒级异步Checkpoint续训",
               "summary": "攻克拖垮整群的亚健康降频慢卡/慢网“木桶效应”，研发基于同步屏障偏离度与带宽矩阵的慢节点实时巡检服务，并融合PyTorch TorchFT瞬态原位免排队自愈与NVIDIA Resiliency Extension（NVRx）两阶段异步分层断点续训。",
-              "href": ""
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "c7",
-      "title": "七、智能体底座：Agent基础设施研发与工程应用",
-      "summary": "智能体基础设施层：在训推网关与K8s底座之上分层研发企业级Agent能力中台、安全沙箱与行业工程应用",
-      "children": [
-        {
-          "id": "s7-1",
-          "title": "7.1 智能体架构、上下文与能力中台研发",
-          "children": [
-            {
-              "id": "a7-1-1",
-              "title": "73 | 从大模型到自主AI Agent：认知机制、八大编排架构与Prefix上下文工程",
-              "summary": "厘清纯LLM调用、确定性Workflow与自主Agent三阶边界，拆解ReAct、规划执行、路由技能、黑板与状态图等八大主流架构，并结合多轮循环特征设计对齐底层网关Prefix Caching的上下文与记忆机制。",
-              "href": ""
-            },
-            {
-              "id": "a7-1-2",
-              "title": "74 | 企业级Agent能力中台研发：MCP工具网关、Skills中心与高吞吐RAG",
-              "summary": "标准化连接外部工具与企业私域数据，编码研发具备细粒度鉴权审计的MCP工具网关与渐进式披露Skills仓库，并依托自建训推平台部署文档解析、Embedding/Rerank推理池与混合向量检索底座。",
-              "href": "",
-              "featured": true
-            }
-          ]
-        },
-        {
-          "id": "s7-2",
-          "title": "7.2 云原生安全沙箱与可靠性工程平台",
-          "children": [
-            {
-              "id": "a7-2-1",
-              "title": "75 | 云原生AI Agent安全沙箱基础设施：主流运行时解析与万级并发微虚机快照池研发",
-              "summary": "针对Agent动态执行不可信代码与操控终端浏览器的逃逸风险，剖析OpenShell、Daytona与OpenSandbox架构设计，基于K8s与Kata/Firecracker研发毫秒级快照克隆唤醒与出口管控的沙箱调度平台。",
-              "href": "",
-              "featured": true
-            },
-            {
-              "id": "a7-2-2",
-              "title": "76 | 长周期Agent运行时与可靠性工程：SDD规范驱动、Harness护栏与评测门禁",
-              "summary": "研发支持跨小时级异步断点恢复与人工审批拦截（HITL）的智能体宿主引擎，并将SDD规范驱动与Harness Engineering可靠性六大支柱工程化为轨迹录制回放与线上发布评测门禁平台。",
-              "href": ""
-            }
-          ]
-        },
-        {
-          "id": "s7-3",
-          "title": "7.3 智能体赋能基础设施运维（AIOps）",
-          "children": [
-            {
-              "id": "a7-3-1",
-              "title": "77 | 千卡智算集群AIOps运维智能体研发：告警智能降噪、根因推演与自动化诊断编排",
-              "summary": "基于智能体平台的RAG引擎、MCP工具网关与受控安全沙箱，对接集群全栈监控遥测与硬件故障处置规范，研发支持7×24小时告警智能降噪、跨层根因推演与自动化诊断修复编排的运维智能体。",
               "href": ""
             }
           ]

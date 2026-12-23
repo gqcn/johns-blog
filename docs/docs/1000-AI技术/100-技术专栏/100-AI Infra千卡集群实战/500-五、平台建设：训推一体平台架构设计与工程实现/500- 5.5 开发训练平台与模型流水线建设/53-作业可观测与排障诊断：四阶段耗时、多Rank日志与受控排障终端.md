@@ -204,7 +204,7 @@ flowchart TB
 
 ## 双通道日志与首错归因参考代码
 
-下面给出大仓`apps/backend/internal/service/training/diag/rootcause_ref.go`中，实现运行期/归档库透明双通道日志读取路由，以及在多机并发报错中滤除`NCCL`陪死刷屏、精准锁定首错源头节点的**核心`Go 1.24+`参考实现**：
+下面给出大仓`apps/backend/internal/service/training/diag/rootcause_ref.go`中，实现运行期/归档库透明双通道日志读取路由，以及在多机并发报错中滤除`NCCL`陪死刷屏、精准锁定首错源头节点的**核心`Go`参考实现**：
 
 ```go
 // apps/backend/internal/service/training/diag/rootcause_ref.go —— 双通道日志透明路由与分布式训练首错节点启发式归因参考示例

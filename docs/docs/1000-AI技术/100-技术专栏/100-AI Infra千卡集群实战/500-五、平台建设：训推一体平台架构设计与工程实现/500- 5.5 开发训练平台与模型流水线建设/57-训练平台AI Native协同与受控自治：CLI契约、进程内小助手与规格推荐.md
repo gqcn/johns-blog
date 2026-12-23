@@ -184,7 +184,7 @@ flowchart TB
 
 ## 确认门禁与规格推荐核心参考代码
 
-下面给出大仓`apps/backend/internal/service/agentops`模块中两段最关键的**核心`Go 1.24+`参考实现**：一段用不可篡改的参数哈希与单次消费原子锁守住`Plan-Confirm-Apply`写操作红线，一段基于同模板历史运行画像生成克制准确的规格优化建议。
+下面给出大仓`apps/backend/internal/service/agentops`模块中两段最关键的**核心`Go`参考实现**：一段用不可篡改的参数哈希与单次消费原子锁守住`Plan-Confirm-Apply`写操作红线，一段基于同模板历史运行画像生成克制准确的规格优化建议。
 
 ### Plan-Confirm-Apply单次令牌确认门禁
 

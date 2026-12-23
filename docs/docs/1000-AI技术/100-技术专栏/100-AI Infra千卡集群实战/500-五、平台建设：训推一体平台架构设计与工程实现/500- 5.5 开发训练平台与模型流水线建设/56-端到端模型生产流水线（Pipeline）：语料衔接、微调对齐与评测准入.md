@@ -294,7 +294,7 @@ platform-cli pipeline retry pipe-20261217-01 --from-failed
 
 ### 内置Reconciler核心骨架与门禁晋升参考代码
 
-下面先给出大仓`apps/backend/internal/service/pipeline/reconciler_ref.go`中，内置轻量`DAG`引擎的`StepExecutor`插件接口与单轮幂等对账（含两段式防重提单、`when`条件跳过、`cache_key`幂等缓存复用与并发扇出派发）的**核心`Go 1.24+`参考骨架**：
+下面先给出大仓`apps/backend/internal/service/pipeline/reconciler_ref.go`中，内置轻量`DAG`引擎的`StepExecutor`插件接口与单轮幂等对账（含两段式防重提单、`when`条件跳过、`cache_key`幂等缓存复用与并发扇出派发）的**核心`Go`参考骨架**：
 
 ```go
 // apps/backend/internal/service/pipeline/reconciler_ref.go —— 内置轻量 DAG 引擎单轮幂等 Reconcile 核心参考骨架
@@ -457,7 +457,7 @@ func depsSatisfied(deps []string, byKey map[string]StepRecord) bool {
 }
 ```
 
-接下来给出大仓`apps/backend/internal/service/pipeline/gatekeeper_ref.go`中，进程内门禁积木通过显式契约核验独立`eval`模块评测结论并原子触发`asset`模块模型血缘定稿的**核心`Go 1.24+`参考实现**：
+接下来给出大仓`apps/backend/internal/service/pipeline/gatekeeper_ref.go`中，进程内门禁积木通过显式契约核验独立`eval`模块评测结论并原子触发`asset`模块模型血缘定稿的**核心`Go`参考实现**：
 
 ```go
 // apps/backend/internal/service/pipeline/gatekeeper_ref.go —— 委托独立评测门禁裁决与模型制品血缘晋升参考示例

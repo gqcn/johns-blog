@@ -12,7 +12,7 @@ import {usePluralForm} from '@docusaurus/theme-common';
 import {useDateTimeFormat} from '@docusaurus/theme-common/internal';
 import {useBlogPost} from '@docusaurus/plugin-content-blog/client';
 import type {Props} from '@theme/BlogPostItem/Header/Info';
-import ArticleDate, {resolveDocDates} from '@site/src/components/ArticleDate';
+import ArticleDate from '@site/src/components/ArticleDate';
 import CopyMarkdownButton from '@site/src/components/CopyMarkdownButton';
 
 import styles from './styles.module.css';
@@ -60,8 +60,7 @@ export default function BlogPostItemHeaderInfo({
   className,
 }: Props): JSX.Element {
   const {metadata, isBlogPostPage} = useBlogPost();
-  const {date, readingTime, permalink, title, frontMatter} = metadata;
-  const resolvedDates = resolveDocDates(frontMatter, date);
+  const {date, readingTime, permalink, title} = metadata;
 
   const dateTimeFormat = useDateTimeFormat({
     day: 'numeric',
@@ -73,15 +72,6 @@ export default function BlogPostItemHeaderInfo({
   const formatDate = (blogDate: string) =>
     dateTimeFormat.format(new Date(blogDate));
 
-  const publishedDay =
-    resolvedDates.published ??
-    (typeof date === 'string' ? date.slice(0, 10) : undefined);
-  const showUpdated =
-    isBlogPostPage &&
-    Boolean(resolvedDates.updated) &&
-    Boolean(publishedDay) &&
-    resolvedDates.updated !== publishedDay;
-
   return (
     <div
       className={clsx(
@@ -92,17 +82,6 @@ export default function BlogPostItemHeaderInfo({
       )}>
       <div className={styles.meta}>
         <DateTime date={date} formattedDate={formatDate(date)} />
-        {showUpdated && resolvedDates.updated && (
-          <>
-            <Spacer />
-            <span>
-              更新于{' '}
-              <time dateTime={resolvedDates.updated}>
-                {formatDate(resolvedDates.updated)}
-              </time>
-            </span>
-          </>
-        )}
         {typeof readingTime !== 'undefined' && (
           <>
             <Spacer />
