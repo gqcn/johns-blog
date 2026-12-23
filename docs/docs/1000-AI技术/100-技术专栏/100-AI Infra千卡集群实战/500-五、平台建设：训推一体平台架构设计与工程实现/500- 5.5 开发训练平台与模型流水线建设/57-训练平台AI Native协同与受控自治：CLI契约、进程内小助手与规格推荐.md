@@ -163,7 +163,7 @@ flowchart TB
 
 提交前的`5D`静态公式预检解决的是“别在起步就`OOM`或跨机`TP`错配”，[训练运行期资源治理与止损](/ai/thousand-gpu-cluster/training-runtime-resource-governance-and-stop-loss)解决的是“当次作业运行期出现僵死、申多用少或训崩时的实时止损”，而跨多轮迭代后仍存在一类温和却持久的隐性浪费——**“单次能顺利跑通，但长期大马拉小车”**。
 
-因此，本节聚焦**跨次迭代的事后历史画像优化**：开发训练域通过单向只读接口消费[智算FinOps成本与效能运营平台建设](/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting)按`5`分钟时间桶沉淀的历史运行账本（涵盖各作业峰值显存占比、卡均`SM`活跃度、`< 10%`空转卡时占比与`10% ~ 30%`低利用卡时占比），按同模板、同模型量级聚合最近多次成功运行的历史样本，在研发再次克隆提单、打开`CLI`预检或接收周度效能报告时，主动输出三类可执行规格优化建议：
+因此，本节聚焦**跨次迭代的事后历史画像优化**：开发训练域通过单向只读接口消费[智算FinOps架构设计与资源计量](/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting)按`5`分钟时间桶沉淀的历史运行账本（涵盖各作业峰值显存占比、卡均`SM`活跃度、`< 10%`空转卡时占比与`10% ~ 30%`低利用卡时占比），按同模板、同模型量级聚合最近多次成功运行的历史样本，在研发再次克隆提单、打开`CLI`预检或接收周度效能报告时，主动输出三类可执行规格优化建议：
 
 | 历史画像识别特征 | 常见根因判断 | 平台主动输出的规格与调优建议 |
 | :---: | :--- | :--- |

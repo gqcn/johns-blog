@@ -302,7 +302,7 @@ sequenceDiagram
 | **缓存命中`Token`**（`cached_input`） | `prompt_tokens_details.cached_tokens` | 复用显存热`KV Block`，免重算`Prefill` | 差异化缓存折扣价（如`0.2x ~ 0.25x P_in`） |
 | **生成输出`Token`**（`output`） | `completion_tokens`（含思考`reasoning_tokens`） | 逐词自回归解码，显存带宽与`KV`驻留开销最高 | 输出单价`P_out`（通常为`2x ~ 4x P_in`） |
 
-在完成租户预算扣减与差额退还后，`token-billing`将包含`workspace_id`、`key_prefix`、`env_tag`、`logical_model`、`actual_backend_pool`、`uncached_input_tokens`、`cached_input_tokens`、`output_tokens`与`settled_cost`的结构化结算流水实时写入聚合表，作为标准只读事实源对接后续[智算`FinOps`成本与效能运营](/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting)——由`FinOps`横向耦合底层推理池卡时账本，穿透计算出每个逻辑模型池的**单百万等效`Token`真实硬件成本**。
+在完成租户预算扣减与差额退还后，`token-billing`将包含`workspace_id`、`key_prefix`、`env_tag`、`logical_model`、`actual_backend_pool`、`uncached_input_tokens`、`cached_input_tokens`、`output_tokens`与`settled_cost`的结构化结算流水实时写入聚合表，作为标准只读事实源对接后续[推理`Token`成本穿透与效能运营](/ai/thousand-gpu-cluster/inference-token-cost-attribution-idle-allocation-and-finops-governance)——由`FinOps`横向耦合底层推理池卡时账本，穿透计算出每个逻辑模型池的**单百万等效`Token`真实硬件成本**。
 
 ## 鉴权隔离配置与两阶段对账参考代码
 

@@ -228,6 +228,7 @@
     ["session", "会话"],
     ["spec", "规范"],
     ["tpm", "吞吐"],
-    ["transactional outbox", "事务发件箱"]
+    ["transactional outbox", "事务发件箱"],
+    ["opex", "电费"]
   ]
 }

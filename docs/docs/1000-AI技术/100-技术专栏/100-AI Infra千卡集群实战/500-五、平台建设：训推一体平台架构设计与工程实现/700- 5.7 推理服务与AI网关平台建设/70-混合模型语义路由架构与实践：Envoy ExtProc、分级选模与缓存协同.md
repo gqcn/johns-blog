@@ -25,10 +25,12 @@ description: "异构模型并存时，全量流量直打旗舰池会让算力账
 toc_max_heading_level: 3
 date: "2026-12-22"
 last_update:
-  date: "2026-12-22"
+  date: "2026-12-23"
 ---
 
 ## 异构模型困局与路由层定位
+
+![异构模型池并存四大选模困局、推理全链路四层基础设施职责边界与统一虚拟入口auto-enterprise端到端接力流向](<assets/混合模型语义路由架构与实践：Envoy ExtProc、分级选模与缓存协同/image-1.webp>)
 
 在上一篇[大模型`KVCache`感知前缀亲和路由](/ai/thousand-gpu-cluster/kvcache-aware-prefix-affinity-routing-and-epp-practice)中，平台解决了**“同一个逻辑模型池内部，如何把请求精准导向持有热`Prefix KV Cache`且队列健康的推理副本”**。然而，当企业智算集群迈入规模化运营后，线上往往同时驻留着多种异构模型池——例如毫秒级响应的轻量`7B ~ 14B`池、具备强代码与复杂推演能力的旗舰`72B / MoE`池、支持长思维链的深度思考（`Reasoning`）池、严禁数据出域的内网隐私专用池以及视觉多模态池。
 
@@ -44,7 +46,7 @@ last_update:
 | 基础设施层级 | 核心职责 | 明确不负责的边界 |
 | :--- | :--- | :--- |
 | **推理引擎层**（[`vLLM`](https://github.com/vllm-project/vllm) / [`SGLang`](https://github.com/sgl-project/sglang)） | 加载权重并高效执行`Prefill`、`Decode`与分页`KV Cache`管理 | 不判断业务请求应落向哪个异构模型池 |
-| **集群内端点选择层**（[`InferencePool + EPP`](https://github.com/kubernetes-sigs/gateway-api-inference-extension) / [`Kthena Router`](https://github.com/volcano-sh/kthena)） | 在**已锁定的单个逻辑模型池内**，按`ZMQ`前缀缓存目录与队列水位挑选最优`Pod` | 不跨异构模型池做语义分级与能力路由 |
+| **集群内端点选择层**（[`InferencePool + EPP`](https://github.com/kubernetes-sigs/gateway-api-inference-extension) + [`llm-d Router`](https://github.com/llm-d/llm-d-router) / 大仓`EPP`，纯`Kthena`专池亦可选[`Kthena Router`](https://github.com/volcano-sh/kthena)） | 在**已锁定的单个逻辑模型池内**，按`ZMQ`前缀缓存目录与队列水位挑选最优`Pod` | 不跨异构模型池做语义分级与能力路由 |
 | **混合模型语义路由层**（[`vLLM Semantic Router`](https://github.com/vllm-project/semantic-router)） | **理解请求语义、校验合规硬约束、跨异构模型池分级选模**并按路线挂载缓存与护栏插件 | 不加载业务大模型权重，也不替代集群内`Pod`级前缀选点 |
 | **企业级`AI`治理网关**（[`Envoy AI Gateway`](https://github.com/theagentrouter/agent-router) + 大仓`aigateway`） | 多租虚拟密钥鉴权、两阶段`SSE Token`预冻对账、断连级联取消、双向脱敏与`Badcase`回流 | 不在数据面代理内嵌重型语义分类器，通过`ExtProc`旁路调用语义路由 |
 
@@ -66,7 +68,7 @@ flowchart TB
     end
 
     subgraph Pools ["<span style='white-space:nowrap'><b>③ 异构推理池与集群内 KVCache 感知选点</b>（上一篇 EPP / Kthena Router）</span>"]
-        direction LR
+        direction TB
         P1["<b>内网隐私专用池</b><br/>EPP 前缀选点"]
         P2["<b>轻量高速池（14B）</b><br/>EPP 前缀选点"]
         P3["<b>旗舰深度推理池（72B / MoE）</b><br/>EPP / PD 分离选点"]
@@ -206,6 +208,8 @@ sequenceDiagram
 
 ## 生产治理闭环与分类器开销控制
 
+![语义路由分类器CPU独立扩展与固定窗口截断5至15ms延迟预算、超时合规Fail-Open内网兜底及四步白盒观测调优闭环](<assets/混合模型语义路由架构与实践：Envoy ExtProc、分级选模与缓存协同/image-2.webp>)
+
 ### 分类器延迟预算、长文截断与Fail-Open兜底
 
 语义路由站在所有在线请求的必经咽喉上，其自身性能与可靠性必须遵守三条硬工程纪律：
@@ -221,7 +225,7 @@ sequenceDiagram
 1. **上线前零成本路由预演（`route preview`）**：新策略提交`CI`前，通过`vllm-sr route preview`在管理面模拟执行`Signal → Decision → Algorithm`匹配，不调用真实推理池即可核验规则命中与优先级是否符合预期；
 2. **单次请求白盒调试头**：排查疑难路由时，在请求中附带`x-vsr-debug: true`，响应头即刻返回`x-vsr-selected-decision`与`x-vsr-selected-model`，让研发一眼定位“为什么这条请求走了轻量池还是旗舰池”；
 3. **影子流量分发与轨迹回放（`shadow_dispatch / router_replay`）**：调整复杂度阈值（例如将`0.72`调至`0.65`）前，先抽取`5%`线上流量执行影子评估并结合[模型业务评测与安全红队实战](/ai/thousand-gpu-cluster/model-business-evaluation-blind-testing-llm-judge-and-red-teaming)的私域黄金测试集核对准确率波动，确认无质量回退再正式推全；
-4. **联动`FinOps`核算真实降本账单**：将路由分布指标（轻量池占比、旗舰池占比、按需思考触发率）汇总至下一节[智算`FinOps`成本与运营平台](/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting)，直接以“单百万等效`Token`真实硬件成本”与端到端`P95 TTFT`量化策略升级的真实投资回报率。
+4. **联动`FinOps`核算真实降本账单**：将路由分布指标（轻量池占比、旗舰池占比、按需思考触发率）汇总至下一节[推理`Token`成本穿透与效能运营](/ai/thousand-gpu-cluster/inference-token-cost-attribution-idle-allocation-and-finops-governance)，直接以“单百万等效`Token`真实硬件成本”与端到端`P95 TTFT`量化策略升级的真实投资回报率。
 
 ## Ubuntu 26.04实战配置与参考代码
 
@@ -511,7 +515,7 @@ func (g *EscalationGuard) selectCompliantFallback(needIntranet bool, tokens int)
 2. **打通`Envoy ExtProc`控数解耦与全链路跨层协同**：明确`x-selected-model`改写与`ClearRouteCache`机制、严守出向`STREAMED`零缓冲透传；通过入口网关单次`PII`扫描与安全标签透传消除重复开销，并借助多轮“只升不降”升级粘滞守护上一篇建成的`Prefix KV Cache`命中率不被跨模型震荡撕裂。
 3. **以预算控制与回放评测闭环取代黑盒拍脑袋**：采用固定窗口截断控制分类器毫秒级`CPU`开销、落盘合规`Fail-Open`兜底，并以`route preview`、调试响应头、影子流量与私域盲测持续校准路由阈值。
 
-至此，推理服务与`AI`网关平台的主干核心专章已经全部贯通——从“统一入口鉴权对账 → 混合模型语义分级选模 → 集群内`KVCache`感知前缀选点 → 无状态本地`NVMe`部署与多机`PD`分离 → 复合弹性与假死自愈”形成了完整生产闭环。如果业务还面临**高峰溢出至外部商业公有云的双向`PII`脱敏、面向公众`C`端流式违规截断，或希望把线上真实`Badcase`回流反哺模型微调与盲测**，可按需继续选读收官选修篇[AI网关合规护栏与数据飞轮](/ai/thousand-gpu-cluster/ai-gateway-pii-guardrails-streaming-moderation-and-badcase-flywheel)；若当前仅需核心推理与网关底座，也可直接进入横向贯穿训推全栈的经营中枢——[智算`FinOps`成本与运营平台建设](/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting)，把底层硬件折旧、多池卡时、冷热存储与网关流式及缓存`Token`明细穿透对账，算清每一笔单百万`Token`的真实硬件成本。
+至此，推理服务与`AI`网关平台的主干核心专章已经全部贯通——从“统一入口鉴权对账 → 混合模型语义分级选模 → 集群内`KVCache`感知前缀选点 → 无状态本地`NVMe`部署与多机`PD`分离 → 复合弹性与假死自愈”形成了完整生产闭环。如果业务还面临**高峰溢出至外部商业公有云的双向`PII`脱敏、面向公众`C`端流式违规截断，或希望把线上真实`Badcase`回流反哺模型微调与盲测**，可按需继续选读收官选修篇[AI网关合规护栏与数据飞轮](/ai/thousand-gpu-cluster/ai-gateway-pii-guardrails-streaming-moderation-and-badcase-flywheel)；若当前仅需核心推理与网关底座，也可直接进入横向贯穿训推全栈的经营中枢——[智算`FinOps`成本与效能运营平台建设](/ai/thousand-gpu-cluster/ai-platform-engineering/ai-finops-and-cost-governance)，把底层硬件折旧、多池卡时、冷热存储与网关流式及缓存`Token`明细穿透对账，算清每一笔单百万`Token`的真实硬件成本。
 
 ## 参考资料
 

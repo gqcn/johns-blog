@@ -151,11 +151,16 @@ Token 加权命中率（Token Hit Rate） = ∑ 所有请求命中的缓存输�
 - **分布式共享缓存层解决的是“把缓存搬去请求所在节点”**：通过独立多进程服务将低频`KV Cache`异步卸载至主机`DRAM`、本地`NVMe`或跨机`RDMA`内存池，让`KV Cache`脱离单一引擎进程生命周期并支持跨节点`P2P`直读。
 - **二者的工程黄金协作原则是“本地路由命中优先 + 远端加载按盈亏线兜底”**：远端加载仍需经历索引查表、网络传输与写回`GPU HBM`，对于只有几百`Token`的短前缀，跨网搬运反而比本地重算更慢；只有当公共前缀足够长（如数千至数万`Token`）且具备高速`RDMA`带宽时，远端加载才具显著正收益。因此即使部署了`LMCache`或`Mooncake`，上层依然必须依靠`KVCache`感知路由优先争取免费、零搬运的`GPU HBM`本地命中。
 
+结合前文已落地的`Envoy AI Gateway`、`InferenceObjective`优先级分级与`Volcano + Kthena`编排体系，**本专栏在集群内`KVCache`感知路由层选用「[`Gateway API Inference Extension`](https://github.com/kubernetes-sigs/gateway-api-inference-extension)（`InferencePool v1 + EPP`）标准接口契约 + [`llm-d Router`](https://github.com/llm-d/llm-d-router)流水线基座（大仓`aigateway/epp`遵循同一`EPP`协议做插件化与定制扩展）」的组合路径**：
+- **接口层锚定`Gateway API Inference Extension`（`InferencePool v1 + EPP`）**：与前文南北向`Envoy Gateway` / `Envoy AI Gateway`及`InferenceObjective`声明式治理天然贯通，既将高并发流量转发面与选点算法彻底解耦，又原生具备返回有序候选列表、首包前安全重试与`FailOpen`故障降级能力；
+- **实现层基于`llm-d Router`流水线与大仓`Go EPP`扩展落地精确路由**：官方参考`EPP`默认仅提供基于字符分块的近似前缀索引，而长上下文与多副本池需要第三代`ZMQ KV Events`精确目录与`PD`分离双阶段选点——`llm-d Router`严格遵循标准`EPP`协议且原生提供`DataProducer → Filter → Scorer → Picker`模块化流水线与`ZMQ`事件插件，大仓`aigateway/epp`在此标准契约下以`Go`扩展接入平台自有的摘流隔离标签（`platform.ai/traffic-isolated`、`platform.ai/draining`）、多`LoRA`约束与修正版防热点软亲和打分；
+- **其余开源方案与共享缓存层的适用边界**：已在`Volcano + Kthena`体系下部署`Kthena ModelServing`（`xPyD`分离池）且希望由同一生态统一承接编排与路由、精简外挂组件栈的集群，可直接选用兼容`InferencePool`的**`Kthena Router`**；已采用`Higress`且偏好零跨进程`Wasm`插件的中小规模集群适用**`Higress`**（`ai-endpoint-picker`）；以`vLLM`多`LoRA`与独立控制面为主的推理专群适用**`AIBrix`**；强依赖多级分层缓存剩余工作量估算与`NIXL`深度联动的分离式专池可评估**`NVIDIA Dynamo`**；而**`LMCache`**与**`Mooncake Store`**则定位为面向超长公共前缀与跨节点溢流场景的**按需扩展共享缓存层**，与本层路由形成“本地命中优先、远端加载兜底”的互补协同。
+
 ## ZMQ事件目录、EPP协议与软亲和
 
 ![ZMQ精确目录五大工程边界、Gateway API InferencePool v1两阶段防热点软亲和打分及PD分离双阶段路由适配](<assets/大模型KVCache感知前缀亲和路由：事件目录、EPP协议与防热点打分/image-1.webp>)
 
-在大仓`apps/backend/internal/service/aigateway/epp`模块落地中，为了与云原生`Kubernetes Gateway API`标准对齐并复用前文`Kthena / Volcano`体系，下文围绕**「`ZMQ KV Events`精确目录 + `Gateway API Inference Extension` (`InferencePool + EPP`) + 防热点软亲和联合打分」**展开核心工程设计。
+基于上述选型，在大仓`apps/backend/internal/service/aigateway/epp`模块落地中，下文围绕**「`ZMQ KV Events`精确目录 + `Gateway API Inference Extension`（`InferencePool v1 + EPP`） + 防热点软亲和联合打分」**展开核心工程设计——该流水线与`llm-d Router`的`Filter → Scorer → Picker`分层架构保持一致，并可无缝衔接后端`Deployment`单机池与`Kthena ModelServing`分离池。
 
 ### ZMQ缓存事件生命周期与五大工程边界
 
@@ -291,7 +296,7 @@ spec:
   endpointPickerRef:
     group: ""
     kind: Service
-    name: kv-aware-epp-service # 指向大仓部署的多信号 KV 感知 EPP gRPC 服务
+    name: kv-aware-epp-service # 指向遵循 EPP 协议的 llm-d Router 扩展或大仓 aigateway/epp gRPC 服务
     port:
       number: 9002
     failureMode: FailOpen # EPP 短暂异常时自动降级为 Envoy 默认均衡，守住高可用底线

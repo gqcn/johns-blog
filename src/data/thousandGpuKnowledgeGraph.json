@@ -614,9 +614,16 @@
           "children": [
             {
               "id": "a5-8-1",
-              "title": "72 | 智算FinOps成本与运营平台建设：卡时计量、低效治理与百万Token核算",
-              "summary": "划清横向FinOps运营大脑同物理硬件CMDB、AI数字资产平台及训练运行期止损治理的职责分工，对比OpenCost/Kubecost与三大成本分摊模型，汇聚硬件TCO、多池卡时、冷热存储与网关Token四路事实，设计5分钟时间桶卡时账本、低效治理周报及单百万等效Token真实硬件成本穿透归因。",
+              "title": "72 | 智算FinOps架构设计与资源计量：TCO定价、多池卡时与存储账本",
+              "summary": "划清横向FinOps同硬件CMDB、AI数字资产平台、训练运行期治理与AI网关的四方正交职责边界，对比OpenCost/Kubecost与三种分摊架构，设计物理TCO（折旧+液冷PUE电费）版本化费率建模、未售空置算力双轨挂账，以及5分钟时间桶水位游标推进、保底/借用/vGPU/潮汐多态卡时与冷热存储TiB-月时间积分幂等账本。",
               "href": "/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting"
+            },
+            {
+              "id": "a5-8-2",
+              "title": "73 | 推理Token成本穿透与效能运营：空载分摊、预算治理与降本闭环",
+              "summary": "破解多租共享推理池夜间低谷“天价单价”分摊悖论，结合准入认证容量设计“保底固定+流量变动”双轨等效Token穿透归因，扩展覆盖PD分离异构池、多LoRA共享基座与语义路由分账，并落地剔除豁免窗口的团队四象限效能审计处方、Showback到Chargeback的80%/100%/120%三级预算软限流及架构降本ROI量化。",
+              "href": "/ai/thousand-gpu-cluster/inference-token-cost-attribution-idle-allocation-and-finops-governance",
+              "featured": true
             }
           ]
         }
@@ -633,16 +640,29 @@
           "children": [
             {
               "id": "a6-1-1",
-              "title": "73 | 智算集群五维监控体系建设：基础资源、DCGM遥测、RDMA与调度拓扑大盘",
-              "summary": "整合Node/cAdvisor基础监控、DCGM Exporter GPU精细指标（SM活跃度/温度功耗/ECC）、光模块光衰、RoCE暂停帧与Volcano指标，剖析MPS（止步MPS Server）、MIG（GI/CI直达Pod与DCP指标）及DRA动态资源监控实现，并在平台侧研发物理交换机拓扑与作业诊断大盘。",
-              "href": "",
+              "title": "74 | 智算集群五维监控架构与实践：时序选型、DCGM遥测与RDMA采集",
+              "summary": "剖析千卡高基数遥测风暴与传统主机监控盲区，横向对比单机Prometheus、Thanos/Mimir与VictoriaMetrics集群架构及适用场景，梳理主机容器、DCGM 4.10微架构剖析、光模块DOM光衰与RoCE暂停帧、存储I/O及Volcano五维指标体系，基于Ubuntu 26.04落地分片采集实践。",
+              "href": "/ai/thousand-gpu-cluster/five-dimensional-monitoring-tsdb-dcgm-and-rdma-telemetry",
               "featured": true
             },
             {
               "id": "a6-1-2",
-              "title": "74 | 训推与AI网关追踪实践：eBPF/NCCL毛刺剖析与OpenTelemetry审计",
-              "summary": "深入请求与通信耗时黑盒，利用eBPF与NCCL剖析工具非侵入捕获跨机集合通信阻塞毛刺，并在AI网关与推理服务层落地OpenTelemetry GenAI语义追踪与租户级Token审计。",
-              "href": ""
+              "title": "75 | 切卡与DRA监控归因及拓扑大盘：MPS与MIG边界、DRA映射与叶脊视图",
+              "summary": "深度拆解Time-Slicing、CUDA MPS（止步MPS Server盲区）、NVIDIA MIG（GI/CI直达Pod与整卡级指标去重）、HAMi软切卡与Kubernetes DRA（ResourceSlice v1）五类形态的指标归因机理，并在平台控制面融合CMDB线缆矩阵与遥测流研发物理叶脊交换机拓扑与作业诊断大盘。",
+              "href": "/ai/thousand-gpu-cluster/gpu-virtualization-dra-attribution-and-topology-dashboard",
+              "featured": true
+            },
+            {
+              "id": "a6-1-3",
+              "title": "76 | 分布式训练通信追踪与毛刺剖析：NCCL剖析插件与eBPF零侵入诊断",
+              "summary": "直击分钟级监控均值掩盖微秒级同步通信毛刺痛点，对比侵入式PyTorch Profiler、NCCL Profiler Plugin与eBPF内核/用户态跨层探针三类架构特点与适用边界，基于Ubuntu 26.04落地非侵入集合通信原语采样及操作系统抢占、网卡重传毛刺联合归因。",
+              "href": "/ai/thousand-gpu-cluster/distributed-training-nccl-profiler-and-ebpf-jitter-analysis"
+            },
+            {
+              "id": "a6-1-4",
+              "title": "77 | AI网关与推理链路追踪：OpenTelemetry语义与Token审计",
+              "summary": "攻克跨AI网关、智能路由器与PD分离推理池的多跳SSE流式延迟黑盒，对比全量采集、头部采样与尾部智能采样架构，遵循OpenTelemetry GenAI语义规范落地W3C跨跳上下文透传、TTFT/ITL细粒度Span拆解及租户级Token不可篡改审计管线。",
+              "href": "/ai/thousand-gpu-cluster/ai-gateway-and-inference-opentelemetry-genai-tracing-audit"
             }
           ]
         },
@@ -652,16 +672,30 @@
           "children": [
             {
               "id": "a6-2-1",
-              "title": "75 | NVIDIA GPU Xid与RDMA硬件故障全景排障及平台自动化隔离顶替闭环研发",
-              "summary": "系统拆解生产高频Xid分级字典、ECC双比特错误、掉卡与光模块闪断成因，落地任务启动前秒级Preflight硬件快检与节点健康守护Agent，联动平台自动执行白名单无损Cordon、冻结任务快照、优雅驱逐、热备替换与自检重入池。",
-              "href": "",
+              "title": "78 | GPU与RDMA硬件故障诊断：Xid分级字典、秒级快检与节点守护",
+              "summary": "系统剖析HBM ECC纠错、硬件行重映射与错误遏制机理，梳理警告级与致命屏蔽级Xid字典（含Xid 154恢复状态码）、PCIe掉卡及光模块高误码闪断成因，对比三类节点探测架构并在Ubuntu 26.04落地任务前秒级Preflight硬件快检与节点健康守护Agent。",
+              "href": "/ai/thousand-gpu-cluster/gpu-xid-rdma-fault-grading-preflight-and-health-agent",
               "featured": true
             },
             {
               "id": "a6-2-2",
-              "title": "76 | 千卡训练高可用容错：慢节点检测与NVRx秒级异步Checkpoint续训",
-              "summary": "攻克拖垮整群的亚健康降频慢卡/慢网“木桶效应”，研发基于同步屏障偏离度与带宽矩阵的慢节点实时巡检服务，并融合PyTorch TorchFT瞬态原位免排队自愈与NVIDIA Resiliency Extension（NVRx）两阶段异步分层断点续训。",
-              "href": ""
+              "title": "79 | 硬件故障自动隔离与热备顶替：防雪崩熔断、无损驱逐与自检重入池",
+              "summary": "对比人工工单排障、开源NVSentinel与平台控制面深度协同自愈路线，设计带全局防雪崩熔断阈值的自动化处置状态机，联动平台执行白名单无损Cordon、冻结训练快照、优雅驱逐、热备节点自动顶替以及GPU重置/冷重启加DCGM自检重入池与RMA闭环。",
+              "href": "/ai/thousand-gpu-cluster/automated-fault-quarantine-hot-standby-and-self-check-loop",
+              "featured": true
+            },
+            {
+              "id": "a6-2-3",
+              "title": "80 | 千卡训练亚健康慢节点检测：同步屏障偏离度与带宽矩阵巡检定位",
+              "summary": "量化拆解过温降频慢卡、PCIe降速与高误码慢网拖垮千卡同步训练的木桶效应，对比离线压测、侵入式打点与双通道非侵入检测架构，融合CUPTI/NVRx同步屏障等待偏离度分析与二分对拍通信带宽矩阵消元算法，实现亚健康慢节点精准实时定位。",
+              "href": "/ai/thousand-gpu-cluster/straggler-detection-barrier-skew-and-bandwidth-matrix"
+            },
+            {
+              "id": "a6-2-4",
+              "title": "81 | 千卡训练弹性容错与秒级续训：TorchFT原位自愈与NVRx异步检查点",
+              "summary": "破解千卡TB级同步写盘停摆与整作业冷重启排队耗时难题，横向对比全量冷重启、PyTorch TorchFT副本组免排队原位自愈及NVIDIA Resiliency Extension（NVRx）进程内热恢复架构，基于Ubuntu 26.04落地显存至锁页内存/本地NVMe再到并行存储的两阶段秒级异步断点续训。",
+              "href": "/ai/thousand-gpu-cluster/elastic-fault-tolerance-torchft-and-nvrx-async-checkpoint",
+              "featured": true
             }
           ]
         }
