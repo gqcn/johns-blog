@@ -22,7 +22,7 @@ description: "千卡集群中代码越界与物理坏卡同样抛出Xid错误，
 toc_max_heading_level: 3
 date: "2026-12-23"
 last_update:
-  date: "2026-12-23"
+  date: "2026-12-24"
 ---
 
 ## 误杀好卡与算力黑洞两难困局
@@ -59,22 +59,53 @@ last_update:
 按照“是否破坏显卡对后续任务的全局服务能力”，生产最高频的`11`类`Xid`可严格划分为**警告观察级（不封卡）**与**致命屏蔽级（立即封卡或封机）**两大阵营：
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#475569", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}, "flowchart": {"curve": "basis", "wrappingWidth": 460, "nodeSpacing": 18, "rankSpacing": 38, "padding": 14, "subGraphTitleMargin": {"top": 10, "bottom": 16}}}}%%
-flowchart TD
-    Catch["内核捕获 NVRM Xid 事件"] --> Tier{"按硬件破坏半径分级裁决"}
-    Tier -->|"警告类：13 / 31 / 43 / 63 / 94"| Warn["<b>不屏蔽物理卡</b>"]
-    Warn --> W1["<b>13 / 31 / 43</b>：算子越界、MMU 缺页或进程强杀回收<br/>归因用户代码缺陷，驱动已自动清理上下文"]
-    Warn --> W2["<b>63 / 94</b>：坏页已在线隔离且重映射登记成功<br/>单次偶发继续服役，维护窗口择机重置激活"]
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#64748B", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "fontSize": "14px", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}, "flowchart": {"curve": "basis", "wrappingWidth": 520, "nodeSpacing": 20, "rankSpacing": 16, "padding": 14, "subGraphTitleMargin": {"top": 10, "bottom": 14}}}}%%
+flowchart TB
+    Entry("<span style='color:#1E3A8A'><b>NVRM 内核捕获 Xid 异常事件</b>（/dev/kmsg）</span><br/><span style='white-space:nowrap;color:#475569;font-size:12.5px'>按「全局服务破坏半径」与「Xid 154 恢复状态码」双维分级裁决</span>")
 
-    Tier -->|"致命类：48 / 64 / 74 / 79 / 95 / 154(非零)"| Crit["<b>立即屏蔽故障卡或隔离整机</b>"]
-    Crit --> C1["<b>48 / 95 / 154(0x1,0x4)</b>：不可遏制 ECC 损坏<br/>排空后执行 GPU Reset 并核验 SRAM/重映射余量"]
-    Crit --> C2["<b>74</b>：NVLink 物理链路错误（先排查对端掉卡连坐）<br/><b>79 / 154(0x2)</b>：PCIe 总线掉卡，须带外断电冷重启"]
-    Crit --> C3["<b>64</b>：硬件备用行耗尽或 InfoROM 损坏，直接转 RMA 换卡"]
+    subgraph WarnCamp ["<span style='white-space:nowrap;color:#92400E'><b>警告观察级 · 不屏蔽物理卡（防误杀好卡）</b></span>"]
+        direction TB
+        W1("<b><span style='color:#B45309'>13 / 31 / 43</span> · 代码与上下文异常</b><br/><span style='color:#475569;font-size:12.5px'>SM 越界 / MMU 缺页 / 强杀回收 · 驱动自动清理</span>")
+        W2("<b><span style='color:#B45309'>63 / 94</span> · 受控 ECC 与行重映射登记</b><br/><span style='color:#475569;font-size:12.5px'>坏页已在线隔离 · 备用行登记成功 · 偶发继续服役</span>")
+        W3("<b><span style='color:#B45309'>154 (0x0 None)</span> · 无需硬件恢复动作</b><br/><span style='color:#475569;font-size:12.5px'>驱动确认无全局硬件损伤 · 保持节点正常可调度态</span>")
+        W1 ~~~ W2 ~~~ W3
+    end
 
-    classDef w fill:#FFFBEB,stroke:#D97706,stroke-width:1.5px,color:#0F172A;
-    classDef c fill:#FEF2F2,stroke:#DC2626,stroke-width:1.5px,color:#991B1B;
-    class Warn,W1,W2 w;
-    class Crit,C1,C2,C3 c;
+    subgraph CritCamp ["<span style='white-space:nowrap;color:#991B1B'><b>致命屏蔽级 · 立即封卡或隔离整机（防算力黑洞）</b></span>"]
+        direction TB
+        C1("<b><span style='color:#B91C1C'>48 / 95</span> · 不可遏制 ECC · <span style='color:#B91C1C'>154 (0x1 / 0x4)</span></b><br/><span style='color:#475569;font-size:12.5px'>双比特坏块或污染波及全局缓存 · 排空后 GPU Reset</span>")
+        C2("<b><span style='color:#B91C1C'>74 / 79</span> · 互联与掉卡 · <span style='color:#B91C1C'>154 (0x2 / 0x3)</span></b><br/><span style='color:#475569;font-size:12.5px'>74 查 79 连坐并排空 P2P · 79 须经 BMC 断电冷重启</span>")
+        C3("<b><span style='color:#B91C1C'>64</span> · 硬件行重映射失效（永久坏卡）</b><br/><span style='color:#475569;font-size:12.5px'>512 条备用行耗尽或 InfoROM 损坏 · 丧失坏块自愈能力</span>")
+        C1 ~~~ C2 ~~~ C3
+    end
+
+    WarnAct("<span style='color:#065F46'><b>免封卡放行 · 持续可观测追踪</b></span><br/><span style='color:#047857;font-size:12.5px'>回写诊断卡查代码 · 标记待重置 · 24h >= 3 次升级隔离</span>")
+    CritAct("<span style='color:#991B1B'><b>秒级摘卡或整机 Cordon · 分级闭环处置</b></span><br/><span style='color:#B91C1C;font-size:12.5px'>按码执行 Reset / Drain P2P / 冷重启 · 失败或 64 转 RMA</span>")
+
+    Entry ===>|"未破坏全局服务能力"| WarnCamp
+    Entry ===>|"破坏全局服务 · 需硬件恢复"| CritCamp
+    WarnCamp ==> WarnAct
+    CritCamp ==> CritAct
+
+    classDef entryCard fill:#EFF6FF,stroke:#2563EB,stroke-width:1.8px;
+    classDef warnCard fill:#FFFFFF,stroke:#D97706,stroke-width:1.4px;
+    classDef critCard fill:#FFFFFF,stroke:#DC2626,stroke-width:1.4px;
+    classDef warnOut fill:#ECFDF5,stroke:#059669,stroke-width:1.6px;
+    classDef critOut fill:#FEE2E2,stroke:#DC2626,stroke-width:1.6px;
+
+    class Entry entryCard;
+    class W1,W2,W3 warnCard;
+    class C1,C2,C3 critCard;
+    class WarnAct warnOut;
+    class CritAct critOut;
+
+    style WarnCamp fill:#FFFBEB,stroke:#FCD34D,stroke-width:1.5px;
+    style CritCamp fill:#FEF2F2,stroke:#FCA5A5,stroke-width:1.5px;
+
+    linkStyle 4 stroke:#D97706,stroke-width:2px;
+    linkStyle 5 stroke:#DC2626,stroke-width:2px;
+    linkStyle 6 stroke:#059669,stroke-width:2px;
+    linkStyle 7 stroke:#DC2626,stroke-width:2px;
 ```
 
 各核心`Xid`的触发机理与生产标准动作对照如下：
@@ -112,7 +143,10 @@ flowchart TD
 
 仅依靠官方[`k8s-device-plugin`](https://github.com/NVIDIA/k8s-device-plugin)默认内置的`NVML`事件监听线程，捕获`Xid`后将单张卡上报`Kubelet`标记为`Unhealthy`（可分配卡数从`8`减为`7`）。
 
-- **架构特点**：开箱即用；但存在三大硬伤——① 默认未忽略`Xid 63`与`94`，极易误封好卡；② 单卡扣除令`8`卡整机退化为`7`卡残机，对只认`8`卡整机形状的跨机训练仍需节点级污点或封锁协同；③ 完全看不见`RDMA`算力网卡掉线、光模块误码、`PCIe`协商降速与`Fabric Manager`服务挂死。
+- **架构特点**：开箱即用；但存在三大硬伤：
+  - ① 默认未忽略`Xid 63`与`94`，极易误封好卡；
+  - ② 单卡扣除令`8`卡整机退化为`7`卡残机，对只认`8`卡整机形状的跨机训练仍需节点级污点或封锁协同；
+  - ③ 完全看不见`RDMA`算力网卡掉线、光模块误码、`PCIe`协商降速与`Fabric Manager`服务挂死。
 - **适用场景**：**仅运行单卡独立推理或轻量开发任务的纯`PCIe`风冷小资源池**。
 
 ### 纯后台被动日志监听架构
@@ -124,7 +158,14 @@ flowchart TD
 
 ### 任务前秒级快检加驻留守护Agent双防线架构
 
-将**精准调优白名单的`Device Plugin`**、**常驻后台守护`Agent`（`NPD`内核监听 + `RDMA/GPU`周期主动巡检插件）**以及**分布式作业点火前的`5`秒级`Preflight`前置门禁**三者有机咬合：
+将**精准调优白名单的`Device Plugin`**、**常驻后台守护`Agent`（`NPD`内核监听 + `RDMA/GPU`周期主动巡检插件）**以及**分布式作业点火前的`5`秒级`Preflight`前置门禁**三者有机咬合：后台守护负责运行期实时捕捉致命`Xid`与链路闪断，任务点火前的轻量`InitContainer`门禁则在拉起百`GB`权重加载前快速硬核验显卡在位、行重映射、`PCIe`宽度与全部`RDMA`网口活跃状态。
+
+- **架构特点**：兼顾运行期实时感知与空闲期静默带病节点拦截，同时覆盖`GPU`与`RDMA`网络双域故障；通过白名单显式豁免`Xid 63 / 94`避免误封健康好卡，且`Preflight`耗时仅`3 ~ 5`秒，几乎不拖慢作业启动。需要平台编排层统一注入门禁`InitContainer`并与节点守护规则协同维护。
+- **适用场景**：**百机千卡高可用分布式训练与生产在线推理集群，对防误杀与阻断“算力黑洞”均有严格要求的场景**。
+
+### 三类方案横向对比与选型定位
+
+三类节点硬件故障探测架构的能力边界对照如下：
 
 | 评估维度 | 仅用默认`Device Plugin` | 纯后台被动日志监听（`NPD`） | **`Preflight`秒级快检 + 驻留守护双防线** |
 | :---: | :--- | :--- | :--- |
@@ -132,6 +173,8 @@ flowchart TD
 | **`RDMA`断链与`PCIe`降速感知** | 无 | 仅能捕获已打印内核日志的断链 | **全覆盖（周期巡检 + 点火前逐卡逐网口硬核验）** |
 | **拦截空闲期静默带病节点** | 弱 | 弱（空闲不打印新日志即漏检） | **极强（`5`秒内阻断在`Init`阶段并触发换机）** |
 | **典型适用场景** | **单卡轻量共享池** | **普通CPU微服务集群** | **百机千卡高可用分布式训练与生产推理集群** |
+
+综合防误封能力、多域覆盖度与拦截时效，单卡轻量共享池可先通过调优`Device Plugin`健康白名单快速止血，常规`CPU`微服务节点沿用`NPD`被动日志监控即可满足需求；面向千卡多机同步训练与高速`RDMA`集群，下文基于**“`Preflight`秒级快检 + 驻留守护`Agent`双防线”**架构展开实践。
 
 ## Ubuntu 26.04秒级快检与守护实践
 

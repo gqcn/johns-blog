@@ -672,7 +672,8 @@
               "id": "a6-1-4",
               "title": "79 | AI网关与推理链路追踪：OpenTelemetry语义与Token审计",
               "summary": "攻克跨AI网关、智能路由器与PD分离推理池的多跳SSE流式延迟黑盒，对比全量采集、头部采样与尾部智能采样架构，遵循OpenTelemetry GenAI语义规范落地W3C跨跳上下文透传、TTFT/ITL细粒度Span拆解及租户级Token不可篡改审计管线。",
-              "href": "/ai/thousand-gpu-cluster/ai-gateway-and-inference-opentelemetry-genai-tracing-audit"
+              "href": "/ai/thousand-gpu-cluster/ai-gateway-and-inference-opentelemetry-genai-tracing-audit",
+              "featured": true
             }
           ]
         },
