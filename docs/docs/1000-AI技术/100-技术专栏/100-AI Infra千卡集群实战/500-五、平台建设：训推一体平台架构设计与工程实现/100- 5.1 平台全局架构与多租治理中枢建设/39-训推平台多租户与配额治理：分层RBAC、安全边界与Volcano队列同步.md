@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/multi-tenant-rbac-and-volcano-quota-governance"
+slug: "/ai/infra/multi-tenant-rbac-and-volcano-quota-governance"
 title: "39 | 训推平台多租户与配额治理：分层RBAC、安全边界与Volcano队列同步"
 hide_title: true
 keywords:

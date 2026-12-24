@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/eight-gpu-server-internal-topology-numa-pcie-nvswitch"
+slug: "/ai/infra/eight-gpu-server-internal-topology-numa-pcie-nvswitch"
 title: "09 | 八卡服务器内部拓扑详解：SMP/NUMA、PCIe树与NVLink全互联"
 hide_title: true
 keywords:

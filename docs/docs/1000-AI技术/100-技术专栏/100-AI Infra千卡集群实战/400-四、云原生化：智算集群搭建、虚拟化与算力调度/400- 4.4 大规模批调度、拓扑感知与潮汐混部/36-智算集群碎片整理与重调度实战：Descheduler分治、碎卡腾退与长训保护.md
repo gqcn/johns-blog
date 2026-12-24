@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/gpu-defragmentation-and-controlled-descheduler-practice"
+slug: "/ai/infra/gpu-defragmentation-and-controlled-descheduler-practice"
 title: "36 | 智算集群碎片整理与重调度实战：Descheduler分治、碎卡腾退与长训保护"
 hide_title: true
 keywords:
@@ -32,7 +32,7 @@ last_update:
 
 前文我们先后落地了三池混部隔离、昼夜潮汐扩缩容治理，以及上一篇的`Volcano binpack`与`PodTopologySpread`训推差异化入场打分策略，确保了任务在**扩缩与创建入场瞬间**都能按预期策略落入目标节点。然而在`7×24`小时连续运转的千卡集群中，无论是`kube-scheduler`还是`vc-scheduler`，都只在`Pod`处于`Pending`待绑定那一刻介入一次——一旦绑定完成，随着集群内成百上千个任务按各自不同的生命周期陆续结束或扩缩，存量运行态必然自然腐化出两类棘手的**运行期拓扑漂移残局**：
 
-1. **训练与混部池的“生命周期碎卡残局”**：早上`09:00`，`Volcano binpack`将`40`个双卡（`2 GPU`）短时评测与交互开发容器紧凑装满了`10`台八卡服务器（`100%`满载零碎片）。到了下午`15:00`，其中`30`个短评测任务陆续跑完正常退出，恰好在每台机器上各留下了`1`个还没关的`2`卡`Jupyter`容器——瞬间，`10`台八卡机器全部沦为“仅占`2`卡、闲置`6`卡”的碎片机！账面明明空着**`60`张`GPU`**，新提交的`4`机`32`卡整机预训练`Job`却一台完整八卡机也拿不到；更雪上加霜的是，在`Volcano`下该大作业一旦因账面总量达标进入`Inqueue`并虚占入队额度，还会触发入队队头阻塞连带卡住后续小任务（详见[Volcano批调度架构与定制](/ai/thousand-gpu-cluster/volcano-architecture-hierarchical-queue-gang-and-preemption)）——调大`overcommit-factor`只能临时放行小任务止血，要真正腾出完整八卡整机解救大作业，仍必须依靠运行期碎片整理！
+1. **训练与混部池的“生命周期碎卡残局”**：早上`09:00`，`Volcano binpack`将`40`个双卡（`2 GPU`）短时评测与交互开发容器紧凑装满了`10`台八卡服务器（`100%`满载零碎片）。到了下午`15:00`，其中`30`个短评测任务陆续跑完正常退出，恰好在每台机器上各留下了`1`个还没关的`2`卡`Jupyter`容器——瞬间，`10`台八卡机器全部沦为“仅占`2`卡、闲置`6`卡”的碎片机！账面明明空着**`60`张`GPU`**，新提交的`4`机`32`卡整机预训练`Job`却一台完整八卡机也拿不到；更雪上加霜的是，在`Volcano`下该大作业一旦因账面总量达标进入`Inqueue`并虚占入队额度，还会触发入队队头阻塞连带卡住后续小任务（详见[Volcano批调度架构与定制](/ai/infra/volcano-architecture-hierarchical-queue-gang-and-preemption)）——调大`overcommit-factor`只能临时放行小任务止血，要真正腾出完整八卡整机解救大作业，仍必须依靠运行期碎片整理！
 2. **在线推理副本的“跨池滞留与打散偏斜”**：白天洪峰期因`inference`专属保底池满载而溢出到`hybrid`混部池的在线推理副本，到了傍晚随着同池其他服务下线或缩容，`inference`保底池已经空出了大量干净槽位；但由于已运行的`Pod`不会自己搬家，这些溢出副本仍死死钉在`hybrid`池占着整机，或者在个别节点维护重启后出现了同机柜扎堆偏斜。
 
 ```mermaid

@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/k8s-cluster-architecture-and-control-plane-tuning"
+slug: "/ai/infra/k8s-cluster-architecture-and-control-plane-tuning"
 title: "18 | 千卡Kubernetes集群选型与控制面调优：部署对比、独立etcd与参数基线"
 hide_title: true
 keywords:
@@ -129,7 +129,7 @@ flowchart TB
 ```
 
 - **堆叠式混部架构的雪崩隐患**：当一个`128`节点、`1,024`卡的分布式训练作业启动或故障销毁时，上百台节点的`Kubelet`与调度控制器会在同一秒钟向`kube-apiserver`发起海量`Watch`事件推送与状态更新，`APIServer`瞬间吃满多核`CPU`与数十`GB`内存并狂写审计日志；如果`etcd`混跑在同一台机器上，立刻会被挤占`CPU`时间片与磁盘带宽，一旦`Raft`心跳阻塞超过`1`秒就会触发**反复重选主（`Leader Election`）**，导致整座集群彻底失联假死。
-- **“无状态控制面 + 外部独立`etcd`集群”物理隔离架构**：在千卡生产环境中，如[硬件资源谱系](/ai/thousand-gpu-cluster/hardware-architecture-spectrum-compute-network-storage-cooling)规划，我们从通用`CPU`支撑区划出**`6`台独立的`1U`双路企业级`CPU`服务器**——前`3`台专跑无状态的`APIServer / Controller / Scheduler`（前置[`kube-vip`](https://kube-vip.io/)或硬件四层负载均衡暴露统一高可用`VIP`），后`3`台**物理独占运行外部`etcd`集群**，且严禁在这`6`台控制底座节点上调度任何业务容器！
+- **“无状态控制面 + 外部独立`etcd`集群”物理隔离架构**：在千卡生产环境中，如[硬件资源谱系](/ai/infra/hardware-architecture-spectrum-compute-network-storage-cooling)规划，我们从通用`CPU`支撑区划出**`6`台独立的`1U`双路企业级`CPU`服务器**——前`3`台专跑无状态的`APIServer / Controller / Scheduler`（前置[`kube-vip`](https://kube-vip.io/)或硬件四层负载均衡暴露统一高可用`VIP`），后`3`台**物理独占运行外部`etcd`集群**，且严禁在这`6`台控制底座节点上调度任何业务容器！
 
 ![承载千卡集群独立控制面与etcd状态库的1U双路企业级CPU机架服务器内部结构：配备高风压冗余风扇墙、对称导流风罩下的双路多核CPU与满配DDR5内存通道](<assets/千卡Kubernetes集群选型与控制面调优：部署对比、独立etcd与参数基线/image-2.webp>)
 
@@ -273,7 +273,7 @@ sudo sysctl --system
 sudo mkdir -p /mnt/nvme_scratch/containerd /mnt/nvme_scratch/kubelet /etc/containerd /etc/containerd/certs.d
 ```
 
-接着配置`Ubuntu 26.04 LTS`搭载的`containerd 2.x`核心配置文件`/etc/containerd/config.toml`（注意`containerd 2.x`全面采用`version = 3`新语法），将`root`指向`/mnt/nvme_scratch/containerd`，开启`SystemdCgroup = true`对齐`cgroups v2`，保留我们在[单机容器CDI实战](/ai/thousand-gpu-cluster/gpu-baremetal-baseline-and-container-cdi-practice)中配妥的`enable_cdi = true`与`nvidia`运行时，并预留镜像`certs.d`配置入口：
+接着配置`Ubuntu 26.04 LTS`搭载的`containerd 2.x`核心配置文件`/etc/containerd/config.toml`（注意`containerd 2.x`全面采用`version = 3`新语法），将`root`指向`/mnt/nvme_scratch/containerd`，开启`SystemdCgroup = true`对齐`cgroups v2`，保留我们在[单机容器CDI实战](/ai/infra/gpu-baremetal-baseline-and-container-cdi-practice)中配妥的`enable_cdi = true`与`nvidia`运行时，并预留镜像`certs.d`配置入口：
 
 ```toml
 # /etc/containerd/config.toml —— Ubuntu 26.04 (containerd 2.x) 千卡节点生产基线配置

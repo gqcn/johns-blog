@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/inference-autoscaling-and-sse-graceful-draining"
+slug: "/ai/infra/inference-autoscaling-and-sse-graceful-draining"
 title: "67 | 在线推理弹性伸缩与无损缩容：潮汐双水位、防过冲与SSE优雅排水"
 hide_title: true
 keywords:
@@ -177,7 +177,7 @@ sequenceDiagram
 
 这套两阶段无损排水闭环的关键工程设计体现在四个细节上：
 
-1. **阶段一：优先混部池选组与逻辑摘流锁门**：缩容决策触发后，控制器绝不直接下调`replicas`，而是先按**“位于`hybrid`混部池绝对优先于`inference`保底池 → 同池内在途`num_requests_running`最少者优先”**锁定唯一候选组，遵循前文[企业级`AI`网关流量控制与容错](/ai/thousand-gpu-cluster/enterprise-ai-gateway-traffic-control-resilience-and-isolation)确立的摘流契约，为其打上`platform.ai/draining: "true"`并同步将正向路由选择标签`serving.platform.ai/traffic-ready`翻为`"false"`。上游`AI`网关、`EndpointSlice`与`EPP`感知后立即停止向该组派发新请求，但对已经建立的长连接不发强切指令，保障正在吐词的用户毫无察觉。
+1. **阶段一：优先混部池选组与逻辑摘流锁门**：缩容决策触发后，控制器绝不直接下调`replicas`，而是先按**“位于`hybrid`混部池绝对优先于`inference`保底池 → 同池内在途`num_requests_running`最少者优先”**锁定唯一候选组，遵循前文[企业级`AI`网关流量控制与容错](/ai/infra/enterprise-ai-gateway-traffic-control-resilience-and-isolation)确立的摘流契约，为其打上`platform.ai/draining: "true"`并同步将正向路由选择标签`serving.platform.ai/traffic-ready`翻为`"false"`。上游`AI`网关、`EndpointSlice`与`EPP`感知后立即停止向该组派发新请求，但对已经建立的长连接不发强切指令，保障正在吐词的用户毫无察觉。
 2. **阶段二：动态轮询归零、超时兜底与“原地复活”**：控制器每`2 ~ 5`秒轮询该组`num_requests_running`：
    - **按需快退、从容等长流**：如果该组原本空闲，数秒内归零立即放行回收；如果有长思考请求在途，则耐心等待所有响应吐出`[DONE]`归零；
    - **硬上限防僵死**：强制设定`maxDrainWait`（默认`75s`），一旦个别异常客户端断网挂死不消费响应导致连接久久不关，到点立即放行回收，杜绝单条僵尸连接锁死全集群潮汐退卡；

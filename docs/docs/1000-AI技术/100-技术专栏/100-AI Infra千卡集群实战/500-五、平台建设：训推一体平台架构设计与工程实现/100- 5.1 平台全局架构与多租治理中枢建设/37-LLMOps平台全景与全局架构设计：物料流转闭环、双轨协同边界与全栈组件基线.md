@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/llmops-panorama-and-distributed-task-execution-lifecycle"
+slug: "/ai/infra/llmops-panorama-and-distributed-task-execution-lifecycle"
 title: "37 | LLMOps平台全景与全局架构设计：物料流转闭环、双轨协同边界与全栈组件基线"
 hide_title: true
 keywords:
@@ -124,7 +124,7 @@ last_update:
 | **存储制品底座** | 高性能并行文件存储 | `XSKY MeshFS` | 提供`TB/s`级高吞吐共享网盘，经标准`CSI`（`csi.fs.xsky.com`）动态`PVC`与跨空间影子只读`PV`专供**训练与开发**协同读写 |
 
 :::tip 存储底座选型说明
-文中涉及的`XSKY`相关存储方案（`XSKY XEOS`对象存储与`XSKY MeshFS`高性能并行文件存储）均是当前笔者所在公司的落地实践。由于平台控制面与算力数据面仅面向标准`S3`协议及`POSIX`（或`Kubernetes CSI`）存储接口解耦集成，实际落地时可完全按需替换为开源方案：对象存储侧可选用`Ceph RGW`、`MinIO`等兼容`S3`的组件，并行文件存储侧可选用`Lustre`、`DeepSeek 3FS`，或在中小规模场景下采用对象存储搭配`JuiceFS`本地`NVMe`分布式缓存的轻量组合（详见[存储架构选型篇](/ai/thousand-gpu-cluster/ai-storage-io-profile-and-parallel-fs-architecture)）。
+文中涉及的`XSKY`相关存储方案（`XSKY XEOS`对象存储与`XSKY MeshFS`高性能并行文件存储）均是当前笔者所在公司的落地实践。由于平台控制面与算力数据面仅面向标准`S3`协议及`POSIX`（或`Kubernetes CSI`）存储接口解耦集成，实际落地时可完全按需替换为开源方案：对象存储侧可选用`Ceph RGW`、`MinIO`等兼容`S3`的组件，并行文件存储侧可选用`Lustre`、`DeepSeek 3FS`，或在中小规模场景下采用对象存储搭配`JuiceFS`本地`NVMe`分布式缓存的轻量组合（详见[存储架构选型篇](/ai/infra/ai-storage-io-profile-and-parallel-fs-architecture)）。
 :::
 
 #### 云原生数据面与全栈可观测基线

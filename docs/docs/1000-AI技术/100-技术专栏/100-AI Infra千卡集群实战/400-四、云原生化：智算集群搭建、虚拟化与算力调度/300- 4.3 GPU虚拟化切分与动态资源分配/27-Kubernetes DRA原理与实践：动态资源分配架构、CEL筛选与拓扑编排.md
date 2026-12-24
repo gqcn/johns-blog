@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/kubernetes-dra-architecture-and-practice"
+slug: "/ai/infra/kubernetes-dra-architecture-and-practice"
 title: "27 | Kubernetes DRA原理与实践：动态资源分配架构、CEL筛选与拓扑编排"
 hide_title: true
 keywords:

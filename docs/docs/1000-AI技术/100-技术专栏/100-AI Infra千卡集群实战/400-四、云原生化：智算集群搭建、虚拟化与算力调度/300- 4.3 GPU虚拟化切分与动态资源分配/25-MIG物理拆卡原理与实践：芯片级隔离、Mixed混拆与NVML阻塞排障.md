@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/nvidia-mig-partitioning-and-troubleshooting-practice"
+slug: "/ai/infra/nvidia-mig-partitioning-and-troubleshooting-practice"
 title: "25 | MIG物理拆卡原理与实践：芯片级隔离、Mixed混拆与NVML阻塞排障"
 hide_title: true
 keywords:

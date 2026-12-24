@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/hybrid-model-semantic-routing-envoy-extproc-practice"
+slug: "/ai/infra/hybrid-model-semantic-routing-envoy-extproc-practice"
 title: "70 | 混合模型语义路由架构与实践：Envoy ExtProc、分级选模与缓存协同"
 hide_title: true
 keywords:
@@ -32,7 +32,7 @@ last_update:
 
 ![异构模型池并存四大选模困局、推理全链路四层基础设施职责边界与统一虚拟入口auto-enterprise端到端接力流向](<assets/混合模型语义路由架构与实践：Envoy ExtProc、分级选模与缓存协同/image-1.webp>)
 
-在上一篇[大模型`KVCache`感知前缀亲和路由](/ai/thousand-gpu-cluster/kvcache-aware-prefix-affinity-routing-and-epp-practice)中，平台解决了**“同一个逻辑模型池内部，如何把请求精准导向持有热`Prefix KV Cache`且队列健康的推理副本”**。然而，当企业智算集群迈入规模化运营后，线上往往同时驻留着多种异构模型池——例如毫秒级响应的轻量`7B ~ 14B`池、具备强代码与复杂推演能力的旗舰`72B / MoE`池、支持长思维链的深度思考（`Reasoning`）池、严禁数据出域的内网隐私专用池以及视觉多模态池。
+在上一篇[大模型`KVCache`感知前缀亲和路由](/ai/infra/kvcache-aware-prefix-affinity-routing-and-epp-practice)中，平台解决了**“同一个逻辑模型池内部，如何把请求精准导向持有热`Prefix KV Cache`且队列健康的推理副本”**。然而，当企业智算集群迈入规模化运营后，线上往往同时驻留着多种异构模型池——例如毫秒级响应的轻量`7B ~ 14B`池、具备强代码与复杂推演能力的旗舰`72B / MoE`池、支持长思维链的深度思考（`Reasoning`）池、严禁数据出域的内网隐私专用池以及视觉多模态池。
 
 此时，比“在单个池内选哪台`Pod`”更上游的架构矛盾凸显出来：**面对一条刚进入平台的业务请求，究竟应该把它交给哪一个模型池，又该在调用前后挂载哪些合规与增强能力**？如果缺少一层统一的混合模型语义路由中枢，生产系统很快会陷入四类困局：
 
@@ -186,7 +186,7 @@ sequenceDiagram
 
 #### 与企业级`AI`网关的串联顺序及`PII`单次扫描去重
 
-回顾前文[企业级`AI`网关鉴权与计量](/ai/thousand-gpu-cluster/enterprise-ai-gateway-streaming-billing-quota-and-canary-practice)与[企业级`AI`网关流量控制与容错](/ai/thousand-gpu-cluster/enterprise-ai-gateway-traffic-control-resilience-and-isolation)，网关层使用[`Envoy AI Gateway`](https://github.com/theagentrouter/agent-router)承载鉴权、流控容错、两阶段`Token`对账以及入向`PII`脱敏。若在其旁路叠加`vLLM Semantic Router`，需明确两项契约：
+回顾前文[企业级`AI`网关鉴权与计量](/ai/infra/enterprise-ai-gateway-streaming-billing-quota-and-canary-practice)与[企业级`AI`网关流量控制与容错](/ai/infra/enterprise-ai-gateway-traffic-control-resilience-and-isolation)，网关层使用[`Envoy AI Gateway`](https://github.com/theagentrouter/agent-router)承载鉴权、流控容错、两阶段`Token`对账以及入向`PII`脱敏。若在其旁路叠加`vLLM Semantic Router`，需明确两项契约：
 - **协议头统一映射**：`vLLM Semantic Router`默认写出内部路由头`x-selected-model`（同时改写请求体`model`字段），而`Envoy AI Gateway`通常通过`x-ai-eg-model`匹配声明式`AIGatewayRoute`规则；两者串联时，要么由网关`HTTPRoute`直接匹配`x-selected-model`指向目标`InferencePool`，要么在`ExtProc`过滤链中将`Semantic Router`置于`AI Gateway`模型路由匹配之前、自动把选模结果同步写入`x-ai-eg-model`并触发重算，保证租户级模型白名单、分模型单价计费与限流配额均按**真实落点模型**精准执行。
 - **`PII`检测“一次扫描、标签透传”防重复开销**：切忌在入口网关跑一遍`NER`脱敏、到了语义路由再跑一遍`ModernBERT PII`分类！平台约定由前置检测环节统一执行一次分层`PII`识别，并将风险等级写入内部可信请求头（如`x-platform-pii-level: secret | business_pii | none`，严禁客户端伪造，入口强制剥离覆盖）：
   - 语义路由层直接消费该安全标签作为`metadata`硬约束，命中`secret`或`business_pii`且策略禁止外发时，直接锁死机房内网私有推理池；
@@ -224,8 +224,8 @@ sequenceDiagram
 
 1. **上线前零成本路由预演（`route preview`）**：新策略提交`CI`前，通过`vllm-sr route preview`在管理面模拟执行`Signal → Decision → Algorithm`匹配，不调用真实推理池即可核验规则命中与优先级是否符合预期；
 2. **单次请求白盒调试头**：排查疑难路由时，在请求中附带`x-vsr-debug: true`，响应头即刻返回`x-vsr-selected-decision`与`x-vsr-selected-model`，让研发一眼定位“为什么这条请求走了轻量池还是旗舰池”；
-3. **影子流量分发与轨迹回放（`shadow_dispatch / router_replay`）**：调整复杂度阈值（例如将`0.72`调至`0.65`）前，先抽取`5%`线上流量执行影子评估并结合[模型业务评测与安全红队实战](/ai/thousand-gpu-cluster/model-business-evaluation-blind-testing-llm-judge-and-red-teaming)的私域黄金测试集核对准确率波动，确认无质量回退再正式推全；
-4. **联动`FinOps`核算真实降本账单**：将路由分布指标（轻量池占比、旗舰池占比、按需思考触发率）汇总至下一节[共享推理`Token`成本穿透归因](/ai/thousand-gpu-cluster/inference-token-cost-attribution-idle-allocation-and-finops-governance)，直接以“单百万等效`Token`真实硬件成本”与端到端`P95 TTFT`量化策略升级的真实投资回报率。
+3. **影子流量分发与轨迹回放（`shadow_dispatch / router_replay`）**：调整复杂度阈值（例如将`0.72`调至`0.65`）前，先抽取`5%`线上流量执行影子评估并结合[模型业务评测与安全红队实战](/ai/infra/model-business-evaluation-blind-testing-llm-judge-and-red-teaming)的私域黄金测试集核对准确率波动，确认无质量回退再正式推全；
+4. **联动`FinOps`核算真实降本账单**：将路由分布指标（轻量池占比、旗舰池占比、按需思考触发率）汇总至下一节[共享推理`Token`成本穿透归因](/ai/infra/inference-token-cost-attribution-idle-allocation-and-finops-governance)，直接以“单百万等效`Token`真实硬件成本”与端到端`P95 TTFT`量化策略升级的真实投资回报率。
 
 ## Ubuntu 26.04实战配置与参考代码
 
@@ -515,7 +515,7 @@ func (g *EscalationGuard) selectCompliantFallback(needIntranet bool, tokens int)
 2. **打通`Envoy ExtProc`控数解耦与全链路跨层协同**：明确`x-selected-model`改写与`ClearRouteCache`机制、严守出向`STREAMED`零缓冲透传；通过入口网关单次`PII`扫描与安全标签透传消除重复开销，并借助多轮“只升不降”升级粘滞守护上一篇建成的`Prefix KV Cache`命中率不被跨模型震荡撕裂。
 3. **以预算控制与回放评测闭环取代黑盒拍脑袋**：采用固定窗口截断控制分类器毫秒级`CPU`开销、落盘合规`Fail-Open`兜底，并以`route preview`、调试响应头、影子流量与私域盲测持续校准路由阈值。
 
-至此，推理服务与`AI`网关平台的主干核心专章已经全部贯通——从“统一入口鉴权对账 → 混合模型语义分级选模 → 集群内`KVCache`感知前缀选点 → 无状态本地`NVMe`部署与多机`PD`分离 → 复合弹性与假死自愈”形成了完整生产闭环。如果业务还面临**高峰溢出至外部商业公有云的双向`PII`脱敏、面向公众`C`端流式违规截断，或希望把线上真实`Badcase`回流反哺模型微调与盲测**，可按需继续选读收官选修篇[AI网关合规护栏与数据飞轮](/ai/thousand-gpu-cluster/ai-gateway-pii-guardrails-streaming-moderation-and-badcase-flywheel)；若当前仅需核心推理与网关底座，也可直接进入横向贯穿训推全栈的经营中枢——[智算`FinOps`成本与效能运营平台建设](/ai/thousand-gpu-cluster/ai-platform-engineering/ai-finops-and-cost-governance)，把底层硬件折旧、多池卡时、冷热存储与网关流式及缓存`Token`明细穿透对账，算清每一笔单百万`Token`的真实硬件成本。
+至此，推理服务与`AI`网关平台的主干核心专章已经全部贯通——从“统一入口鉴权对账 → 混合模型语义分级选模 → 集群内`KVCache`感知前缀选点 → 无状态本地`NVMe`部署与多机`PD`分离 → 复合弹性与假死自愈”形成了完整生产闭环。如果业务还面临**高峰溢出至外部商业公有云的双向`PII`脱敏、面向公众`C`端流式违规截断，或希望把线上真实`Badcase`回流反哺模型微调与盲测**，可按需继续选读收官选修篇[AI网关合规护栏与数据飞轮](/ai/infra/ai-gateway-pii-guardrails-streaming-moderation-and-badcase-flywheel)；若当前仅需核心推理与网关底座，也可直接进入横向贯穿训推全栈的经营中枢——[智算`FinOps`成本与效能运营平台建设](/ai/infra/ai-platform-engineering/ai-finops-and-cost-governance)，把底层硬件折旧、多池卡时、冷热存储与网关流式及缓存`Token`明细穿透对账，算清每一笔单百万`Token`的真实硬件成本。
 
 ## 参考资料
 

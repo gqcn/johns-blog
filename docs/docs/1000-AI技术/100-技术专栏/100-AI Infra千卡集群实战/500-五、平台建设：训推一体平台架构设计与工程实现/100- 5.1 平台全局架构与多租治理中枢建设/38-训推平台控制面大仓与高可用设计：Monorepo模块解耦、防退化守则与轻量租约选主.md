@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/enterprise-ai-platform-global-architecture-and-monorepo"
+slug: "/ai/infra/enterprise-ai-platform-global-architecture-and-monorepo"
 title: "38 | 训推平台控制面大仓与高可用设计：Monorepo模块解耦、防退化守则与轻量租约选主"
 hide_title: true
 keywords:

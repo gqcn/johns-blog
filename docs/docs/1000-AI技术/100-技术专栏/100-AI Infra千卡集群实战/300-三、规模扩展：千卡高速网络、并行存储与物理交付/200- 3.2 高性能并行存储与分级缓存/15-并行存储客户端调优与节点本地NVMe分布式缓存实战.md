@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/parallel-storage-client-tuning-gds-and-nvme-cache-practice"
+slug: "/ai/infra/parallel-storage-client-tuning-gds-and-nvme-cache-practice"
 title: "15 | 并行存储客户端调优与节点本地NVMe分布式缓存实战"
 hide_title: true
 keywords:
@@ -144,7 +144,7 @@ ip route get 10.210.10.100     # 确认去往存储集群 VIP 的路由出口严
 ping -I stor0 -M do -s 8972 -c 3 10.210.10.100
 ```
 
-> **注意**：若高速存储网同样采用`RoCEv2`无损以太网协议，请同步将[上一节无损`QoS`脚本](/ai/thousand-gpu-cluster/rdma-software-configuration-qos-and-subnet-ops-practice)覆盖至`stor0`网卡（与存储交换机对齐`PFC`及`ECN`队列），严防百台节点并发落盘`Checkpoint`触发`Incast`丢包。
+> **注意**：若高速存储网同样采用`RoCEv2`无损以太网协议，请同步将[上一节无损`QoS`脚本](/ai/infra/rdma-software-configuration-qos-and-subnet-ops-practice)覆盖至`stor0`网卡（与存储交换机对齐`PFC`及`ECN`队列），严防百台节点并发落盘`Checkpoint`触发`Incast`丢包。
 
 ### 商业全栈代表：XSKY MeshFS客户端挂载与Tier-0接入
 
@@ -229,7 +229,7 @@ lfs getstripe -d /mnt/lustre/workspaces
 
 ### 安装nvidia-gds并配置cufile.json严防静默回退
 
-在已完成[GPU裸机驱动基线](/ai/thousand-gpu-cluster/gpu-baremetal-baseline-and-container-cdi-practice)与`DOCA-OFED`安装的`Ubuntu 26.04 LTS`节点上，安装官方`nvidia-gds`套件并加载`nvidia_fs`内核模块。最关键的一步是编辑`/etc/cufile.json`：**在验收压测阶段将`allow_compat_mode`设为`false`（一旦零拷贝链路不通直接报错，绝不允许静默借用`CPU`内存蒙混过关），并将存储专网`stor0`的本机`IP`填入`rdma_dev_addr_list`**：
+在已完成[GPU裸机驱动基线](/ai/infra/gpu-baremetal-baseline-and-container-cdi-practice)与`DOCA-OFED`安装的`Ubuntu 26.04 LTS`节点上，安装官方`nvidia-gds`套件并加载`nvidia_fs`内核模块。最关键的一步是编辑`/etc/cufile.json`：**在验收压测阶段将`allow_compat_mode`设为`false`（一旦零拷贝链路不通直接报错，绝不允许静默借用`CPU`内存蒙混过关），并将存储专网`stor0`的本机`IP`填入`rdma_dev_addr_list`**：
 
 ```bash
 # 1. 安装 NVIDIA GPUDirect Storage 软件包并加载 nvidia-fs 内核桥接驱动

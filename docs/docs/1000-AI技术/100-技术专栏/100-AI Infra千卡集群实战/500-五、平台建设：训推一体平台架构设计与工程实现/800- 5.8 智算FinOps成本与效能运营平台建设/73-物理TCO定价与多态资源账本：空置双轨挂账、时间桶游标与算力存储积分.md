@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting"
+slug: "/ai/infra/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting"
 title: "73 | 物理TCO定价与多态资源账本：空置双轨挂账、时间桶游标与算力存储积分"
 hide_title: true
 keywords:
@@ -59,7 +59,7 @@ last_update:
 | **液冷机房`PUE`电费与维保（`OpEx`）** | `11.5 × 1.15 × 0.72 + 3.50` | `13.02`元/小时 | **`1.63`元/卡时** | `16.5%` |
 | **资源池标准卡时基准价（`P_base`）** | `(66.09 + 13.02) / 8` | **`79.11`元/小时** | **`9.89`元/卡时** | `100.0%` |
 
-对于通过跨边界反向隧道混合纳管的异地租赁算力池或公有云包年包月/按量节点池（见[双通道多集群纳管底座](/ai/thousand-gpu-cluster/dual-channel-multi-cluster-management-and-reverse-tunnel-router)），无需重算电费公式，直接从`CMDB`合同台账导入折后合同小时单价作为该资源池的`P_base`即可并入同一套费率体系。
+对于通过跨边界反向隧道混合纳管的异地租赁算力池或公有云包年包月/按量节点池（见[双通道多集群纳管底座](/ai/infra/dual-channel-multi-cluster-management-and-reverse-tunnel-router)），无需重算电费公式，直接从`CMDB`合同台账导入折后合同小时单价作为该资源池的`P_base`即可并入同一套费率体系。
 
 ### 空置算力损耗与公共底座双轨挂账
 
@@ -141,7 +141,7 @@ sequenceDiagram
 为了彻底堵住“月底快照前临时删文件逃单”的漏洞，同时避免跨团队共享基座模型被重复收费，存储账本同步纳入同一套`5`分钟时间桶积分管线：
 
 - **独占预留与去重实占分类口径**：对在`XSKY MeshFS`高性能全闪网盘上配置了硬预留独占目录配额的工作空间，按`max(实际占用字节, 独占预留字节)`核算（独占预留意味着底层存储池已为其锁死容量）；对按需共享增长的`XSKY XEOS`对象存储制品与非预留共享目录，则按统一资产平台回报的`CAS`块去重后实际归属字节核算；
-- **公共基座模型零拷贝免重复计费**：平台统一入库并标记为全局公开（`PUBLIC`）的开源基座模型（如`DeepSeek-V3 / Qwen-72B`官方基座），即使通过只读影子`PVC`或硬链接投影给二十个业务工作空间零拷贝挂载（见[资产平台底层存储编排](/ai/thousand-gpu-cluster/unified-asset-registry-csi-multipart-upload-and-image-commit)），其底层物理存储也仅记入`__platform_public_assets__`公共资产科目一次，绝不向二十个引用团队重复收取二十份存储费；
+- **公共基座模型零拷贝免重复计费**：平台统一入库并标记为全局公开（`PUBLIC`）的开源基座模型（如`DeepSeek-V3 / Qwen-72B`官方基座），即使通过只读影子`PVC`或硬链接投影给二十个业务工作空间零拷贝挂载（见[资产平台底层存储编排](/ai/infra/unified-asset-registry-csi-multipart-upload-and-image-commit)），其底层物理存储也仅记入`__platform_public_assets__`公共资产科目一次，绝不向二十个引用团队重复收取二十份存储费；
 - **`TiB-月`时间积分公式**：设某工作空间在当前`5`分钟时间桶（时长`delta_h = 5 / 60`小时）内的计费容量为`S_bytes`，当前自然月总小时数为`H_month`（如`30`天月份为`720`小时，`31`天月份为`744`小时），对应存储层级月单价为`P_tib_month`（元/`TiB-月`），则本桶应计存储费用为：
   ```text
   C_storage(B) = (S_bytes / 1024^4) * (delta_h / H_month) * P_tib_month
@@ -581,7 +581,7 @@ platform-cli finops ledger-verify \
 2. **`5`分钟对齐时间桶与安全游标状态机**：预留`2`分钟安全缓冲逐桶推进并结合联合唯一键幂等覆写，彻底化解超长训练跨自然月结转、短命弹性容器漏采与控制面滚动发版丢账难题。
 3. **多态算力与冷热存储精细积分**：在同一时间桶内完成保底、跨队列借用、`MIG / HAMi vGPU`木桶短板与潮汐折扣折算，同步对`MeshFS`热盘与`XEOS`冷存执行容量时间积分并豁免公共`CAS`基座重复计费。
 
-当专有训练、开发与存储底账以及共享推理池的每桶硬件总成本`C_pool(W)`全部精确落库后，下一篇[共享推理Token成本穿透归因：双轨空载剥离、PD分离与混合路由分账](/ai/thousand-gpu-cluster/inference-token-cost-attribution-idle-allocation-and-finops-governance)将进入`L2`业务穿透层，破解多部门共用推理池的低谷天价单价悖论与异构推理分账难题。
+当专有训练、开发与存储底账以及共享推理池的每桶硬件总成本`C_pool(W)`全部精确落库后，下一篇[共享推理Token成本穿透归因：双轨空载剥离、PD分离与混合路由分账](/ai/infra/inference-token-cost-attribution-idle-allocation-and-finops-governance)将进入`L2`业务穿透层，破解多部门共用推理池的低谷天价单价悖论与异构推理分账难题。
 
 ## 参考资料
 

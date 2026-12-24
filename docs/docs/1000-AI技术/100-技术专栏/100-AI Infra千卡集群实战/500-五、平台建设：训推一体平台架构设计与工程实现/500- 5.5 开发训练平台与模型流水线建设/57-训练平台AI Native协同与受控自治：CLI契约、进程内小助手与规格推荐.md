@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/training-ai-native-cli-agent-assistant-and-rightsizing"
+slug: "/ai/infra/training-ai-native-cli-agent-assistant-and-rightsizing"
 title: "57 | 训练平台AI Native协同与受控自治：CLI契约、进程内小助手与规格推荐"
 hide_title: true
 keywords:
@@ -53,7 +53,7 @@ last_update:
 
 ![平台CLI标准流stdout与stderr双流隔离契约、0至8分层语义退出码决策矩阵及Agent Skill三步提单护栏流程](<assets/训练平台AI Native协同与受控自治：CLI契约、进程内小助手与规格推荐/image-1.webp>)
 
-在[开发训练架构设计与队列治理](/ai/thousand-gpu-cluster/training-architecture-selection-and-queue-governance)中，我们已经确立了“黑屏`CLI`为主、白屏`Web`为辅”的交互分工，并落地了面向算法工程师日常研发的`platform-cli`基础命令树、声明式提单与上下文免密继承体系。当进一步将终端`Coding Agent`与自动化脚本深度纳入训练工作流时，还需在此基础上把`platform-cli`从“人类顺手的命令行工具”升级为**严格面向机器契约设计的确定性操作面**。
+在[开发训练架构设计与队列治理](/ai/infra/training-architecture-selection-and-queue-governance)中，我们已经确立了“黑屏`CLI`为主、白屏`Web`为辅”的交互分工，并落地了面向算法工程师日常研发的`platform-cli`基础命令树、声明式提单与上下文免密继承体系。当进一步将终端`Coding Agent`与自动化脚本深度纳入训练工作流时，还需在此基础上把`platform-cli`从“人类顺手的命令行工具”升级为**严格面向机器契约设计的确定性操作面**。
 
 ### 标准流双流隔离与语义退出码设计
 
@@ -161,9 +161,9 @@ flowchart TB
 
 ### 基于历史作业画像的规格优化推荐
 
-提交前的`5D`静态公式预检解决的是“别在起步就`OOM`或跨机`TP`错配”，[训练运行期资源治理与止损](/ai/thousand-gpu-cluster/training-runtime-resource-governance-and-stop-loss)解决的是“当次作业运行期出现僵死、申多用少或训崩时的实时止损”，而跨多轮迭代后仍存在一类温和却持久的隐性浪费——**“单次能顺利跑通，但长期大马拉小车”**。
+提交前的`5D`静态公式预检解决的是“别在起步就`OOM`或跨机`TP`错配”，[训练运行期资源治理与止损](/ai/infra/training-runtime-resource-governance-and-stop-loss)解决的是“当次作业运行期出现僵死、申多用少或训崩时的实时止损”，而跨多轮迭代后仍存在一类温和却持久的隐性浪费——**“单次能顺利跑通，但长期大马拉小车”**。
 
-因此，本节聚焦**跨次迭代的事后历史画像优化**：开发训练域通过单向只读接口消费[物理TCO定价与多态资源账本](/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting)按`5`分钟时间桶沉淀的历史运行账本（涵盖各作业峰值显存占比、卡均`SM`活跃度、`< 10%`空转卡时占比与`10% ~ 30%`低利用卡时占比），按同模板、同模型量级聚合最近多次成功运行的历史样本，在研发再次克隆提单、打开`CLI`预检或接收周度效能报告时，主动输出三类可执行规格优化建议：
+因此，本节聚焦**跨次迭代的事后历史画像优化**：开发训练域通过单向只读接口消费[物理TCO定价与多态资源账本](/ai/infra/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting)按`5`分钟时间桶沉淀的历史运行账本（涵盖各作业峰值显存占比、卡均`SM`活跃度、`< 10%`空转卡时占比与`10% ~ 30%`低利用卡时占比），按同模板、同模型量级聚合最近多次成功运行的历史样本，在研发再次克隆提单、打开`CLI`预检或接收周度效能报告时，主动输出三类可执行规格优化建议：
 
 | 历史画像识别特征 | 常见根因判断 | 平台主动输出的规格与调优建议 |
 | :---: | :--- | :--- |
@@ -410,7 +410,7 @@ func RecommendRightSizing(history []JobRuntimeProfile, minStableMinutes float64)
 2. **以进程内协程小助手与`Plan-Confirm-Apply`守住受控自治红线**：利用大仓进程内只读工具集、多模态报错截图理解与版本化研发知识中心放大排障效率；所有高危写操作通过绑定`UID`、参数`SHA-256`摘要与短周期单次消费锁的确认门禁放行，彻底隔绝幻觉误写与越权风险。
 3. **以历史运行画像和三端漏斗驱动平台持续进化**：单向消费`FinOps`沉淀的稳定运行画像精准识别“申多用少”、“双低冗余”与“`I/O`受限”三类场景并克制给出规格优化建议，同时借助`Web / CLI / AI`小助手三端到达与确认转化漏斗，让每一次版本迭代都建立在真实业务反馈之上。
 
-至此，覆盖架构队列、交互工作台、同步预训练微调、强化学习异构后训练、作业排障取证、智能实验管理、运行期资源止损治理、端到端模型生产流水线以及`AI Native`协同受控自治的开发训练全链路均已完备。接下来，我们将跨过训练域边界，进入严守质量与安全红线的下游独立裁判——[模型评测与安全准入平台建设](/ai/thousand-gpu-cluster/ai-platform-engineering/model-evaluation-and-safety-platform)。
+至此，覆盖架构队列、交互工作台、同步预训练微调、强化学习异构后训练、作业排障取证、智能实验管理、运行期资源止损治理、端到端模型生产流水线以及`AI Native`协同受控自治的开发训练全链路均已完备。接下来，我们将跨过训练域边界，进入严守质量与安全红线的下游独立裁判——[模型评测与安全准入平台建设](/ai/infra/ai-platform-engineering/model-evaluation-and-safety-platform)。
 
 ## 参考资料
 

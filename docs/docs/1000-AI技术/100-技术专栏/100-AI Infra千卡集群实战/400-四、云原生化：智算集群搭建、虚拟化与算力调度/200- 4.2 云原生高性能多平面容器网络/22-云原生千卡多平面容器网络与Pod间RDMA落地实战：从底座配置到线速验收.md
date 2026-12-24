@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/pod-rdma-zero-loss-communication-ib-and-roce-practice"
+slug: "/ai/infra/pod-rdma-zero-loss-communication-ib-and-roce-practice"
 title: "22 | 云原生千卡多平面容器网络与Pod间RDMA落地实战：从底座配置到线速验收"
 hide_title: true
 keywords:
@@ -216,7 +216,7 @@ kubectl get nodes | head -n 10
 
 ### 轻量分支：直用共享设备插件的两种Pod接入配置
 
-如果集群采用**免`Multus`轻量共享设备插件方案**，我们在前序[Network Operator实战](/ai/thousand-gpu-cluster/nfd-gpu-operator-and-network-operator-practice)中通过`nic-cluster-policy`部署的`rdmaSharedDevicePlugin`已经将`rail0 ~ rail7`注册为`rdma/rdma_shared_device_a`资源（容量`63`），**集群侧无需再装任何额外网络组件**！只需先执行一行命令确认资源在位，即可直接按所选玩法投递作业`Pod`：
+如果集群采用**免`Multus`轻量共享设备插件方案**，我们在前序[Network Operator实战](/ai/infra/nfd-gpu-operator-and-network-operator-practice)中通过`nic-cluster-policy`部署的`rdmaSharedDevicePlugin`已经将`rail0 ~ rail7`注册为`rdma/rdma_shared_device_a`资源（容量`63`），**集群侧无需再装任何额外网络组件**！只需先执行一行命令确认资源在位，即可直接按所选玩法投递作业`Pod`：
 
 ```bash
 # 确认节点已正常上报 8 张 GPU 与 rdma/rdma_shared_device_a 共享字符设备配额

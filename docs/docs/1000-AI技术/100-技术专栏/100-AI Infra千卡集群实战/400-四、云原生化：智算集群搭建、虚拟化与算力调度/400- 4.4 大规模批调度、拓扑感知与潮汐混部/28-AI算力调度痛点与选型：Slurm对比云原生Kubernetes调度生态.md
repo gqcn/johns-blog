@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/ai-scheduling-pain-points-and-slurm-vs-k8s"
+slug: "/ai/infra/ai-scheduling-pain-points-and-slurm-vs-k8s"
 title: "28 | AI算力调度痛点与选型：Slurm对比云原生Kubernetes调度生态"
 hide_title: true
 keywords:

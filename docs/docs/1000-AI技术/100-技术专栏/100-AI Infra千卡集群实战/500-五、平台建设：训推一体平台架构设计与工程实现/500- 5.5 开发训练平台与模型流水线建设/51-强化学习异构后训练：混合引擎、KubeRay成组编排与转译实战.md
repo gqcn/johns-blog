@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/rlhf-post-training-kuberay-hybrid-engine-and-verifier"
+slug: "/ai/infra/rlhf-post-training-kuberay-hybrid-engine-and-verifier"
 title: "51 | 强化学习异构后训练：混合引擎、KubeRay成组编排与转译实战"
 hide_title: true
 keywords:
@@ -311,7 +311,7 @@ spec:
 
 从工程落地取舍来看，**并没有必须二选一的绝对答案**：
 - 如果集群尚未部署`KubeRay`、业务形态聚焦于固定节点数的离线批式`verl`训练且希望把全部训练执行面严格收敛到单一`VolcanoJob`，直接采用**方案二**（以上方`YAML`骨架为基础接入控制面公共基线）即可稳定投产；
-- 而在本专栏整体平台架构中，前文[大规模语料清洗与合成蒸馏](/ai/thousand-gpu-cluster/distributed-corpus-curation-and-synthetic-distillation-kuberay-data-juicer)已经引入了`KubeRay`底座，后训练直接复用既能摊薄组件维护成本，又免去了在控制面反复打磨`Shell`探活与异常状态机胶水的负担，同时与`verl`、`OpenRLHF`上游社区清单无缝对齐，**整体落地阻力更低、演进路径更平滑**。
+- 而在本专栏整体平台架构中，前文[大规模语料清洗与合成蒸馏](/ai/infra/distributed-corpus-curation-and-synthetic-distillation-kuberay-data-juicer)已经引入了`KubeRay`底座，后训练直接复用既能摊薄组件维护成本，又免去了在控制面反复打磨`Shell`探活与异常状态机胶水的负担，同时与`verl`、`OpenRLHF`上游社区清单无缝对齐，**整体落地阻力更低、演进路径更平滑**。
 - 因此，后文的专属护栏示例、`Go`转译器参考实现及`Ubuntu 26.04`实战均以**方案三（`KubeRay RayJob + Volcano`成组集成）**为主线展开，采用方案二的团队同样可复用下文全部安全基线与成组护栏。
 
 ### 强化学习异构后训练的三项专属编排护栏
@@ -374,7 +374,7 @@ flowchart TB
 ```
 
 :::info 从“能启动不死锁”到“跑得稳炸不穿”的衔接说明
-上述成组编排与三条红线解决的是强化学习作业**“怎么拉起来、不死锁、用完自动还卡”**的编排调度难题。作业真正进入多轮迭代后，还会迎面撞上**百`GB`权重在线热同步（`vLLM Sleep Mode`与跨池`NCCL`直推）**、**长思维链采样拖尾治理**以及**外置无网`Verifier`安全判题沙箱**三道运行期深水区高墙——后文`Go`转译器与`YAML`清单中预埋的`free_cache_engine=True`、大容量`/dev/shm`、分离池`RDMA`判定及`PLATFORM_VERIFIER_ENDPOINT`注入，正是为承接这三项能力留好的平台接口，其底层机理、平台治理职责与安全隔离实操将在下一篇[强化学习后训练运行期治理：权重热同步、长尾削峰与外置Verifier沙箱](/ai/thousand-gpu-cluster/rlhf-runtime-weight-sync-straggler-and-verifier-sandbox)中专门拆解。
+上述成组编排与三条红线解决的是强化学习作业**“怎么拉起来、不死锁、用完自动还卡”**的编排调度难题。作业真正进入多轮迭代后，还会迎面撞上**百`GB`权重在线热同步（`vLLM Sleep Mode`与跨池`NCCL`直推）**、**长思维链采样拖尾治理**以及**外置无网`Verifier`安全判题沙箱**三道运行期深水区高墙——后文`Go`转译器与`YAML`清单中预埋的`free_cache_engine=True`、大容量`/dev/shm`、分离池`RDMA`判定及`PLATFORM_VERIFIER_ENDPOINT`注入，正是为承接这三项能力留好的平台接口，其底层机理、平台治理职责与安全隔离实操将在下一篇[强化学习后训练运行期治理：权重热同步、长尾削峰与外置Verifier沙箱](/ai/infra/rlhf-runtime-weight-sync-straggler-and-verifier-sandbox)中专门拆解。
 :::
 
 ## 强化学习规格校验与RayJob转译代码
@@ -726,7 +726,7 @@ kubectl get rayjob,raycluster,podgroup -n ws-llm
 2. **按运维复杂度与生态复用权衡`Ray`编排路线**：仅靠纯`VolcanoJob`多`Task`加`svc / env`与`TaskCompleted`策略即可零新增`Operator`运行固定节点批式`verl`作业；在已有`KubeRay`底座或需要多异构`WorkerGroup`与弹性扩缩时，采用`KubeRay RayJob + Volcano`成组集成能大幅降低状态机胶水与运维成本。
 3. **严守强化学习三大成组编排护栏**：无论采用哪条底层编排路线，均须在控制面硬性锁死`Head`纯`CPU`（`0-GPU`）、全角色绑定单一`Volcano PodGroup`原子成组放行，以及作业完结后自动销毁临时集群退还卡时三条红线。
 
-通过成组调度与转译护栏把多机`GRPO / RLVR`作业稳妥拉起来，只是走完了“能启动、不死锁”的第一步。作业真正进入连续多步迭代后，立刻会撞上百`GB`权重每步热同步、`Long-CoT`长尾拖空算力以及不可信代码判题击穿集群防线三道运行期高墙——下一篇我们将深入[强化学习后训练运行期治理：权重热同步、长尾削峰与外置Verifier沙箱](/ai/thousand-gpu-cluster/rlhf-runtime-weight-sync-straggler-and-verifier-sandbox)，拆解底层机理并落地平台侧限流熔断代码与无网隔离清单。
+通过成组调度与转译护栏把多机`GRPO / RLVR`作业稳妥拉起来，只是走完了“能启动、不死锁”的第一步。作业真正进入连续多步迭代后，立刻会撞上百`GB`权重每步热同步、`Long-CoT`长尾拖空算力以及不可信代码判题击穿集群防线三道运行期高墙——下一篇我们将深入[强化学习后训练运行期治理：权重热同步、长尾削峰与外置Verifier沙箱](/ai/infra/rlhf-runtime-weight-sync-straggler-and-verifier-sandbox)，拆解底层机理并落地平台侧限流熔断代码与无网隔离清单。
 
 ## 参考资料
 

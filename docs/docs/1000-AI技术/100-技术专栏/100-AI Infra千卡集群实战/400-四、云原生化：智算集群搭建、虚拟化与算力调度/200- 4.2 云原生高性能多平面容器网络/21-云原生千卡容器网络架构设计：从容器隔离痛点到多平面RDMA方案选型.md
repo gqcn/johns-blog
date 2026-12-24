@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/cni-selection-and-multus-dual-plane-architecture"
+slug: "/ai/infra/cni-selection-and-multus-dual-plane-architecture"
 title: "21 | 云原生千卡容器网络架构设计：从容器隔离痛点到多平面RDMA方案选型"
 hide_title: true
 keywords:
@@ -343,7 +343,7 @@ flowchart TD
 2. **严守控制与算力双平面物理分离**：选用`Cilium eBPF`（或`Calico BGP`）锁死在带内`bond0`上专职管好`eth0`控制面与唯一默认路由；算力面绝不混跑日常管控流量，并确保底座配置兼容后续多网卡扩展。
 3. **按隔离与共享诉求选准`RDMA`接入阶梯**：单租整机独占池可用轻量共享设备插件配`hostNetwork: true`极简落地；企业级训推一体与多租户集群则应构建`Multus + NV-IPAM`（预分块无锁发号并规划`/21 ~ /20`充裕八轨子网）标准骨架，按需搭配`Macvlan / IPoIB`共享、`SR-IOV`硬件硬切分或`Host-Device`整卡直通，并严格区分`RoCEv2`动态`GID`与`InfiniBand IPoIB / PKey`的协议边界。
 
-把整套架构蓝图与选型逻辑彻底吃透后，下一篇[云原生千卡多平面容器网络与Pod间RDMA落地实战](/ai/thousand-gpu-cluster/pod-rdma-zero-loss-communication-ib-and-roce-practice)将直接进入`Ubuntu 26.04 LTS`实操现场，按工程施工顺序手把手带你完成运行时锁页解禁、`Cilium`锁口安装、两套`RDMA`方案配置下发以及跨机`Pod`四步防退化线速验收。
+把整套架构蓝图与选型逻辑彻底吃透后，下一篇[云原生千卡多平面容器网络与Pod间RDMA落地实战](/ai/infra/pod-rdma-zero-loss-communication-ib-and-roce-practice)将直接进入`Ubuntu 26.04 LTS`实操现场，按工程施工顺序手把手带你完成运行时锁页解禁、`Cilium`锁口安装、两套`RDMA`方案配置下发以及跨机`Pod`四步防退化线速验收。
 
 ## 参考资料
 

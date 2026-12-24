@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/cuda-mps-architecture-and-sharing-practice"
+slug: "/ai/infra/cuda-mps-architecture-and-sharing-practice"
 title: "24 | CUDA MPS原理与切卡实践：Volta+空间并发、故障边界与并发推理落地"
 hide_title: true
 keywords:

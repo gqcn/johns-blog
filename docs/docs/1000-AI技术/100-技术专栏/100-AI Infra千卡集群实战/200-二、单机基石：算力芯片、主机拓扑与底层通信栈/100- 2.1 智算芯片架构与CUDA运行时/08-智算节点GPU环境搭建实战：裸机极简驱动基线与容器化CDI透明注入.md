@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/gpu-baremetal-baseline-and-container-cdi-practice"
+slug: "/ai/infra/gpu-baremetal-baseline-and-container-cdi-practice"
 title: "08 | 智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入"
 hide_title: true
 keywords:
@@ -362,7 +362,7 @@ sudo nvidia-ctk runtime configure --runtime=containerd --cdi.enabled=true
   enable_cdi = true
 ```
 
-同时，如[GPU驱动与CUDA运行时原理解析](/ai/thousand-gpu-cluster/gpu-driver-and-cuda-runtime-principles)所述，主机锁页内存（`Pinned Memory`）与`RDMA / NCCL`通信注册缓冲区强依赖无上限的`RLIMIT_MEMLOCK`。由于`Kubernetes Pod`规范无法像`docker run`那样直接传递`--ulimit memlock=-1:-1`，生产智算节点必须在`systemd`层面为`containerd.service`放开`LimitMEMLOCK=infinity`，让节点上拉起的所有训推容器自动继承无上限的锁页内存配额：
+同时，如[GPU驱动与CUDA运行时原理解析](/ai/infra/gpu-driver-and-cuda-runtime-principles)所述，主机锁页内存（`Pinned Memory`）与`RDMA / NCCL`通信注册缓冲区强依赖无上限的`RLIMIT_MEMLOCK`。由于`Kubernetes Pod`规范无法像`docker run`那样直接传递`--ulimit memlock=-1:-1`，生产智算节点必须在`systemd`层面为`containerd.service`放开`LimitMEMLOCK=infinity`，让节点上拉起的所有训推容器自动继承无上限的锁页内存配额：
 
 ```bash
 # 2. 通过 systemd 独立覆盖配置为 containerd 全局放开 RLIMIT_MEMLOCK，避免直接修改默认 service 文件
@@ -439,7 +439,7 @@ docker run --rm \
 2. **常驻持久化与五信号验收**：上线前务必启用`nvidia-persistenced`消除休眠唤醒卡顿，并围绕`Persistence-M`、`Perf/Pwr`、`Memory-Usage`、`Volatile Uncorr. ECC`与`MIG M.`五个信号位建立自动化入群健康基线。
 3. **声明式CDI注入与双内存红线**：严禁在业务容器镜像内混装显卡驱动，按需选用`-base / -runtime / -devel`官方基础镜像；使用`nvidia-ctk cdi generate`白盒化声明单卡隔离挂载，在`Docker`与`containerd`侧放开`memlock`与`/dev/shm`红线；规模化`Kubernetes`集群可结合底层耦合度与故障半径要求，在“裸机预装驱动 + `GPU Operator`上层托管”与全容器化驱动托管之间按场景权衡选型。
 
-单卡软硬件运行基线全面就绪后，后续我们将正式把视角从单张加速卡扩展到整台八卡服务器，从[八卡服务器内部拓扑详解：SMP/NUMA、PCIe树与NVLink全互联](/ai/thousand-gpu-cluster/eight-gpu-server-internal-topology-numa-pcie-nvswitch)开始，彻底拆穿机箱内部的物理互联与底层通信栈。
+单卡软硬件运行基线全面就绪后，后续我们将正式把视角从单张加速卡扩展到整台八卡服务器，从[八卡服务器内部拓扑详解：SMP/NUMA、PCIe树与NVLink全互联](/ai/infra/eight-gpu-server-internal-topology-numa-pcie-nvswitch)开始，彻底拆穿机箱内部的物理互联与底层通信栈。
 
 ## 参考资料
 

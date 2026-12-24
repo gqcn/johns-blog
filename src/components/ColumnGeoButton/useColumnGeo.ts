@@ -2,7 +2,7 @@ import {useMemo} from 'react';
 import {usePluginData} from '@docusaurus/useGlobalData';
 
 export const SITE_URL = 'https://johng.cn';
-const THOUSAND_GPU_HOME_ID = '/ai/thousand-gpu-cluster-knowledge-graph';
+const THOUSAND_GPU_HOME_ID = '/ai/infra';
 
 export interface ColumnGeoItem {
   id: string;
@@ -196,7 +196,7 @@ export function resolveCardColumnGeo(
   }
 
   // Handle wrapper categories whose landing doc is the first child link
-  // (e.g. `技术专栏` -> `AI Infra千卡集群实战` -> `/ai/thousand-gpu-cluster-knowledge-graph`)
+  // (e.g. `技术专栏` -> `AI Infra千卡集群实战` -> `/ai/infra`)
   let probe:
     | {
         type?: string;

@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/cpu-pinning-static-policy-benchmark-and-pitfalls"
+slug: "/ai/infra/cpu-pinning-static-policy-benchmark-and-pitfalls"
 title: "30 | 单机CPU绑核调度深度实践：Kubelet静态绑核原理、性能实测对比与隐形深坑治理"
 hide_title: true
 keywords:

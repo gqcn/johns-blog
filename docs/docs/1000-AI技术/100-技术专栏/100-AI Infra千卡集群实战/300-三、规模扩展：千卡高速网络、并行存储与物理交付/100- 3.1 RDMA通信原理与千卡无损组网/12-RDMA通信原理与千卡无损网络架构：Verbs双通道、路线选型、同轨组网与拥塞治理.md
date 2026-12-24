@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/rdma-principles-and-lossless-network-architecture"
+slug: "/ai/infra/rdma-principles-and-lossless-network-architecture"
 title: "12 | RDMA通信原理与千卡无损网络架构：Verbs双通道、路线选型、同轨组网与拥塞治理"
 hide_title: true
 keywords:
@@ -106,7 +106,7 @@ flowchart TD
 要让网卡绕开操作系统直接替应用程序收发数据，通信启动前必须先在软件层办妥两件事：
 
 1. **锁页内存注册（`MR, Memory Region`）——给目标内存贴上“禁止挪窝”封条**：
-   在[GPU驱动与CUDA运行时原理解析](/ai/thousand-gpu-cluster/gpu-driver-and-cuda-runtime-principles)中我们讲过，`Linux`平时为了腾挪空间，随时可能把普通内存页偷偷换到别的物理位置甚至交换分区。但`RDMA`网卡绕开了操作系统，只认登记好的真实物理地址——如果在传输途中内存页被系统挪走了，网卡就会直接读错或写崩系统。因此通信开始前，程序必须先把收发缓冲区（或经`DMA-BUF / nvidia-peermem`导出的`GPU`显存）注册为`MR`，把物理页死死钉在原地，并拿到网卡发放的访问钥匙。
+   在[GPU驱动与CUDA运行时原理解析](/ai/infra/gpu-driver-and-cuda-runtime-principles)中我们讲过，`Linux`平时为了腾挪空间，随时可能把普通内存页偷偷换到别的物理位置甚至交换分区。但`RDMA`网卡绕开了操作系统，只认登记好的真实物理地址——如果在传输途中内存页被系统挪走了，网卡就会直接读错或写崩系统。因此通信开始前，程序必须先把收发缓冲区（或经`DMA-BUF / nvidia-peermem`导出的`GPU`显存）注册为`MR`，把物理页死死钉在原地，并拿到网卡发放的访问钥匙。
    > **平台建设启示**：这正是为什么宿主机与业务容器必须将锁页内存配额`ulimit -l`（即`MEMLOCK`）设置为`unlimited`！一旦漏掉这项配置，容器默认只有`64 KB`锁页额度，`NCCL`一初始化注册`MR`就会立刻抛出`Cannot allocate memory (ENOMEM)`崩溃退出。
 
 2. **异步队列对（`QP, Queue Pair`）——丢下运单就走的“成对收发信箱”**：
@@ -204,7 +204,7 @@ flowchart TB
 
 ![千卡四网物理隔离与八轨Rail-Optimized同轨拓扑下的宿主机三条软件规范：带内bond0唯一默认网关、PCIe槽位固名加八独立子网防ARP串扰及NCCL PXN借道NVSwitch机内换乘](<assets/RDMA通信原理与千卡无损网络架构：Verbs双通道、路线选型、同轨组网与拥塞治理/image-4.webp>)
 
-在[千卡智算中心硬件资源谱系全景](/ai/thousand-gpu-cluster/hardware-architecture-spectrum-compute-network-storage-cooling)中，我们已经从机房全局视角认识了千卡物理组网的两大基本设计：一是将**参数计算网、高速存储网、带内业务网、带外管理网**做四网物理隔离，防止存取大文件或拉镜像干扰微秒级梯度同步；二是参数计算网普遍采用**“两层`1:1`等宽胖树 + 八轨同轨接入（`Rail-Optimized`）”**——即把同一单元内所有服务器的`0`号算力网卡统一接进第`0`台接入交换机（`Rail 0`）、`1`号网卡统一接进第`1`台接入交换机（`Rail 1`）……使不同机器上的同号`GPU`跨机通信只需经过一台接入交换机就能一步直达。
+在[千卡智算中心硬件资源谱系全景](/ai/infra/hardware-architecture-spectrum-compute-network-storage-cooling)中，我们已经从机房全局视角认识了千卡物理组网的两大基本设计：一是将**参数计算网、高速存储网、带内业务网、带外管理网**做四网物理隔离，防止存取大文件或拉镜像干扰微秒级梯度同步；二是参数计算网普遍采用**“两层`1:1`等宽胖树 + 八轨同轨接入（`Rail-Optimized`）”**——即把同一单元内所有服务器的`0`号算力网卡统一接进第`0`台接入交换机（`Rail 0`）、`1`号网卡统一接进第`1`台接入交换机（`Rail 1`）……使不同机器上的同号`GPU`跨机通信只需经过一台接入交换机就能一步直达。
 
 ![千卡智算中心同轨参数网物理连线实拍：成束编号的高速光纤经走线架按轨道整齐汇入高密Leaf-Spine交换机柜](<assets/RDMA通信原理与千卡无损网络架构：Verbs双通道、路线选型、同轨组网与拥塞治理/image-7.webp>)
 

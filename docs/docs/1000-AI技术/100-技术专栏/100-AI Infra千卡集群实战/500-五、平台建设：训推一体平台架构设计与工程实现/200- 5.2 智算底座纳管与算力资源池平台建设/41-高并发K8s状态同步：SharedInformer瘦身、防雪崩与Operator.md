@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/high-concurrency-k8s-informer-sync-and-custom-operator-design"
+slug: "/ai/infra/high-concurrency-k8s-informer-sync-and-custom-operator-design"
 title: "41 | 高并发K8s状态同步：SharedInformer瘦身、防雪崩与Operator"
 hide_title: true
 keywords:

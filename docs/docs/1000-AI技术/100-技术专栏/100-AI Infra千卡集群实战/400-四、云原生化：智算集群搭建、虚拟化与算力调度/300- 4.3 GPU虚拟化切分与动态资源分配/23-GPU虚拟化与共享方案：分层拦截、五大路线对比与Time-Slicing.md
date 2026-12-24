@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/gpu-virtualization-and-sharing-overview"
+slug: "/ai/infra/gpu-virtualization-and-sharing-overview"
 title: "23 | GPU虚拟化与共享方案：分层拦截、五大路线对比与Time-Slicing"
 hide_title: true
 keywords:
@@ -124,7 +124,7 @@ last_update:
 
 ### 基于Ubuntu 26.04启用Time-Slicing并验证生效
 
-延续我们在[双Operator自运维实战](/ai/thousand-gpu-cluster/nfd-gpu-operator-and-network-operator-practice)中搭建的`Ubuntu 26.04 LTS`（`Kubernetes v1.35` + `GPU Operator v26.3.0`）集群，在管理节点创建包含默认整卡独占（`default`）与`4`倍时间片轮转（`time-slicing-4x`）的策略字典`gpu-sharing-configs.yaml`：
+延续我们在[双Operator自运维实战](/ai/infra/nfd-gpu-operator-and-network-operator-practice)中搭建的`Ubuntu 26.04 LTS`（`Kubernetes v1.35` + `GPU Operator v26.3.0`）集群，在管理节点创建包含默认整卡独占（`default`）与`4`倍时间片轮转（`time-slicing-4x`）的策略字典`gpu-sharing-configs.yaml`：
 
 ```yaml
 # gpu-sharing-configs.yaml —— 全局默认维持整卡独占，按节点标签动态启用 4 倍 Time-Slicing

@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/llm-inference-engines-continuous-batching-pagedattention-and-quantization"
+slug: "/ai/infra/llm-inference-engines-continuous-batching-pagedattention-and-quantization"
 title: "62 | 大模型推理引擎原理与调优：连续批处理、PagedAttention与主流选型"
 hide_title: true
 keywords:

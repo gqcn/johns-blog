@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/spmd-pretraining-and-sft-kubeflow-trainer-vram-precheck"
+slug: "/ai/infra/spmd-pretraining-and-sft-kubeflow-trainer-vram-precheck"
 title: "50 | 同步预训练与微调：VolcanoJob编排、5D显存预检与统一作业注入"
 hide_title: true
 keywords:
@@ -156,7 +156,7 @@ sequenceDiagram
 为把“排完队占上真卡才试错”的高昂代价彻底拦截在入队之前，大仓控制面将显存核算与拓扑校验**整体左移为提交前准入门禁**，由此引出一套**“硬件画像解耦 + 四维定量建模 + 硬拦软警分级 + 三端同源纯函数”**的提交前预检方案：
 
 1. **用队列拓扑画像（`PoolTopology`）解耦具体硬件型号**：不把某款加速卡规格写死在规则中，而是把任意目标训练队列抽象为四个硬件无关的物理边界——单节点物理卡数（`GPUsPerNode`）、单卡可用显存上限（`VRAMGiB`）、`Scale-Up`全互联域最大卡数（`MaxScaleUpSize`）与是否配备跨机无损`RDMA`参数网（`HasLosslessNet`）。同一套预检规则即可无感适配常规八卡机、多代混部资源池乃至超节点集群。
-2. **构建覆盖显存、拓扑与效率的四维定量模型**：将前序基础篇章推导过的混合精度`16N`显存账本（见[为什么AI演进强依赖底层硬件资源](/ai/thousand-gpu-cluster/why-ai-depends-on-hardware-walls-and-thousand-gpu-cluster)）与[`ZeRO`](https://www.deepspeed.ai/tutorials/zero/) / [`FSDP`](https://docs.pytorch.org/docs/stable/fsdp.html)通信特征（见[NCCL集合通信核心原理解析](/ai/thousand-gpu-cluster/nccl-collective-communication-principles-and-tuning)）转化为确定性计算公式，补全长序列动态激活（结合`CP`、`SP`与激活重计算开关）及运行时碎片余量测算，并围绕**“通信越密越放机内`Scale-Up`、通信越疏越放跨机`Scale-Out`”**的物理规律校验`5D`并行红线与流水线气泡率。
+2. **构建覆盖显存、拓扑与效率的四维定量模型**：将前序基础篇章推导过的混合精度`16N`显存账本（见[为什么AI演进强依赖底层硬件资源](/ai/infra/why-ai-depends-on-hardware-walls-and-thousand-gpu-cluster)）与[`ZeRO`](https://www.deepspeed.ai/tutorials/zero/) / [`FSDP`](https://docs.pytorch.org/docs/stable/fsdp.html)通信特征（见[NCCL集合通信核心原理解析](/ai/infra/nccl-collective-communication-principles-and-tuning)）转化为确定性计算公式，补全长序列动态激活（结合`CP`、`SP`与激活重计算开关）及运行时碎片余量测算，并围绕**“通信越密越放机内`Scale-Up`、通信越疏越放跨机`Scale-Out`”**的物理规律校验`5D`并行红线与流水线气泡率。
 3. **实行“硬拦截守底线 + 软告警引调优”两级准入反馈**：对必然触发`OOM`或严重违背物理拓扑的致命配置（峰值显存超上限、跨机`TP`、无`RDMA`跨机、层数不能整除`PP`）执行**硬拦截**拒绝入队，同时直接给出改法建议（如开启激活重计算、调高`ZeRO`分片或`PP`）；对能够跑通但存在显著吞吐损耗的配置（如`PP`高气泡率、多机全局`ZeRO-3`）输出**软告警**引导调优，在守住算力底线的同时保留实验探索灵活性。
 4. **沉淀为无副作用纯函数子包，实现三端同源复用**：将整套预检逻辑收敛进大仓控制面纯函数子包**`apps/backend/internal/service/training/estimator`**（仅依赖输入规格与队列画像，不访问数据库或集群状态），统一供给**前端提单页实时试算回显**（边调并行参数边看预估显存与告警提示）、**后端提交接口强门禁拦截**（阻断绕过页面直调`API`的问题作业）以及**`platform-cli`本地零算力干跑**（提交前在开发机终端一键自检）三端共用，彻底消除多入口校验口径漂移。
 

@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/inference-token-cost-attribution-idle-allocation-and-finops-governance"
+slug: "/ai/infra/inference-token-cost-attribution-idle-allocation-and-finops-governance"
 title: "74 | 共享推理Token成本穿透归因：双轨空载剥离、PD分离与混合路由分账"
 hide_title: true
 keywords:
@@ -67,7 +67,7 @@ T_eq(W) = sum( N_uncached_in + alpha * N_cached_in + beta * (N_visible_out + N_r
 
 ### 耦合准入额定容量的双轨剥离推导
 
-双轨模型的精妙之处在于无需人为拍脑袋设定分摊阈值，而是直接联动[流式性能压测与容量规划](/ai/thousand-gpu-cluster/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation)在模型准入上线时签发的**单副本窗口认证额定等效`Token`容量`G_rep`**（即满足`TTFT`与`TPOT`双延迟红线下的安全`Goodput`上限），将窗口总硬件成本`C_pool(W)`按实际有效负载率科学拆分为两条正交轨道：
+双轨模型的精妙之处在于无需人为拍脑袋设定分摊阈值，而是直接联动[流式性能压测与容量规划](/ai/infra/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation)在模型准入上线时签发的**单副本窗口认证额定等效`Token`容量`G_rep`**（即满足`TTFT`与`TPOT`双延迟红线下的安全`Goodput`上限），将窗口总硬件成本`C_pool(W)`按实际有效负载率科学拆分为两条正交轨道：
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#475569", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}, "flowchart": {"curve": "basis", "wrappingWidth": 500, "nodeSpacing": 22, "rankSpacing": 46, "padding": 16, "subGraphTitleMargin": {"top": 10, "bottom": 16}}}}%%
@@ -130,7 +130,7 @@ C_idle(W)   = C_pool(W) * (1.0 - u(W))  // 轨道 B：空载热备固定成本�
 
 ![异构推理多形态穿透归因与外采商业API统一账本：覆盖PD分离双池解耦、多LoRA共基座穿透、混合语义路由外采现金归口及反事实净省核算](<assets/共享推理Token成本穿透归因：双轨空载剥离、PD分离与混合路由分账/image-1.webp>)
 
-随着在线推理演进至[多机推理与PD分离编排](/ai/thousand-gpu-cluster/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling)、单基座多`LoRA`热挂载以及[混合模型语义路由](/ai/thousand-gpu-cluster/hybrid-model-semantic-routing-envoy-extproc-practice)（含高峰溢出外采商业大模型`API`），单一模型池分摊必须进一步扩展为支持异构拓扑与混合云通道的统一归因管线。
+随着在线推理演进至[多机推理与PD分离编排](/ai/infra/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling)、单基座多`LoRA`热挂载以及[混合模型语义路由](/ai/infra/hybrid-model-semantic-routing-envoy-extproc-practice)（含高峰溢出外采商业大模型`API`），单一模型池分摊必须进一步扩展为支持异构拓扑与混合云通道的统一归因管线。
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#475569", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}, "flowchart": {"curve": "basis", "wrappingWidth": 480, "nodeSpacing": 20, "rankSpacing": 44, "padding": 16, "subGraphTitleMargin": {"top": 10, "bottom": 16}}}}%%
@@ -163,7 +163,7 @@ flowchart LR
    - 最终将两子池账单相加，使“超长文档阅读理解（重`Prefill`轻`Decode`）”与“长代码生成（轻`Prefill`重`Decode`）”两类业务各自精准承担其真实消耗的异构硬件池成本。
 
 2. **多`LoRA`共享同一基座池穿透分摊**
-   当十余个垂直领域微调模型以动态`LoRA`适配器形态共驻同一组`72B`基座推理副本时（见[无状态模型部署实战](/ai/thousand-gpu-cluster/stateless-model-serving-local-nvme-cas-and-multi-lora)），底层容器归属于平台公共账号。网关在每次`SSE`流结束落库时，强制记录本次请求挂载的`lora_adapter_id`及其注册归属的`team_id / workspace_id`；归因引擎先将池内所有基础调用与全部`LoRA`适配器的等效`Token`汇总求出基座池整体负载率`u(W)`，再按每个`lora_adapter_id`贡献的等效`Token`占比穿透分摊`C_active(W)`。原本需要独占`4`张卡（月耗近`3`万元）的低频业务微调模型，共池复用后每月仅需按实际流量分摊数百元边际卡费。
+   当十余个垂直领域微调模型以动态`LoRA`适配器形态共驻同一组`72B`基座推理副本时（见[无状态模型部署实战](/ai/infra/stateless-model-serving-local-nvme-cas-and-multi-lora)），底层容器归属于平台公共账号。网关在每次`SSE`流结束落库时，强制记录本次请求挂载的`lora_adapter_id`及其注册归属的`team_id / workspace_id`；归因引擎先将池内所有基础调用与全部`LoRA`适配器的等效`Token`汇总求出基座池整体负载率`u(W)`，再按每个`lora_adapter_id`贡献的等效`Token`占比穿透分摊`C_active(W)`。原本需要独占`4`张卡（月耗近`3`万元）的低频业务微调模型，共池复用后每月仅需按实际流量分摊数百元边际卡费。
 
 ### 混合语义路由与外采商业API统一账本
 
@@ -503,7 +503,7 @@ platform-cli finops inference-ledger \
 2. **穿透覆盖`PD`分离异构池与多`LoRA`共享基座**：`Prefill`与`Decode`子池分别按输入等效词与输出词独立双轨归因；多`LoRA`共享基座按`lora_adapter_id`穿透回所属工作空间，大幅降低长尾垂直微调模型的上线门槛。
 3. **对齐`FOCUS`统合外采商业`API`并量化路由节省**：将自建卡池摊销与网关外采公有云`API`实结现金统一归入同一账本，并通过反事实旗舰基线对比直观输出混合语义路由与前缀缓存的净省金额。
 
-至此，专有训练、开发工作台、冷热存储、自建共享推理与外采商业`API`五路成本底账已全部精准落盘。最后一篇[算力效能审计与预算治理闭环：四象限处方、三级软限流与月结对账实战](/ai/thousand-gpu-cluster/ai-finops-efficiency-audit-budget-guardrails-and-chargeback)将打通`L3`效能巡检处方、双栏财务月结与保护线上核心生产的三级预算软限流闭环。
+至此，专有训练、开发工作台、冷热存储、自建共享推理与外采商业`API`五路成本底账已全部精准落盘。最后一篇[算力效能审计与预算治理闭环：四象限处方、三级软限流与月结对账实战](/ai/infra/ai-finops-efficiency-audit-budget-guardrails-and-chargeback)将打通`L3`效能巡检处方、双栏财务月结与保护线上核心生产的三级预算软限流闭环。
 
 ## 参考资料
 

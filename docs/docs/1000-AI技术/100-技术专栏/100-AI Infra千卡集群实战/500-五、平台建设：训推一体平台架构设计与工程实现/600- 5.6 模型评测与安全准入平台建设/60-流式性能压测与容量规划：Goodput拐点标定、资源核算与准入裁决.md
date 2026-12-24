@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation"
+slug: "/ai/infra/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation"
 title: "60 | 流式性能压测与容量规划：Goodput拐点标定、资源核算与准入裁决"
 hide_title: true
 keywords:

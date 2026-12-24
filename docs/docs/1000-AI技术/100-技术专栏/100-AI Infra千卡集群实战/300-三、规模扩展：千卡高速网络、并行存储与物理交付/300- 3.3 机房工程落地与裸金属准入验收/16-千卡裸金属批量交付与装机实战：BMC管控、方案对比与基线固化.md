@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/bare-metal-provisioning-architecture-and-os-baseline-practice"
+slug: "/ai/infra/bare-metal-provisioning-architecture-and-os-baseline-practice"
 title: "16 | 千卡裸金属批量交付与装机实战：BMC管控、方案对比与基线固化"
 hide_title: true
 keywords:
@@ -375,7 +375,7 @@ autoinstall:
         state: restarted
 ```
 
-将上述主机基线角色与前两节沉淀的[千卡`RDMA`网络配置角色](/ai/thousand-gpu-cluster/rdma-software-configuration-qos-and-subnet-ops-practice)、[并行存储与本地`NVMe`池化角色](/ai/thousand-gpu-cluster/parallel-storage-client-tuning-gds-and-nvme-cache-practice)串联进同一个`site.yml`总入口，一行指令即可并发驱动`128`台节点收口，并用`nvidia-smi`与`nv-fabricmanager`状态完成装机终检：
+将上述主机基线角色与前两节沉淀的[千卡`RDMA`网络配置角色](/ai/infra/rdma-software-configuration-qos-and-subnet-ops-practice)、[并行存储与本地`NVMe`池化角色](/ai/infra/parallel-storage-client-tuning-gds-and-nvme-cache-practice)串联进同一个`site.yml`总入口，一行指令即可并发驱动`128`台节点收口，并用`nvidia-smi`与`nv-fabricmanager`状态完成装机终检：
 
 ```bash
 # 1. 开启 32 并发批次一键刷齐百台节点系统基线、RDMA 网络与存储客户端

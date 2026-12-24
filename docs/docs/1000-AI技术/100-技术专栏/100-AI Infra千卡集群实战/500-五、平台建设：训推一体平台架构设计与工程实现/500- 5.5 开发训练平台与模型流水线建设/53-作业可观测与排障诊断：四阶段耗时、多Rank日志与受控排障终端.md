@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/training-job-observability-multirank-logs-and-diagnostics"
+slug: "/ai/infra/training-job-observability-multirank-logs-and-diagnostics"
 title: "53 | 作业可观测与排障诊断：四阶段耗时、多Rank日志与受控排障终端"
 hide_title: true
 keywords:
@@ -47,7 +47,7 @@ last_update:
 :::info 与运行期治理及集群全栈监控自愈体系的职责分界
 为避免跨层功能重复，平台严格按**消费角色与职责类型**划清三套边界：
 - **本模块（面向算法研发的单作业可观测与故障排障）**：以单个`job_id`为核心视图，解决阶段耗时透明化与`K8s`事件快照持久化、关联单卡实时态透出、多`Rank`实时/历史双通道日志无缝检索、首错`Rank`自动聚焦、创建人受控`WebShell`、零特权假死现场取证、终态异常根因诊断卡以及面向故障责任人的两阶段异步智能排障闭环；
-- **运行期资源治理与止损模块（见[训练运行期资源治理与止损](/ai/thousand-gpu-cluster/training-runtime-resource-governance-and-stop-loss)）**：只读消费本模块的算力遥测与日志步进信号，以及实验跟踪模块解析的`tfevents`标量流，负责防误杀豁免、静默僵死回收、申多用少定界、训练动力学早停止损与运行时长/存储边界熔断；
+- **运行期资源治理与止损模块（见[训练运行期资源治理与止损](/ai/infra/training-runtime-resource-governance-and-stop-loss)）**：只读消费本模块的算力遥测与日志步进信号，以及实验跟踪模块解析的`tfevents`标量流，负责防误杀豁免、静默僵死回收、申多用少定界、训练动力学早停止损与运行时长/存储边界熔断；
 - **集群全栈监控与自愈体系（面向基础设施`SRE`的集群级监控与自动自愈）**：负责节点级[`DCGM Exporter`](https://github.com/NVIDIA/dcgm-exporter)五维遥测、任务启动前秒级`Preflight`硬件快检、光模块与`RoCE`暂停帧大盘、`eBPF / NCCL`通信毛刺剖析、`Xid`分级字典与白名单无损`Cordon`顶替、瞬态原位进程组重建（如借鉴[`PyTorch TorchFT`](https://github.com/meta-pytorch/torchft)）、亚健康降频慢卡巡检以及结合[`NVIDIA Resiliency Extension`](https://github.com/NVIDIA/nvidia-resiliency-ext)（`NVRx`）的慢节点检测与两阶段异步分层断点续训——集群层捕获的硬件`Xid`与慢卡告警以只读事件关联注入本模块的作业诊断与告警闭环中。
 :::
 
@@ -75,7 +75,7 @@ flowchart LR
 控制面复用大仓`internal/service/kube`中的`DynamicSharedInformer`（监听`VolcanoJob / RayJob / PodGroup`及关联`Warning Event`）与按`platform.ai/job-id`建立二级内存索引的`SlimPodInformer`，经`master_only`防抖同步器精确落库四个里程碑时间戳，零`APIServer`轮询即可输出两项关键诊断能力：
 
 1. **排队耗时与冷启动耗时正交切分**：前端任务详情顶部进度条直接展示`排队等待耗时 = t_scheduled - t_submit`与`容器冷启动耗时 = t_started - t_scheduled`（若冷启动超过`180s`，自动提示镜像体积过大建议启用[`Nydus`](https://github.com/dragonflyoss/nydus)懒加载或清理开发机固化冗余层）。
-2. **人话级排队阻塞原因回显**：当作业停留于`Queued`阶段超过`60s`时，诊断器自动解析[`Volcano`](https://github.com/volcano-sh/volcano)写入`PodGroup`的`Unschedulable`事件并结合[整机与碎卡双视图](/ai/thousand-gpu-cluster/training-architecture-selection-and-queue-governance)，向研发人员直接展示明确原因（例如：*“当前队列`llm-pretrain`剩余配额充足，但池内仅剩`1`台空闲八卡整机与`14`张分散碎卡，正等待其余`3`台八卡整机释放以完成`4×8`成组调度”*）。
+2. **人话级排队阻塞原因回显**：当作业停留于`Queued`阶段超过`60s`时，诊断器自动解析[`Volcano`](https://github.com/volcano-sh/volcano)写入`PodGroup`的`Unschedulable`事件并结合[整机与碎卡双视图](/ai/infra/training-architecture-selection-and-queue-governance)，向研发人员直接展示明确原因（例如：*“当前队列`llm-pretrain`剩余配额充足，但池内仅剩`1`台空闲八卡整机与`14`张分散碎卡，正等待其余`3`台八卡整机释放以完成`4×8`成组调度”*）。
 3. **子阶段按需下钻与关联单卡实时态透出**：在上述四阶段主干之上，生产控制面可进一步将创建与点火拆细为排队、节点准备、镜像拉取、网存挂载、容器启动、`Rendezvous`握手与迭代运行等细粒度子阶段，并在作业详情页直接聚合展示当前所占加速卡的实时`SM`利用率、显存占用、核心温度与`Xid`健康状态，避免研发被表层的`Running`状态误导。
 4. **`K8s Event`每`10`秒增量持久化快照（防`1`小时过期丢现场）**：原生`Kubernetes APIServer`默认仅保留`1`小时事件记录（`--event-ttl=1h`），跨夜发生的排队竞争、镜像拉取重试、探针超时或抢占驱逐事件在次日复盘时往往已自动清空。控制面依托事件`Informer`按`10`秒批聚窗口将作业关联的`Pod / PodGroup / Node`事件增量落库为不可变事件快照，永久保留故障与排队第一现场。
 
@@ -133,7 +133,7 @@ flowchart TB
 
 除了看日志，当遇到偶发进程死锁（`Hang`）或数据加载吞吐骤降时，算法人员往往需要连入运行中容器现场排查。平台从两方面补齐安全闭环：
 
-1. **创建人专属受控`Web`排障终端（`Audited WebShell`）**：复用[训推平台多租户与配额治理](/ai/thousand-gpu-cluster/multi-tenant-rbac-and-volcano-quota-governance)确立的**“同空间日志只读透明共享、容器终端严限创建人本人”**属主守卫（`Owner Guard`）。同一项目组队友可随时查看日志协助分析，但点击“进入排障终端”时，控制面强制校验`job.creator_uid == current_user.uid`，签发`30`秒单次有效`WebSocket`票据直通目标`Worker`容器的非`root`用户会话（空闲`15`分钟自动断开，且全程标准输入指令落盘安全审计表）。
+1. **创建人专属受控`Web`排障终端（`Audited WebShell`）**：复用[训推平台多租户与配额治理](/ai/infra/multi-tenant-rbac-and-volcano-quota-governance)确立的**“同空间日志只读透明共享、容器终端严限创建人本人”**属主守卫（`Owner Guard`）。同一项目组队友可随时查看日志协助分析，但点击“进入排障终端”时，控制面强制校验`job.creator_uid == current_user.uid`，签发`30`秒单次有效`WebSocket`票据直通目标`Worker`容器的非`root`用户会话（空闲`15`分钟自动断开，且全程标准输入指令落盘安全审计表）。
 2. **面向算法语言的《终态异常根因诊断快照》**：在作业进入`Failed / Preempted`终态瞬间，诊断器自动交叉比对**容器退出码（`ExitCode / Reason`）**、**首错日志特征**以及**运行期间所属计算节点的硬件告警事件**，生成结构化根因分类与一键修复建议。
 
 	下表列举分布式训练中几类常见错误的排查归因及修复建议，仅供参考：
@@ -154,7 +154,7 @@ flowchart TB
 
 传统单机调试遇到`Python`进程卡死时，工程师常习惯执行[`py-spy`](https://github.com/benfred/py-spy)采样抓取火焰图与线程堆栈。但搬到企业多租户`Kubernetes`训练容器里会立刻撞上一道安全红线：**平台严守最小权限原则，训练容器以非`root`身份运行且默认剥离了`SYS_PTRACE`内核能力**——直接对目标进程执行`py-spy`会被内核拒绝。为此，排障模块将假死现场取证分为三道兼容安全基线的工程手段：
 
-1. **零内核特权线程栈快照（`Python faulthandler`绑定`SIGUSR1`）**：在平台预置认证镜像的训练启动包装器中，默认启用标准库[`faulthandler`](https://docs.python.org/3/library/faulthandler.html)并注册`SIGUSR1`信号处理。无需任何`SYS_PTRACE`特权，当研发点击“抓取现场堆栈”或后续[训练运行期资源治理与止损](/ai/thousand-gpu-cluster/training-runtime-resource-governance-and-stop-loss)模块确认作业静默僵死准备止损前，控制面经受控通道向目标`Pod`主进程发送`SIGUSR1`，毫秒级把全部`Python`线程当前精确卡住的文件名与代码行倾倒至标准错误流并自动归档；若确需`C / CUDA`层原生栈深度剖析，再通过管理员审批的受控临时调试容器（`kubectl debug`受控封装）临时介入`py-spy`。
+1. **零内核特权线程栈快照（`Python faulthandler`绑定`SIGUSR1`）**：在平台预置认证镜像的训练启动包装器中，默认启用标准库[`faulthandler`](https://docs.python.org/3/library/faulthandler.html)并注册`SIGUSR1`信号处理。无需任何`SYS_PTRACE`特权，当研发点击“抓取现场堆栈”或后续[训练运行期资源治理与止损](/ai/infra/training-runtime-resource-governance-and-stop-loss)模块确认作业静默僵死准备止损前，控制面经受控通道向目标`Pod`主进程发送`SIGUSR1`，毫秒级把全部`Python`线程当前精确卡住的文件名与代码行倾倒至标准错误流并自动归档；若确需`C / CUDA`层原生栈深度剖析，再通过管理员审批的受控临时调试容器（`kubectl debug`受控封装）临时介入`py-spy`。
 2. **[`PyTorch NCCL Flight Recorder`](https://docs.pytorch.org/docs/stable/distributed.html#debugging-torch-distributed-applications)分布式通信黑匣子**：面对最令人头疼的跨机集合通信死锁（如某个`Rank`因条件分支漏调一次`AllReduce`，或某节点张量形状不匹配），服务端基线按需注入`TORCH_NCCL_TRACE_BUFFER_SIZE=2000`与`TORCH_NCCL_DUMP_ON_TIMEOUT=1`，将各`Rank`最近两千次集合通信原语的入队、启动与完成状态持续写入内存环形缓冲（低开销零落盘）；一旦触发`NCCL Watchdog`超时，[`PyTorch`](https://github.com/pytorch/pytorch)通过`TCPStore`旁路通道同步通知全员在进程销毁前将各自环形缓冲转储至共享网盘作业诊断目录，随后用`torch.distributed.flight_recorder`分析工具一眼对齐全集群`Rank`通信状态，精准揪出掉队或分支错位的源头`Rank`。
 3. **联动运行期治理止损前的现场留证**：当训练作业进入静默僵死状态时，单靠直接强杀虽然省下了卡时，却会让算法人员无法复现死锁根因。本模块向运行期治理引擎暴露标准的`CaptureHangSnapshot`内部接口——在僵死作业自动止损释放整机前，自动留存一份含各节点尾部日志、`10`秒事件快照与`SIGUSR1`线程栈的不可变诊断包，实现“既省卡又不丢现场”。
 
@@ -340,7 +340,7 @@ platform-cli train stackdump job-20261215-72b --node-rank 19
 3. **严守属主安全边界并提供人话级异常诊断快照**：容器`WebShell`严格限制创建人本人单次票据接入并全程审计；终态交叉比对退出码、堆栈特征与节点硬件告警，一眼分清宿主机内存`ExitCode 137`、显卡`CUDA OOM`与无需改代码的底层硬件故障。
 4. **打通零特权假死现场取证与两阶段异步智能排障**：通过`SIGUSR1 faulthandler`与`PyTorch NCCL Flight Recorder`在严守非`root`无`SYS_PTRACE`边界下留存死锁与通信错位第一现场，并以“秒级精准触达责任人 + 后台只读`Agent`异步追补证据与修复草案”全面压缩故障排查耗时。
 
-把单次分布式训练作业的运行状态看清、故障排明之后，算法团队紧接着就要面对数十组不同超参、语料配比与微调版本的横向对比选优难题——下一篇我们将深入拆解[实验跟踪与配置复现：版本化模板、按需TensorBoard与离线血缘闭环](/ai/thousand-gpu-cluster/experiment-tracking-templates-tensorboard-and-lineage)，打通版本化配置模板、零常驻按需`TensorBoard`共享代理、无侵入`tfevents`标量解析与模型血缘闭环，并为后续[训练运行期资源治理与止损](/ai/thousand-gpu-cluster/training-runtime-resource-governance-and-stop-loss)铺平业务标量数据地基。
+把单次分布式训练作业的运行状态看清、故障排明之后，算法团队紧接着就要面对数十组不同超参、语料配比与微调版本的横向对比选优难题——下一篇我们将深入拆解[实验跟踪与配置复现：版本化模板、按需TensorBoard与离线血缘闭环](/ai/infra/experiment-tracking-templates-tensorboard-and-lineage)，打通版本化配置模板、零常驻按需`TensorBoard`共享代理、无侵入`tfevents`标量解析与模型血缘闭环，并为后续[训练运行期资源治理与止损](/ai/infra/training-runtime-resource-governance-and-stop-loss)铺平业务标量数据地基。
 
 ## 参考资料
 

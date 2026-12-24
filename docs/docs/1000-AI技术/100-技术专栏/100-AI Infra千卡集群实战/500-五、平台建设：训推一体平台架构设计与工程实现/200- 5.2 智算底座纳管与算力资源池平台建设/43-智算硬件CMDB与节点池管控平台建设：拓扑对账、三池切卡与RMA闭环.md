@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/ai-hardware-cmdb-and-node-pool-lifecycle-platform"
+slug: "/ai/infra/ai-hardware-cmdb-and-node-pool-lifecycle-platform"
 title: "43 | 智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环"
 hide_title: true
 keywords:
@@ -30,7 +30,7 @@ last_update:
 ---
 
 :::tip 阅读提示
-本篇面向百机千卡级自建智算中心的物理设备台账、叶脊拓扑自动对账与三池切卡治理。在整套`AI Infra`平台中，工程复杂度较高的核心建设内容集中在后续[开发训练平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-training-and-pipeline)与[推理服务与AI网关平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-inference-and-ai-gateway)；若当前集群规模较小或主要租用云厂商托管节点，**初读本篇时重点理清“物理硬件`CMDB`、数字资产与`FinOps`三权分立边界”即可**，待自建机房步入规模化硬件运维阶段时再回头精读实现细节。
+本篇面向百机千卡级自建智算中心的物理设备台账、叶脊拓扑自动对账与三池切卡治理。在整套`AI Infra`平台中，工程复杂度较高的核心建设内容集中在后续[开发训练平台](/ai/infra/ai-platform-engineering/distributed-training-and-pipeline)与[推理服务与AI网关平台](/ai/infra/ai-platform-engineering/distributed-inference-and-ai-gateway)；若当前集群规模较小或主要租用云厂商托管节点，**初读本篇时重点理清“物理硬件`CMDB`、数字资产与`FinOps`三权分立边界”即可**，待自建机房步入规模化硬件运维阶段时再回头精读实现细节。
 :::
 
 ## 硬件台账失管痛点与三权分立边界
@@ -61,7 +61,7 @@ last_update:
 | :---: | :--- | :--- |
 | <span style={{whiteSpace: 'nowrap'}}><strong>数据中心资产台账</strong></span><br/>（`DCIM / IPAM`） | **[`NetBox`](https://github.com/netbox-community/netbox)**：全球应用最广的开源数据中心资产与网络编址事实源，擅长机房、机柜`U`位、配线架端口矩阵及`IP / VLAN`结构化建模 | 偏静态通用机房资产，原生缺乏`GPU UUID`、`NVLink`拓扑、[`NVIDIA DCGM`](https://github.com/NVIDIA/DCGM)烤机门禁以及`Kubernetes`节点污点与切卡池化编排能力 |
 | **集群节点特征发现** | **[`Node Feature Discovery` (`NFD`)](https://github.com/kubernetes-sigs/node-feature-discovery)** + **`NVIDIA GFD`**：自动探测宿主机`CPU NUMA`、`PCIe`设备、驱动版本、`GPU`型号与`MIG`档位并打上标准`Node Labels` | 仅反映当前在线节点的瞬态标签，无法管理待上架库存、下电`RMA`返修历史、预期线缆拓扑对账及批次采购折旧成本 |
-| **云原生裸金属编排** | **[`Cluster API`](https://github.com/kubernetes-sigs/cluster-api)** + **[`Metal3` (`Ironic`)](https://github.com/metal3-io/baremetal-operator)**：通过`BareMetalHost CRD`调用[`DMTF Redfish`](https://www.dmtf.org/standards/redfish)带外接口声明式驱动裸机上下电与镜像灌装 | 独立控制组件链条较重；对于已完成Day-1批量装机（详见[千卡裸金属批量交付实战](/ai/thousand-gpu-cluster/bare-metal-provisioning-architecture-and-os-baseline-practice)）的智算中心，日常重心在于拓扑对账、准入池化与切卡切换 |
+| **云原生裸金属编排** | **[`Cluster API`](https://github.com/kubernetes-sigs/cluster-api)** + **[`Metal3` (`Ironic`)](https://github.com/metal3-io/baremetal-operator)**：通过`BareMetalHost CRD`调用[`DMTF Redfish`](https://www.dmtf.org/standards/redfish)带外接口声明式驱动裸机上下电与镜像灌装 | 独立控制组件链条较重；对于已完成Day-1批量装机（详见[千卡裸金属批量交付实战](/ai/infra/bare-metal-provisioning-architecture-and-os-baseline-practice)）的智算中心，日常重心在于拓扑对账、准入池化与切卡切换 |
 
 结合千卡集群工程实践，本平台采取**“外接或轻建五级智算`CMDB`（`Configuration Management Database`，配置管理数据库，用于统一登记与管理硬件资产及拓扑关系）底账 + 复用节点侧`NFD / DCGM / LLDP`实测自动上报 + 大仓自研`cmdb / node`生命周期与池化编排引擎”**的高性价比选型路线：若企业已有集团级`NetBox`，则只读同步机柜、服务器`SN`与设计线缆表；核心的**智算组件细粒度拓扑对账、烤机准入守卫、三池与切卡动态切换及`RMA`状态机**统一内聚于大仓控制面（`Go` + [`GoFrame v2`](https://github.com/gogf/gf) + `MySQL`）实现。
 
@@ -146,7 +146,7 @@ flowchart TB
 
 ### 预期线缆与实测拓扑自动对账及HyperNode同步
 
-在[跨机交换机网络拓扑感知调度实战](/ai/thousand-gpu-cluster/network-topology-aware-scheduling-volcano-hypernode)中，我们已经了解`Volcano`依靠`HyperNode CRD`表达`集群 → SU 单元 → 叶交换机组 → 计算节点`的亲和距离。在平台工程建设中，绝不能让运维手工编写和维护上百台机器的`HyperNode YAML`，而由大仓`cmdb/topology`模块按以下三步实现**“账实自动对账 → 异常阻断 → 声明式拓扑同步”**：
+在[跨机交换机网络拓扑感知调度实战](/ai/infra/network-topology-aware-scheduling-volcano-hypernode)中，我们已经了解`Volcano`依靠`HyperNode CRD`表达`集群 → SU 单元 → 叶交换机组 → 计算节点`的亲和距离。在平台工程建设中，绝不能让运维手工编写和维护上百台机器的`HyperNode YAML`，而由大仓`cmdb/topology`模块按以下三步实现**“账实自动对账 → 异常阻断 → 声明式拓扑同步”**：
 
 1. **轻量节点探针周期采集实测连接**：计算节点上的轻量采集探针每`5`分钟读取本机`8`张算力网卡的`RoCE LLDP`邻居交换机名称与端口号（或由`InfiniBand`管理节点执行`ibnetdiscover`解析`HCA GUID ↔ Switch LID/Port`连接图），连同`nvidia-smi -L`实测在位`GPU UUID`列表及`PCIe Link Width/Speed`一并上报控制面。
 2. **三类账实漂移（`Drift`）刚性拦截**：控制面将实测数据同`cmdb_cable_link`预期设计表逐项比对——若发现**① 在位卡数少于台账标称值（掉卡）**、**② 任一显卡或网卡`PCIe`协商带宽低于基线**、或**③ 算力网卡`NIC-k`未接入预期的第`k`轨叶交换机（跨轨错连）**，立即将该服务器标记为`TopologyDrift`告警态，禁止签发生产池准入。
@@ -156,7 +156,7 @@ flowchart TB
 
 ![节点七态生命周期与RMA运维防呆闭环：完整呈现Inventory、Provisioning、Ready、Draining、Quarantined、RMA与Retired七态流转与严禁RMA直回Ready红线，概括出生即加锁、RMA强制重烤机验收与FinOps在役成本池边界三条防呆规则](<assets/智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环/image-3.webp>)
 
-为了把[千卡裸金属批量交付与装机实战](/ai/thousand-gpu-cluster/bare-metal-provisioning-architecture-and-os-baseline-practice)和[千卡裸金属准入烤机与验收SOP](/ai/thousand-gpu-cluster/bare-metal-burn-in-dcgm-and-nccl-acceptance-sop)确立的装机烤机门禁，与后续线上硬件故障自动隔离机制无缝衔接成闭环，平台为每台算力服务器定义了严格的**七态生命周期状态机**，任何状态跃迁均绑定平台自动化校验与集群污点动作：
+为了把[千卡裸金属批量交付与装机实战](/ai/infra/bare-metal-provisioning-architecture-and-os-baseline-practice)和[千卡裸金属准入烤机与验收SOP](/ai/infra/bare-metal-burn-in-dcgm-and-nccl-acceptance-sop)确立的装机烤机门禁，与后续线上硬件故障自动隔离机制无缝衔接成闭环，平台为每台算力服务器定义了严格的**七态生命周期状态机**，任何状态跃迁均绑定平台自动化校验与集群污点动作：
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#64748B", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#94A3B8", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif", "fontSize": "16px"}, "flowchart": {"curve": "basis", "wrappingWidth": 420, "nodeSpacing": 28, "rankSpacing": 42, "padding": 14, "subGraphTitleMargin": {"top": 12, "bottom": 18}}}}%%
@@ -226,7 +226,7 @@ flowchart LR
 
 ![三池动态划拨与切卡规格四步原子编排：展示训练、推理、混部三池与整卡、MIG、HAMi软切卡正交矩阵及活跃进程重置MIG死锁风险，拆解封锁零负载校验、排他切卡标签下发、180秒硬件调谐回执与池污点换挡解锁四步SSA事务](<assets/智算硬件CMDB与节点池管控平台建设：拓扑对账、三池切卡与RMA闭环/image-4.webp>)
 
-在[训推一体资源池混部架构设计](/ai/thousand-gpu-cluster/unified-training-inference-pool-taint-and-affinity-design)与[GPU虚拟化切分与动态资源分配](/ai/thousand-gpu-cluster/cloud-native-infrastructure/gpu-virtualization-and-dra)系列篇章中，我们确立了**训练专属池（`training`）、推理专属池（`inference`）、弹性潮汐混部池（`hybrid`）**三池污点隔离模型，以及**整卡独占（`full`）、硬件物理拆卡（`mig`）、用户态软切卡（`hami-vgpu`）**三种单机资源供给形态。
+在[训推一体资源池混部架构设计](/ai/infra/unified-training-inference-pool-taint-and-affinity-design)与[GPU虚拟化切分与动态资源分配](/ai/infra/cloud-native-infrastructure/gpu-virtualization-and-dra)系列篇章中，我们确立了**训练专属池（`training`）、推理专属池（`inference`）、弹性潮汐混部池（`hybrid`）**三池污点隔离模型，以及**整卡独占（`full`）、硬件物理拆卡（`mig`）、用户态软切卡（`hami-vgpu`）**三种单机资源供给形态。
 
 在平台日常运营中，随着大模型研发进入冲刺期或线上大促推理扩容，管理员经常需要在控制台成批调整节点池归属与切卡规格。由于开启或变更`NVIDIA MIG`档位需要重置`GPU`引擎（若卡上仍有运行中的`CUDA`进程或残留`NVML`句柄会导致切换失败甚至节点假死），大仓`node/pool`模块将池化与切卡变更封装为**四步原子安全编排事务**：
 

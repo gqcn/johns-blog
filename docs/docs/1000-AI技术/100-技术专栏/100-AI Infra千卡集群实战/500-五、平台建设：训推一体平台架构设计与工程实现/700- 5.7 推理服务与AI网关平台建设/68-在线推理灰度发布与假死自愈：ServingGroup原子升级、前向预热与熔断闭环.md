@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/inference-canary-release-warmup-and-self-healing"
+slug: "/ai/infra/inference-canary-release-warmup-and-self-healing"
 title: "68 | 在线推理灰度发布与假死自愈：ServingGroup原子升级、前向预热与熔断闭环"
 hide_title: true
 keywords:
@@ -30,7 +30,7 @@ last_update:
 
 ![ServingGroup 1P1D组级原子金丝雀升级与16-Token真实前向推理预热探针、45秒解码步进停滞假死自愈及两阶段在途SSE归零优雅排水流程](<assets/在线推理弹性伸缩、灰度发布与自愈：复合水位扩缩、组级升级与优雅排水/image-1.webp>)
 
-在上一篇[在线推理弹性伸缩与无损缩容](/ai/thousand-gpu-cluster/inference-autoscaling-and-sse-graceful-draining)打通了昼夜潮汐双水位扩缩与两阶段`SSE`归零优雅排水之后，在线推理池已经能随流量波峰波谷丝滑伸缩。然而，一旦进入高频模型版本迭代与长周期`7×24`无人值守运行，平台控制面（大仓`apps/backend/internal/service/inference/release-ops`模块）立刻会撞上两类比流量波动更隐蔽的高危生产事故：
+在上一篇[在线推理弹性伸缩与无损缩容](/ai/infra/inference-autoscaling-and-sse-graceful-draining)打通了昼夜潮汐双水位扩缩与两阶段`SSE`归零优雅排水之后，在线推理池已经能随流量波峰波谷丝滑伸缩。然而，一旦进入高频模型版本迭代与长周期`7×24`无人值守运行，平台控制面（大仓`apps/backend/internal/service/inference/release-ops`模块）立刻会撞上两类比流量波动更隐蔽的高危生产事故：
 
 - **单`Pod`滚动更新撕裂`PD`分离通信组，切流首包又撞上冷图长尾**：对于`1P2D`（`1`个`Prefill`配`2`个`Decode`）或双机`TP=16`副本组，若沿用传统微服务逐`Pod`滚动重启，旧权重`Prefill`与新权重`Decode`混在同一组内移交`KV Cache`会当场产出乱码或引发`NCCL / NIXL`通信崩溃；即便整组拉起成功，若只看`:8000`端口连通就放行线上流量，前几条真实请求仍会被迫替全池承担`CUDA Graph`捕获、算子`JIT`编译与跨机`RDMA QP`建连的十几秒超时长尾；
 - **`/health`返回`200`但底层已死锁的“假活僵尸组”黑洞吞流**：多卡张量并行或跨机`RDMA`传输中，一旦某张卡偶发底层通信挂死或显存内核卡顿，容器外层`Python FastAPI`事件循环往往仍畅通无阻并持续对`kubelet`的轻量`/health`探针返回`200 OK`，导致网关源源不断把线上请求灌进永远吐不出词的黑洞。
@@ -78,7 +78,7 @@ sequenceDiagram
 
 | 组级灰度模式 | 底层编排机制 | 额外显卡余量需求 | 流量切分与回滚 | 适用业务场景 |
 | :--- | :--- | :--- | :--- | :--- |
-| **双池并存网关灰度** | 新建独立新版`ModelServing`池与老池并行，由前文[企业级`AI`网关流量控制与容错](/ai/thousand-gpu-cluster/enterprise-ai-gateway-traffic-control-resilience-and-isolation)按权重或白名单分流 | 较高（需至少多出`1`套完整金丝雀组卡位，全量前需双峰余量） | 精准按`5% → 25% → 100%`或租户白名单切流；异常时改权重**秒级零冷启动回滚** | 核心商业模型池、重大版本升级、需长时间对比线上质量与延迟 |
+| **双池并存网关灰度** | 新建独立新版`ModelServing`池与老池并行，由前文[企业级`AI`网关流量控制与容错](/ai/infra/enterprise-ai-gateway-traffic-control-resilience-and-isolation)按权重或白名单分流 | 较高（需至少多出`1`套完整金丝雀组卡位，全量前需双峰余量） | 精准按`5% → 25% → 100%`或租户白名单切流；异常时改权重**秒级零冷启动回滚** | 核心商业模型池、重大版本升级、需长时间对比线上质量与延迟 |
 | **单池分区步进升级** | 复用[`Kthena`](https://github.com/volcano-sh/kthena) `ModelServing`的`rolloutStrategy`（支持`ServingGroup`级分区、`maxSurge`与`roleCoordination`步调协同） | 较低（仅需`maxSurge = 1`即`1`组额外腾挪卡位） | 逐组原地替换（每起`1`组新版本、待预热就绪后再排空下线`1`组老版本） | 显卡配额紧张、日常引擎补丁升级或配置微调 |
 
 在双池网关灰度放量阶段（`5% → 25% → 100%`），`release-ops`在每个灰度阶梯强制执行最短`10 ~ 15`分钟观测期，并对照以下自动化健康门禁决策晋级、暂停复核或自动回滚：
@@ -182,7 +182,7 @@ flowchart TB
 整套闭环落地包含四项关键工程守则：
 
 1. **先过防雪崩熔断器，再动手止损**：如果在`5`分钟滑动窗口内，触发假死或隔离的`ServingGroup`比例达到或超过池总量的`25%`（且至少涉及`2`个以上独立副本组），说明极大概率不是单卡偶发故障，而是`VictoriaMetrics`指标延迟、集群骨干网抖动或新上线模型存在共性死锁缺陷。此时熔断器立即合闸，停止一切自动摘流与重建并拉响最高级人工告警，避免自愈程序把整个线上服务池拆成空壳。
-2. **秒级摘流隔离与`30`秒现场留证**：确认是局部孤立故障后，第一时间遵循前文[企业级`AI`网关流量控制与容错](/ai/thousand-gpu-cluster/enterprise-ai-gateway-traffic-control-resilience-and-isolation)确立的全链路摘流契约，向目标组写入平台自定义的故障摘流隔离标签`platform.ai/traffic-isolated: "true"`（一方面供上游`AI`网关与`EPP`选点器执行绝对红线过滤、同时阻止前篇弹性缩容模块在流量反弹时将其“原地复活”，另一方面同步将正向路由选择标签`serving.platform.ai/traffic-ready`翻为`"false"`，驱动`EndpointSlice`毫秒级摘除端点停止派发新流量止损）；但在真正销毁容器前保留`30`秒静默取证窗，由伴生采集任务将`nvidia-smi`、进程堆栈、引擎日志尾部与宿主机`dmesg`归档至对象存储，确保事后研发能够精准复盘死锁根因。
+2. **秒级摘流隔离与`30`秒现场留证**：确认是局部孤立故障后，第一时间遵循前文[企业级`AI`网关流量控制与容错](/ai/infra/enterprise-ai-gateway-traffic-control-resilience-and-isolation)确立的全链路摘流契约，向目标组写入平台自定义的故障摘流隔离标签`platform.ai/traffic-isolated: "true"`（一方面供上游`AI`网关与`EPP`选点器执行绝对红线过滤、同时阻止前篇弹性缩容模块在流量反弹时将其“原地复活”，另一方面同步将正向路由选择标签`serving.platform.ai/traffic-ready`翻为`"false"`，驱动`EndpointSlice`毫秒级摘除端点停止派发新流量止损）；但在真正销毁容器前保留`30`秒静默取证窗，由伴生采集任务将`nvidia-smi`、进程堆栈、引擎日志尾部与宿主机`dmesg`归档至对象存储，确保事后研发能够精准复盘死锁根因。
 3. **硬件归因联动节点隔离**：若关联到致命`GPU Xid`，在发起重建前必须先完成故障节点`Cordon`与不可调度污点标记，防止调度器刚删掉故障组又把替补组重新放回同一台坏机器形成无限重启死循环。
 4. **整组原子替补重建复用前向预热**：当集群仍有富裕卡位时优先在健康节点拉起完整替补`ServingGroup`，经本篇同一套`startupProbe`真实前向预热就绪接流后再销毁故障隔离组；若集群满载无余卡，则直接释放已摘流的故障组立即触发原位等额重建。
 

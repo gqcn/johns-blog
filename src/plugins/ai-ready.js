@@ -587,8 +587,8 @@ function enrichKnowledgeGraphJson(rootNode, docsByPermalink, generatedAt) {
   return {
     schemaVersion: SCHEMA_VERSION,
     column: THOUSAND_GPU_COLUMN_NAME,
-    homeUrl: `${SITE_URL}/ai/thousand-gpu-cluster-knowledge-graph`,
-    homeMarkdownUrl: `${SITE_URL}/ai/thousand-gpu-cluster-knowledge-graph.md`,
+    homeUrl: `${SITE_URL}/ai/infra`,
+    homeMarkdownUrl: `${SITE_URL}/ai/infra.md`,
     bundleUrl: `${SITE_URL}/llms/thousand-gpu-cluster.txt`,
     generatedAt,
     stats: {
@@ -1626,7 +1626,7 @@ function permalinkToMdPath(outDir, permalink) {
   return path.join(outDir, `${rel}.md`);
 }
 
-const HOMEPAGE_COLUMN_HOME = '/ai/thousand-gpu-cluster-knowledge-graph';
+const HOMEPAGE_COLUMN_HOME = '/ai/infra';
 
 const HOMEPAGE_RECENT_LIMIT = 8;
 // A column gets a button only when one of its articles is inside this

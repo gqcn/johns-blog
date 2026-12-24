@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/distributed-corpus-curation-and-synthetic-distillation-kuberay-data-juicer"
+slug: "/ai/infra/distributed-corpus-curation-and-synthetic-distillation-kuberay-data-juicer"
 title: "45 | 大规模语料清洗与合成蒸馏：KubeRay与Data-Juicer异构混跑实践"
 hide_title: true
 keywords:

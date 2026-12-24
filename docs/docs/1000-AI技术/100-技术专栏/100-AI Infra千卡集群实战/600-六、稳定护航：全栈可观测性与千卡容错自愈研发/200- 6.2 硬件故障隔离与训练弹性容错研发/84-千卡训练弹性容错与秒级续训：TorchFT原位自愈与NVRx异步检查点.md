@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/elastic-fault-tolerance-torchft-and-nvrx-async-checkpoint"
+slug: "/ai/infra/elastic-fault-tolerance-torchft-and-nvrx-async-checkpoint"
 title: "84 | 千卡训练弹性容错与秒级续训：TorchFT原位自愈与NVRx异步检查点"
 hide_title: true
 keywords:

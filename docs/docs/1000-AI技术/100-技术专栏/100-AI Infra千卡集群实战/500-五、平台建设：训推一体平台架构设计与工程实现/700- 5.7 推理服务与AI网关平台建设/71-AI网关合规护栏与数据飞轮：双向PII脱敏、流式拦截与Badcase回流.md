@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/ai-gateway-pii-guardrails-streaming-moderation-and-badcase-flywheel"
+slug: "/ai/infra/ai-gateway-pii-guardrails-streaming-moderation-and-badcase-flywheel"
 title: "71 | AI网关合规护栏与数据飞轮：双向PII脱敏、流式拦截与Badcase回流"
 hide_title: true
 keywords:
@@ -35,8 +35,8 @@ last_update:
 
 在整体推理与网关架构中，这两类模块以**旁路解耦方式**挂载在网关数据面之上，并与前文组件形成清晰协作：
 - **与流式代理主链路解耦**：基础鉴权与两阶段`Token`计费运行在网关主转发路径上，而语义级`PII`识别与内容安全审查通过[`Envoy ExtProc`](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/ext_proc_filter)或旁路服务按租户策略按需开启，避免拖累无需外发审查的纯内网低敏流量；
-- **与[混合模型语义路由](/ai/thousand-gpu-cluster/hybrid-model-semantic-routing-envoy-extproc-practice)协同去重**：入口网关完成一次入向`PII`与机密扫描后，直接注入可信内部安全标签透传给下游语义路由，避免两层组件重复扫描同一份长提示词；
-- **与上游数据及评测平台闭合飞轮**：异步脱敏后的高价值困难样本，按确定性哈希互斥投递至[AI数据处理平台](/ai/thousand-gpu-cluster/ai-data-processing-platform-architecture-and-recipe-governance)与[独立评测平台](/ai/thousand-gpu-cluster/model-business-evaluation-blind-testing-llm-judge-and-red-teaming)。
+- **与[混合模型语义路由](/ai/infra/hybrid-model-semantic-routing-envoy-extproc-practice)协同去重**：入口网关完成一次入向`PII`与机密扫描后，直接注入可信内部安全标签透传给下游语义路由，避免两层组件重复扫描同一份长提示词；
+- **与上游数据及评测平台闭合飞轮**：异步脱敏后的高价值困难样本，按确定性哈希互斥投递至[AI数据处理平台](/ai/infra/ai-data-processing-platform-architecture-and-recipe-governance)与[独立评测平台](/ai/infra/model-business-evaluation-blind-testing-llm-judge-and-red-teaming)。
 
 在拆解工程细节前，先厘清本篇贯穿始终的三个核心概念：
 
@@ -162,8 +162,8 @@ sequenceDiagram
 
 最后，脱敏完成的线上难例并不会一股脑全部倒进训练集，而是按**问题语义指纹或会话哈希执行确定性互斥分流**，同步驱动两条上游飞轮：
 
-- **飞轮一路（如`80%`）→ [AI数据处理平台](/ai/thousand-gpu-cluster/ai-data-processing-platform-architecture-and-recipe-governance)的[`Argilla`](https://github.com/argilla-io/argilla)专家精修队列**：业务专家在精修台中修正模型错答并写出标准金答（`Chosen`），与线上原本的错答（`Rejected`）自然配对构成高质量`(Prompt, Chosen, Rejected)`偏好对比对，经数据平台清洗打包后转化为下一轮`SFT`（监督微调）或`DPO`（偏好对齐）增量训练语料——**把线上踩过的坑沉淀为下一代模型的“错题本”**；
-- **飞轮二路（如`20%`）→ [独立评测平台](/ai/thousand-gpu-cluster/model-business-evaluation-blind-testing-llm-judge-and-red-teaming)的私域回归盲测候选池**：由独立评测组审核并补全评分细则后，按月度动态轮换机制纳入加密的`Blind-Protected`私域黄金盲测集（训练团队不可见样本明文）。下一版模型上线前必须通过这批真实历史难题的回归考核，证明**“不仅学会了新本领，也绝不会重犯上个月线上的老毛病”**。
+- **飞轮一路（如`80%`）→ [AI数据处理平台](/ai/infra/ai-data-processing-platform-architecture-and-recipe-governance)的[`Argilla`](https://github.com/argilla-io/argilla)专家精修队列**：业务专家在精修台中修正模型错答并写出标准金答（`Chosen`），与线上原本的错答（`Rejected`）自然配对构成高质量`(Prompt, Chosen, Rejected)`偏好对比对，经数据平台清洗打包后转化为下一轮`SFT`（监督微调）或`DPO`（偏好对齐）增量训练语料——**把线上踩过的坑沉淀为下一代模型的“错题本”**；
+- **飞轮二路（如`20%`）→ [独立评测平台](/ai/infra/model-business-evaluation-blind-testing-llm-judge-and-red-teaming)的私域回归盲测候选池**：由独立评测组审核并补全评分细则后，按月度动态轮换机制纳入加密的`Blind-Protected`私域黄金盲测集（训练团队不可见样本明文）。下一版模型上线前必须通过这批真实历史难题的回归考核，证明**“不仅学会了新本领，也绝不会重犯上个月线上的老毛病”**。
 
 之所以强调两条路必须**按哈希互斥分流（严禁同一条样本双写进两边）**，是为了从源头杜绝数据泄露：如果把同一条`Badcase`既送进`Argilla`给模型微调背答案，又塞进私域盲测集当上线考题，就相当于提前泄题导致盲测彻底失真。网关侧的互斥分流再叠加评测平台入库前的`13-gram`与向量相似度去污门禁，共同守住了“训评开环隔离”的架构铁律。
 
@@ -347,7 +347,7 @@ func RouteBadcaseMutuallyExclusive(ev BadcaseEvent, evalPercent uint32) Flywheel
 2. **以带重叠区滑动窗口破解流式合规拦截两难**：通过`W / S / O`重叠窗口防止跨边界漏检，按业务风险在旁路异步与微缓冲“零闪现”模式间权衡；命中红线时毫秒级取消上游推理释放显存并按`content_filter`协议优雅收尾，配套超时与`Fail-Open / Fail-Closed`分级退化。
 3. **以指标正文解耦、异步不可逆清洗与哈希互斥分流闭合数据飞轮**：全量输出零正文的`OpenTelemetry GenAI`指标，仅对授权租户通过短`TTL`缓冲精准捞取四类`Badcase`，经永久丢弃映射的不可逆`PII`擦除后，按指纹哈希互斥反哺`Argilla`专家精修台与独立评测私域盲测集。
 
-至此，推理服务与`AI`网关平台涵盖从架构全景、`0`到`1`最小生产闭环、`1`到`N`规模化进阶到按需选装合规飞轮的全部专章已全部收官。接下来，我们将进入横向贯穿训推全栈的经营中枢——[智算`FinOps`成本与效能运营平台建设](/ai/thousand-gpu-cluster/ai-platform-engineering/ai-finops-and-cost-governance)，汇聚硬件折旧、多池卡时、冷热存储与网关流式及缓存`Token`明细，算清每一笔单百万`Token`的真实硬件成本。
+至此，推理服务与`AI`网关平台涵盖从架构全景、`0`到`1`最小生产闭环、`1`到`N`规模化进阶到按需选装合规飞轮的全部专章已全部收官。接下来，我们将进入横向贯穿训推全栈的经营中枢——[智算`FinOps`成本与效能运营平台建设](/ai/infra/ai-platform-engineering/ai-finops-and-cost-governance)，汇聚硬件折旧、多池卡时、冷热存储与网关流式及缓存`Token`明细，算清每一笔单百万`Token`的真实硬件成本。
 
 ## 参考资料
 

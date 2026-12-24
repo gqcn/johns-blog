@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/ai-fabric-telemetry-and-leaf-spine-topology-dashboard"
+slug: "/ai/infra/ai-fabric-telemetry-and-leaf-spine-topology-dashboard"
 title: "78 | 智算网络可观测与叶脊拓扑大盘：交换机遥测、CMDB对齐与作业染色"
 hide_title: true
 keywords:
@@ -30,7 +30,7 @@ last_update:
 
 ![交换机侧遥测采集选型、主机与交换机端到端双向对账及融合CMDB的叶脊物理拓扑作业染色大盘架构](<assets/智算网络可观测与叶脊拓扑大盘：交换机遥测、CMDB对齐与作业染色/image.webp>)
 
-通过[智算集群五维监控架构与实践](/ai/thousand-gpu-cluster/five-dimensional-monitoring-tsdb-dcgm-and-rdma-telemetry)，平台已经掌握了宿主机侧高速`RDMA`网卡的`PFC`暂停帧与光模块`DOM`指标；同时，[智算硬件CMDB与节点池管控平台建设](/ai/thousand-gpu-cluster/ai-hardware-cmdb-and-node-pool-lifecycle-platform)也沉淀了覆盖机房机柜、叶脊交换机与端口连线的五级线缆台账。然而，当一座满载运行多机分布式训练的千卡集群爆发集合通信降速告警时，仅凭主机侧指标与扁平`Grafana`表格依然会迅速撞上两道观测盲区：
+通过[智算集群五维监控架构与实践](/ai/infra/five-dimensional-monitoring-tsdb-dcgm-and-rdma-telemetry)，平台已经掌握了宿主机侧高速`RDMA`网卡的`PFC`暂停帧与光模块`DOM`指标；同时，[智算硬件CMDB与节点池管控平台建设](/ai/infra/ai-hardware-cmdb-and-node-pool-lifecycle-platform)也沉淀了覆盖机房机柜、叶脊交换机与端口连线的五级线缆台账。然而，当一座满载运行多机分布式训练的千卡集群爆发集合通信降速告警时，仅凭主机侧指标与扁平`Grafana`表格依然会迅速撞上两道观测盲区：
 
 - **只看主机侧“单眼失明”，难以区分拥塞肇事点与受害者**：主机网卡只能反映自己收到了`PFC`暂停帧或出现缓冲区丢包，却看不清这究竟源于本机光纤端面污染、同台叶交换机（`Leaf`）其他下联端口引发的队列积压连锁阻塞，还是跨可扩展单元（`SU`）上行链路在脊交换机（`Spine`）处爆发的哈希极化冲突与`ECN`显式拥塞标记飙升；
 - **扁平节点列表丢失物理空间坐标**：面对一个跨越`64`卡甚至`512`卡的训练作业，传统监控表格只能罗列一长串孤立的主机名与网卡号，值班工程师无法一眼看清“受损作业究竟占用了哪几台叶交换机、哪几条同轨端口，异常告警是否收敛在同一支光纤或同一台上行脊交换机上”。
@@ -140,7 +140,7 @@ flowchart TB
     class LF1,N1 err;
 ```
 
-借助这一宏观拓扑大盘，`SRE`能够第一时间形成清晰判断：如果画布上某条物理连线已经双向标红（如上图`gpu-node-07`与`Leaf-SU1-Rail0 Port 7`），直接按光衰或单口异常处置；若全网叶脊物理拓扑与双端光链路均呈绿色健康、作业却依然出现迭代步抖动，则顺理成章下钻进入[分布式训练通信追踪与毛刺剖析](/ai/thousand-gpu-cluster/distributed-training-nccl-profiler-and-ebpf-jitter-analysis)，借助`NCCL Profiler Plugin`与`eBPF`探针捕获微秒级宿主机调度抢占与瞬态重传毛刺。
+借助这一宏观拓扑大盘，`SRE`能够第一时间形成清晰判断：如果画布上某条物理连线已经双向标红（如上图`gpu-node-07`与`Leaf-SU1-Rail0 Port 7`），直接按光衰或单口异常处置；若全网叶脊物理拓扑与双端光链路均呈绿色健康、作业却依然出现迭代步抖动，则顺理成章下钻进入[分布式训练通信追踪与毛刺剖析](/ai/infra/distributed-training-nccl-profiler-and-ebpf-jitter-analysis)，借助`NCCL Profiler Plugin`与`eBPF`探针捕获微秒级宿主机调度抢占与瞬态重传毛刺。
 
 ## Ubuntu 26.04交换机遥测与大盘实现
 

@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/end-to-end-model-production-pipeline-dag-and-quality-gate"
+slug: "/ai/infra/end-to-end-model-production-pipeline-dag-and-quality-gate"
 title: "56 | 端到端模型生产流水线（Pipeline）：语料衔接、微调对齐与评测准入"
 hide_title: true
 keywords:
@@ -206,7 +206,7 @@ flowchart TB
 
 ![委托独立评测平台的三维质量门禁与模型制品血缘晋升：通用基准防遗忘、私域加密盲测防注水、安全红线一票否决与XEOS定稿入库](<assets/端到端模型生产流水线（Pipeline）建设：串联语料、微调对齐与评测准入/image-2.webp>)
 
-流水线的出口关卡是**自动化评测与质量门禁裁决**。为彻底杜绝训练侧“运动员兼裁判”主观放行或训练语料混入公开测试集引发的刷分虚高，`pipeline`模块**不在内部私设裁判题库，而是通过进程内显式契约委托下一节独立的[模型评测与安全准入平台](/ai/thousand-gpu-cluster/ai-platform-engineering/model-evaluation-and-safety-platform)（大仓`eval`模块）**并发执行三道刚性门禁：
+流水线的出口关卡是**自动化评测与质量门禁裁决**。为彻底杜绝训练侧“运动员兼裁判”主观放行或训练语料混入公开测试集引发的刷分虚高，`pipeline`模块**不在内部私设裁判题库，而是通过进程内显式契约委托下一节独立的[模型评测与安全准入平台](/ai/infra/ai-platform-engineering/model-evaluation-and-safety-platform)（大仓`eval`模块）**并发执行三道刚性门禁：
 
 | 门禁核验维度 | 典型评测引擎与测试集 | 流水线质量门禁（`Quality Gate`）准入红线 |
 | :--- | :--- | :--- |
@@ -515,7 +515,7 @@ func EvaluateAndPromote(
 2. **以无状态`Reconciler`与极简`pipeline.yaml`收口编排体验**：以四张核心表叠加“事件唤醒 + `master_only`兜底对账”替代易丢现场的内存协程，通过两段式幂等锁防切主重提单；对外提供顺序流与显式`DAG`双形态`pipeline.yaml`，支持提交前整图`--dry-run`（联动`5D`显存与队列预检）并打通黑白屏同源视图。
 3. **坚持共享网盘中间零拷贝与独立评测硬门禁**：阶段间依托`XSKY MeshFS`原位共享百`GB`检查点、仅在数据库传递轻量路径指针并支持确定性缓存跳过；出口跨模块委托独立`eval`平台守住能力、防注水盲测与安全红线，全绿达标后方写入不可变血缘并归档`XSKY XEOS`。
 
-把队列准入、交互开发、同步与强化学习训练、排障取证、实验跟踪、运行期资源治理与自动化模型流水线全部拉通后，最后一步是从“功能完备”走向“人机协同顺手且持续自进化”——下一篇收官专章我们将介绍[训练平台AI Native协同与受控自治](/ai/thousand-gpu-cluster/training-ai-native-cli-agent-assistant-and-rightsizing)，拆解`CLI`双流契约、进程内小助手、`Plan-Confirm-Apply`写门禁以及基于历史运行画像的规格优化与三端运营飞轮。
+把队列准入、交互开发、同步与强化学习训练、排障取证、实验跟踪、运行期资源治理与自动化模型流水线全部拉通后，最后一步是从“功能完备”走向“人机协同顺手且持续自进化”——下一篇收官专章我们将介绍[训练平台AI Native协同与受控自治](/ai/infra/training-ai-native-cli-agent-assistant-and-rightsizing)，拆解`CLI`双流契约、进程内小助手、`Plan-Confirm-Apply`写门禁以及基于历史运行画像的规格优化与三端运营飞轮。
 
 ## 参考资料
 

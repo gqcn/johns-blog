@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/experiment-tracking-templates-tensorboard-and-lineage"
+slug: "/ai/infra/experiment-tracking-templates-tensorboard-and-lineage"
 title: "54 | 实验跟踪与配置复现：版本化模板、按需TensorBoard与离线血缘闭环"
 hide_title: true
 keywords:
@@ -174,7 +174,7 @@ flowchart TB
 这套看似轻巧的共享代理机制，同时带来了三重立竿见影的工程收益：
 1. **单空间百场实验自然同屏叠图对比**：在多机分布式训练中，通常由`0`号主进程（`Rank-0`）统一汇总写入`tfevents`事件日志。因为平台把同一空间下所有训练作业的输出路径都规范到了`/workspace/.platform-experiments/<job-id>/tb_logs`，共享查看器只需以`--logdir=/experiments`启动，团队成员就能在页面左侧直接勾选任意十余场历史和正在跑的实验，把它们的`Loss`曲线叠在同一个坐标系里一眼比高下；
 2. **严格只读挂载与零算力侵占**：查看器容器固定调度在便宜的通用纯`CPU`节点池（`0-GPU`），绝不抢占昂贵的计算加速卡，并且以`readOnly: true`只读权限挂载实验目录，从内核层面杜绝误删或污染训练检查点的风险；
-3. **复用七层泛域名代理与`30`分钟自动缩零**：直接复用[交互式开发工作台](/ai/thousand-gpu-cluster/multi-tenant-interactive-dev-workbench-jupyterhub-webide-and-ssh-gateway)已经建好的七层泛域名内存代理完成团队权限校验；当无人访问超过`30`分钟时，由控制面选主运行的单点后台任务（`master_only`巡检器，确保多副本高可用部署下同一时刻仅主节点执行一次，避免重复操作）自动将其`Deployment`副本数缩回`0`，平时常驻资源消耗严格归零。
+3. **复用七层泛域名代理与`30`分钟自动缩零**：直接复用[交互式开发工作台](/ai/infra/multi-tenant-interactive-dev-workbench-jupyterhub-webide-and-ssh-gateway)已经建好的七层泛域名内存代理完成团队权限校验；当无人访问超过`30`分钟时，由控制面选主运行的单点后台任务（`master_only`巡检器，确保多副本高可用部署下同一时刻仅主节点执行一次，避免重复操作）自动将其`Deployment`副本数缩回`0`，平时常驻资源消耗严格归零。
 
 ### Project/Run模型与tfevents标量异步解析
 
@@ -184,7 +184,7 @@ flowchart TB
 
 1. **用`Project / Run`两层模型把零散作业组织成“课题”**：如果只按底层调度作业号`job_id`平铺展示，一个团队跑了一百个任务后列表很快就会乱成一锅粥。平台在工作空间之下抽象出类似“课题文件夹 + 单次试验记录”的两层实体——**`Project`**对应一项连续的算法攻关课题（比如`qwen-code-sft-q4`），**`Run`**对应课题下的每一次具体训练执行。每个`Run`通过数据库唯一约束与训练作业`job_id`（或开发工作台里的小样本试跑记录）**幂等绑定**（即无论回调重试多少次，都不会重复建出脏记录），并自动挂接前文冻结的五元组不可变快照，让同课题下的数十轮迭代天然成组沉淀；
 2. **后台按字节书签无侵入尾追解析`tfevents`标量**：这里最关键的工程原则是**绝不强迫算法工程师改动训练代码去接私有埋点`SDK`**。只要训练框架按默认约定往共享网盘`/workspace/.platform-experiments/<job-id>/tb_logs`写日志，控制面上的`master_only`轻量解析协程就会像给一本正在连载的厚书夹上书签一样，记录每个文件上次读到的**字节游标（`byte_offset`）**，每隔`15 ~ 30`秒低频轮询一次（刻意控制频率，防止对`XSKY MeshFS`元数据面制造高频扫描风暴），只把刚刚新追加的几条记录增量解析出来，写入结构化指标表。
-   解析落库的核心标量既覆盖常规预训练与微调的`train/loss`（训练损失）、`eval/loss`（验证集损失）、`grad_norm`（梯度范数，反映参数更新是否剧烈震荡）与`lr`（当前学习率），也覆盖强化学习后训练的`rl/reward_mean`（平均奖励分）、`rl/kl`（新旧策略偏离度`KL`散度）与`rl/entropy`（输出策略熵/多样性）。这份持续沉淀下来的结构化数据流，对上能直接撑起控制台实验排行榜，对下则无缝供数给下一篇的[训练运行期资源治理与止损](/ai/thousand-gpu-cluster/training-runtime-resource-governance-and-stop-loss)引擎，真正实现“零代码侵入的实时`Loss`尖峰与过拟合监测”。
+   解析落库的核心标量既覆盖常规预训练与微调的`train/loss`（训练损失）、`eval/loss`（验证集损失）、`grad_norm`（梯度范数，反映参数更新是否剧烈震荡）与`lr`（当前学习率），也覆盖强化学习后训练的`rl/reward_mean`（平均奖励分）、`rl/kl`（新旧策略偏离度`KL`散度）与`rl/entropy`（输出策略熵/多样性）。这份持续沉淀下来的结构化数据流，对上能直接撑起控制台实验排行榜，对下则无缝供数给下一篇的[训练运行期资源治理与止损](/ai/infra/training-runtime-resource-governance-and-stop-loss)引擎，真正实现“零代码侵入的实时`Loss`尖峰与过拟合监测”。
 
 ## 双模离线同步与最优权重血缘绑定
 
@@ -499,7 +499,7 @@ swanlab watch /workspace/.platform-experiments --host 0.0.0.0 --port 5092
 3. **打通在线/离线双模同步及最优`Checkpoint`资产血缘**：按算力池网络连通画像自动切换模式——内网连通池注入确定性`RUN_ID`免查直跳、纯断网隔离池自动切`offline`落盘并支持事后一键还原；实验收尾时直接从曲线最优拐点锁定防过拟合检查点，连同五元组快照与指标成绩单原子写入`asset`模型血缘树。
 4. **落地可比性护栏与`Agent`有界超参实验闭环**：通过跨基座、跨词表与跨验证集三道不可比护栏阻断误导性`Loss`对比，依托并发上限、卡时预算熔断、`5D`显存预检与早剪枝淘汰机制安全编排有界超参搜索矩阵，打通从`DevBox`小样本冒烟到批量选优的人机协同实验飞轮。
 
-至此，前两篇已经分别打通了底层算力态/日志事件可观测，以及业务侧的`tfevents`无侵入标量解析与实验模型。拿到这两路实时数据后，平台便具备了在作业运行期主动识别静默僵死、申多用少、训练动力学发散与时长存储越界的能力——下一篇我们将深入拆解[训练运行期资源治理与止损：僵死空烧检测、动力学早停与边界熔断](/ai/thousand-gpu-cluster/training-runtime-resource-governance-and-stop-loss)，系统落地防误杀豁免闸门、`L0 ~ L3`分级处置状态机与差异化优雅退场设计。
+至此，前两篇已经分别打通了底层算力态/日志事件可观测，以及业务侧的`tfevents`无侵入标量解析与实验模型。拿到这两路实时数据后，平台便具备了在作业运行期主动识别静默僵死、申多用少、训练动力学发散与时长存储越界的能力——下一篇我们将深入拆解[训练运行期资源治理与止损：僵死空烧检测、动力学早停与边界熔断](/ai/infra/training-runtime-resource-governance-and-stop-loss)，系统落地防误杀豁免闸门、`L0 ~ L3`分级处置状态机与差异化优雅退场设计。
 
 ## 参考资料
 

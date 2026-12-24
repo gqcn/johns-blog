@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/volcano-architecture-hierarchical-queue-gang-and-preemption"
+slug: "/ai/infra/volcano-architecture-hierarchical-queue-gang-and-preemption"
 title: "29 | Volcano批调度架构与定制：插件机制、层级队列、Gang与跨队列抢占"
 hide_title: true
 keywords:
@@ -371,7 +371,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | <NW b>同队列`capability`截断盲区</NW> | `enqueue`对所有插件实行**一票否决**：`overcommit`只放大集群总容量，而`capacity / proportion`仍按队列自身未放大的`capability`校验`allocated + inqueue + minReq <= capability`。若`A`、`B`在**同一队列**且`A`已吃满该队列`capability`，全局`overcommit-factor`调到`2.0`也救不了`B` | 通过`kubectl describe podgroup`区分事件：`resource in cluster is overused`为全局`overcommit`拦截，`queue resource quota insufficient`则为队列`capacity`拦截；同队列场景需合理放大队列`capability`、在自定义队列插件中独立引入队列级超额入队系数，或拆分整机与碎卡队列 |
 | <NW b>缓冲上限二次锁死与控制面反噬</NW> | `50%`缓冲仍是有限水库，若`2 ~ 3`个多机大作业同时被碎片卡在`Inqueue`，会再次打满缓冲触发阻塞；反之若盲目把系数拉到`3.0+`甚至关闭`overcommit`，又会退回海量`Pending Pod`洪峰拖慢`etcd`与单主`Session` | 结合集群最大单作业规模与日常排队深度，从`1.3 ~ 1.5`起步灰度调优，并持续观测`vc-scheduler`单轮`Session`耗时与集群`Pending Pod`总量 |
-| <NW b>反向诱发大作业饿死与碎片恶化</NW> | 小任务`B`不断越过`A`进入集群消费空闲卡，若持续有小任务涌入且打散落点，会把陆续释放的节点再次打碎，令大作业`A`永久凑不齐整机而饿死 | **治本必须打组合拳**：小任务入口叠加高`GPU`权重`binpack`紧塞半满机（详见[训推Binpack与Spread调度实战](/ai/thousand-gpu-cluster/binpack-vs-spread-scheduling-for-training-and-inference)），运行期配合受控`Descheduler`腾退低水位碎卡（详见[智算集群碎片整理与重调度实战](/ai/thousand-gpu-cluster/gpu-defragmentation-and-controlled-descheduler-practice)），并结合`priority / sla`等待提权或抢占保障高优大作业 |
+| <NW b>反向诱发大作业饿死与碎片恶化</NW> | 小任务`B`不断越过`A`进入集群消费空闲卡，若持续有小任务涌入且打散落点，会把陆续释放的节点再次打碎，令大作业`A`永久凑不齐整机而饿死 | **治本必须打组合拳**：小任务入口叠加高`GPU`权重`binpack`紧塞半满机（详见[训推Binpack与Spread调度实战](/ai/infra/binpack-vs-spread-scheduling-for-training-and-inference)），运行期配合受控`Descheduler`腾退低水位碎卡（详见[智算集群碎片整理与重调度实战](/ai/infra/gpu-defragmentation-and-controlled-descheduler-practice)），并结合`priority / sla`等待提权或抢占保障高优大作业 |
 | <NW b>异构同名卡混算失真</NW> | 原生`overcommit`仅按资源名`nvidia.com/gpu`汇总全局总账，不区分`B200 / H200 / L40S`。当某一昂贵卡型已满载碎片化而另一廉价卡型大量空闲时，全局`1.5`倍总账仍会持续放行大量贵卡作业转`Inqueue`堆积无效`Pending Pod` | 异构多卡集群尽量按节点池/队列隔离，或在卡级配额插件中按具体卡型号分别核算`Inqueue`缓冲 |
 | <NW b>监控误告警与弹性扩容误触发</NW> | 放宽入队后原本留在`PodGroup=Pending`的作业会提前生成真实`Pending Pod`，可能触发按`Pending Pod`数量或时长配置的误告警；若集群接入了按`Pending Pod`驱动的`Cluster Autoscaler`，还可能诱发超出预期的过度扩容 | 将排队告警指标与`PodGroup`相位及队列配额关联解耦；启用云端节点弹性扩容的集群应谨慎评估`overcommit-factor`与节点组上限的联动 |
 | <NW b>扩大`Session`扫描与抢占抖动</NW> | 更多无法立即落位的`Pod`滞留于`Inqueue`中，每轮`1s`周期`Session`的`allocate / preempt / reclaim`都需重复扫描；若低优或核心作业未明确标注抢占边界，易引发无效抢占评估开销与状态抖动 | 严格落实后文`volcano.sh/preemptable: "true/false"`显式标注与`gang`保护阈值规范，控制无效抢占触发 |

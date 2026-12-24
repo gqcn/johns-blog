@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling"
+slug: "/ai/infra/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling"
 title: "66 | 多机推理与PD分离编排：NIXL高速KV直传、Dynamo与Kthena落地"
 hide_title: true
 keywords:
@@ -71,7 +71,7 @@ last_update:
 
 正是为了补齐“动态点对点、非连续分页显存、毫秒级零拷贝直传”这三项能力，社区演化出了专用的推理`KV`高速传输引擎，典型代表包括`NVIDIA`开源的**[`NIXL`](https://github.com/ai-dynamo/nixl)（NVIDIA Inference Xfer Library）**以及开源项目**[`Mooncake Transfer Engine`](https://github.com/kvcache-ai/Mooncake)**。它们向下统一屏蔽了机内`NVLink`、跨机`GPUDirect RDMA`（以及主机内存、`NVMe`等异构介质）的底层差异，向上为`vLLM`、`SGLang`等推理引擎提供统一的异步点对点零拷贝读写接口。在引擎侧的角色配置中，负责算出并输出`KV Cache`的`Prefill`实例对应**`KV`生产者（`kv_producer`）**，而接收`KV Cache`并接棒吐词的`Decode`实例对应**`KV`消费者（`kv_consumer`）**。
 
-在网络分工上，`PD`分离的跨容器协作与本专栏[同步预训练两阶段双平面通信](/ai/thousand-gpu-cluster/spmd-pretraining-and-sft-kubeflow-trainer-vram-precheck)一脉相承，严格遵循**“带内`eth0`轻量握手寻址 + 高速参数网`GPUDirect RDMA`显存直传”**的双平面设计，完整交互流程如下：
+在网络分工上，`PD`分离的跨容器协作与本专栏[同步预训练两阶段双平面通信](/ai/infra/spmd-pretraining-and-sft-kubeflow-trainer-vram-precheck)一脉相承，严格遵循**“带内`eth0`轻量握手寻址 + 高速参数网`GPUDirect RDMA`显存直传”**的双平面设计，完整交互流程如下：
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif", "primaryColor": "#EFF6FF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "actorBkg": "#EFF6FF", "actorBorderColor": "#2563EB", "actorTextColor": "#0F172A", "actorLineColor": "#94A3B8", "signalColor": "#334155", "signalTextColor": "#0F172A", "noteBkgColor": "#FFFBEB", "noteBorderColor": "#F59E0B", "noteTextColor": "#0F172A"}, "sequence": {"mirrorActors": false, "actorMargin": 24, "width": 152, "height": 52, "messageMargin": 34, "boxMargin": 12, "noteMargin": 10, "wrap": false}}}%%
@@ -98,7 +98,7 @@ sequenceDiagram
 ![高密多芯片协同推理计算主板实拍：NVIDIA GB200 Grace Blackwell NVL4计算主板在同一基板上集成上方4颗Blackwell加速芯片与下方2颗Grace处理器及LPDDR5X内存阵列，底部排布高密MCIO高速扩展接口对接RDMA网卡，为跨实例低延迟KV Cache直传提供硬件支撑](<assets/多机分布式推理平台建设：PD分离、Dynamo与Kthena编排及弹性伸缩/image-1.webp>)
 
 :::warning 在线推理无状态底线重申
-即便架构升级为跨多机`TP / Wide EP`推理或`PD`分离模式，**所有`Prefill`与`Decode Pod`依然`100%`不挂载`XSKY MeshFS`等任何跨节点共享网盘**。静态模型权重继续沿用前文[无状态模型部署实战](/ai/thousand-gpu-cluster/stateless-model-serving-local-nvme-cas-and-multi-lora)确立的“节点本地`NVMe CAS`缓存盘只读加载”规范，而运行期动态产生的`KV Cache`完全经[`NVIDIA NIXL`](https://github.com/ai-dynamo/nixl)或[`Mooncake Transfer Engine`](https://github.com/kvcache-ai/Mooncake)在显存/内存间点对点`RDMA`流转，全程不落盘污染训练共享文件系统。
+即便架构升级为跨多机`TP / Wide EP`推理或`PD`分离模式，**所有`Prefill`与`Decode Pod`依然`100%`不挂载`XSKY MeshFS`等任何跨节点共享网盘**。静态模型权重继续沿用前文[无状态模型部署实战](/ai/infra/stateless-model-serving-local-nvme-cas-and-multi-lora)确立的“节点本地`NVMe CAS`缓存盘只读加载”规范，而运行期动态产生的`KV Cache`完全经[`NVIDIA NIXL`](https://github.com/ai-dynamo/nixl)或[`Mooncake Transfer Engine`](https://github.com/kvcache-ai/Mooncake)在显存/内存间点对点`RDMA`流转，全程不落盘污染训练共享文件系统。
 :::
 
 ## 四大多机推理编排方案选型对比

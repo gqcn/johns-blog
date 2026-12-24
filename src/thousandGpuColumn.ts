@@ -10,5 +10,4 @@ export const thousandGpuDocIdPrefix =
   'docs/AI技术/技术专栏/AI Infra千卡集群实战/';
 
 /** Column home. The navbar item opens this page inside the column sidebar. */
-export const thousandGpuHomePath =
-  '/ai/thousand-gpu-cluster-knowledge-graph';
+export const thousandGpuHomePath = '/ai/infra';

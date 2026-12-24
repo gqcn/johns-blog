@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/gpu-virtualization-and-dra-monitoring-attribution"
+slug: "/ai/infra/gpu-virtualization-and-dra-monitoring-attribution"
 title: "77 | 切卡与DRA监控归因实践：MPS、MIG、HAMi与ResourceSlice口径治理"
 hide_title: true
 keywords:
@@ -30,7 +30,7 @@ last_update:
 
 ![五类切卡与DRA指标归因边界对比、底层采集映射机理与平台统一预聚合口径架构](<assets/切卡与DRA监控归因实践：MPS、MIG、HAMi与ResourceSlice口径治理/image.webp>)
 
-完成[智算集群五维监控架构与实践](/ai/thousand-gpu-cluster/five-dimensional-monitoring-tsdb-dcgm-and-rdma-telemetry)的节点级遥测采集后，在“一容器独占整张物理卡”的单纯训练环境里，[`DCGM Exporter`](https://github.com/NVIDIA/dcgm-exporter)只需查询`Kubelet`的`PodResources gRPC`套接字（`/var/lib/kubelet/pod-resources/kubelet.sock`），就能把物理卡`UUID`与业务`Pod`一一对应。
+完成[智算集群五维监控架构与实践](/ai/infra/five-dimensional-monitoring-tsdb-dcgm-and-rdma-telemetry)的节点级遥测采集后，在“一容器独占整张物理卡”的单纯训练环境里，[`DCGM Exporter`](https://github.com/NVIDIA/dcgm-exporter)只需查询`Kubelet`的`PodResources gRPC`套接字（`/var/lib/kubelet/pod-resources/kubelet.sock`），就能把物理卡`UUID`与业务`Pod`一一对应。
 
 然而，在同时混跑交互开发、轻量模型推理与多租户共享池的企业级智算集群中，不同节点池往往并存`Time-Slicing`、`CUDA MPS`、`NVIDIA MIG`、[`CNCF HAMi`](https://github.com/Project-HAMi/HAMi)用户态软切卡以及原生[`Kubernetes DRA`](https://kubernetes.io/docs/concepts/scheduling-eviction/dynamic-resource-allocation/)（动态资源分配）五类供给形态。一旦把面向整卡的采集与查询口径直接套用到异构分卡池，监控平台会立即暴露四类典型归因失真：
 
@@ -56,27 +56,27 @@ last_update:
 在整体采集与收口架构上，平台不应要求上层看板或账单系统去感知底层五花八门的切卡方式，而是由`vmagent`完成双路采集与标签清洗后，统一汇入[`VictoriaMetrics`](https://github.com/VictoriaMetrics/VictoriaMetrics)并经`vmalert`预聚合规则归一为**物理硬件视图**与**业务容器/声明归因视图**两套干净口径：
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#475569", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}, "flowchart": {"curve": "basis", "wrappingWidth": 460, "nodeSpacing": 18, "rankSpacing": 38, "padding": 14, "subGraphTitleMargin": {"top": 10, "bottom": 16}}}}%%
-flowchart LR
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#475569", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}, "flowchart": {"curve": "basis", "wrappingWidth": 460, "nodeSpacing": 16, "rankSpacing": 36, "padding": 14, "subGraphTitleMargin": {"top": 10, "bottom": 16}}}}%%
+flowchart TB
     subgraph NodeSources ["<span style='white-space:nowrap'><b>节点侧五类分配形态遥测源</b></span>"]
         direction TB
         S1["<b>整卡 / Time-Slicing / MPS</b><br/>DCGM Exporter :9400<br/>按物理 UUID 汇总防镜像翻倍"]
-        S2["<b>NVIDIA MIG / Kubernetes DRA</b><br/>DCGM Exporter 4.10+ :9400<br/>GI/CI 去重 + ResourceSlice Informer"]
-        S3["<b>CNCF HAMi 软切卡池</b><br/>HAMi-core 共享内存 → vGPUmonitor :9394<br/>容器级显存与 SM 时间片用量"]
+        S2["<b>NVIDIA MIG / Kubernetes DRA</b><br/>DCGM Exporter 4.10+ :9400<br/>GI/CI 去重 · ResourceSlice 富化"]
+        S3["<b>CNCF HAMi 软切卡池</b><br/>HAMi-core → vGPUmonitor :9394<br/>共享内存采集显存与 SM 用量"]
     end
 
     subgraph Collect ["<span style='white-space:nowrap'><b>采集清洗与存储层</b></span>"]
-        VMA["<b>vmagent 边缘抓取</b><br/>honor_labels: true<br/>剔除高基数描述型指标"] ==> VM["<b>VictoriaMetrics 集群</b><br/>原始物理序列 + 容器切分序列"]
+        direction LR
+        VMA["<b>vmagent 边缘抓取</b><br/>honor_labels: true<br/>剔除高基数描述型指标"] ==> VM["<b>VictoriaMetrics 集群</b><br/>汇聚原始物理卡序列<br/>与容器切分指标序列"]
     end
 
     subgraph Unify ["<span style='white-space:nowrap'><b>vmalert 统一归因收口层</b></span>"]
         direction TB
         R1["<b>物理硬件唯一口径</b><br/>platform:gpu_board_power_watts:physical<br/>按 (node, UUID) 严格去重"]
-        R2["<b>业务归因统一口径</b><br/>platform:pod_gpu_memory_used_bytes<br/>整卡/MIG/DRA 与 HAMi 正交并集"]
+        R2["<b>业务归因统一口径</b><br/>platform:pod_gpu_memory_used_bytes:unified<br/>整卡/MIG/DRA 与 HAMi 正交并集"]
     end
 
-    NodeSources ==> Collect
-    VM ==> Unify
+    NodeSources ==>|"双路抓取 (:9400 / :9394)"| Collect ==>|"30s 预聚合收口"| Unify
 
     classDef src fill:#FFFFFF,stroke:#64748B,stroke-width:1.5px,color:#0F172A;
     classDef col fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#0F172A;
@@ -90,7 +90,7 @@ flowchart LR
 
 ### Time-Slicing镜像翻倍与防重聚拢
 
-在[GPU虚拟化与共享方案](/ai/thousand-gpu-cluster/gpu-virtualization-and-sharing-overview)中落地`NVIDIA Device Plugin`时间片轮转（`Time-Slicing`）时，底层驱动并不会在硅片上划分出独立的计算核心或显存槽位，而只是把一张物理显卡在调度层声明为多个逻辑副本（例如`replicas: 4`），任由多个容器通过宿主机驱动竞争同一张物理卡。
+在[GPU虚拟化与共享方案](/ai/infra/gpu-virtualization-and-sharing-overview)中落地`NVIDIA Device Plugin`时间片轮转（`Time-Slicing`）时，底层驱动并不会在硅片上划分出独立的计算核心或显存槽位，而只是把一张物理显卡在调度层声明为多个逻辑副本（例如`replicas: 4`），任由多个容器通过宿主机驱动竞争同一张物理卡。
 
 当运维人员在`DCGM Exporter`中开启`--kubernetes-virtual-gpus`（环境变量`KUBERNETES_VIRTUAL_GPUS=true`）尝试给共享容器打标签时，导出器实际上只能读取**物理卡的全局硬件状态**，并将其镜像复制到绑定到该卡的每一个业务`Pod`标签组合上：
 
@@ -99,7 +99,7 @@ flowchart LR
 
 ### CUDA MPS止步守护进程的硬件机理
 
-在同租户高并发小模型推理池中启用[CUDA MPS原理与切卡实践](/ai/thousand-gpu-cluster/cuda-mps-architecture-and-sharing-practice)的方案后，许多团队会困惑于`DCGM`指标里的`pod`标签要么为空、要么全部落到了`mps-control-daemon`守护容器名下。这一现象的根源在于现代`Volta+ MPS`的硬件上下文合并机制：
+在同租户高并发小模型推理池中启用[CUDA MPS原理与切卡实践](/ai/infra/cuda-mps-architecture-and-sharing-practice)的方案后，许多团队会困惑于`DCGM`指标里的`pod`标签要么为空、要么全部落到了`mps-control-daemon`守护容器名下。这一现象的根源在于现代`Volta+ MPS`的硬件上下文合并机制：
 
 ![Pre-Volta与现代Volta+架构下CUDA MPS多进程并发执行原理：多个客户端进程虽然拥有独立虚拟地址空间并直投硬件WorkQueues，但在NVML驱动层统一归属单一MPS Server共享硬件上下文](<../../../../800-基础架构/800-GPU虚拟化/200-GPU Share/assets/5000-GPU Share 常见技术方案/image-2.webp>)
 
@@ -109,7 +109,7 @@ flowchart LR
 
 ### NVIDIA MIG实例直达与整卡指标去重
 
-与软件合并上下文的`MPS`截然不同，[MIG物理拆卡原理与实践](/ai/thousand-gpu-cluster/nvidia-mig-partitioning-and-troubleshooting-practice)依托硅片硬件将`SM`计算簇、`L2 Cache`切片、片上交叉开关与`HBM`显存控制器硬切分为彼此隔离的`GPU Instance (GI)`与`Compute Instance (CI)`：
+与软件合并上下文的`MPS`截然不同，[MIG物理拆卡原理与实践](/ai/infra/nvidia-mig-partitioning-and-troubleshooting-practice)依托硅片硬件将`SM`计算簇、`L2 Cache`切片、片上交叉开关与`HBM`显存控制器硬切分为彼此隔离的`GPU Instance (GI)`与`Compute Instance (CI)`：
 
 ![NVIDIA MIG全链路芯片级物理隔离架构：每个MIG实例拥有独立硬件计算核心与显存控制器，支撑DCP剖析指标按GI/CI实例直达业务Pod](<../../../../800-基础架构/800-GPU虚拟化/200-GPU Share/assets/5000-GPU Share 常见技术方案/image-1.webp>)
 
@@ -119,7 +119,7 @@ flowchart LR
 
 ### CNCF HAMi双路指标采集与基数治理
 
-对于不支持硬件`MIG`的`PCIe`推理与开发卡池，[HAMi软切卡原理与实践](/ai/thousand-gpu-cluster/hami-vgpu-principles-and-slicing-practice)通过`HAMi-core`（`libvgpu.so`）在容器内拦截`libcuda.so.1`与`libnvidia-ml.so.1`实现`MB`级显存与百分比算力切分。在这一模式下，宿主机侧的`DCGM Exporter`完全看不到用户态虚拟切分逻辑，只能汇报整张物理卡的宏观水位；真正的容器切分账本需要走**`HAMi`内置的`vGPUmonitor`独立采集链路**：
+对于不支持硬件`MIG`的`PCIe`推理与开发卡池，[HAMi软切卡原理与实践](/ai/infra/hami-vgpu-principles-and-slicing-practice)通过`HAMi-core`（`libvgpu.so`）在容器内拦截`libcuda.so.1`与`libnvidia-ml.so.1`实现`MB`级显存与百分比算力切分。在这一模式下，宿主机侧的`DCGM Exporter`完全看不到用户态虚拟切分逻辑，只能汇报整张物理卡的宏观水位；真正的容器切分账本需要走**`HAMi`内置的`vGPUmonitor`独立采集链路**：
 
 - **共享内存记账与`:9394`暴露机制**：每个`HAMi`容器内的`libvgpu.so`会将实时拦截统计到的显存分配量与算力时间片占用写入宿主机共享内存目录（如`/usr/local/vgpu/containers`）；随`hami-device-plugin` `DaemonSet`同 pod 运行的`vGPUmonitor`周期读取共享内存并结合`NVML`整卡读数，默认监听`:9394/metrics`暴露`Prometheus`格式指标；
 - **留意新旧版本指标命名口径演进**：在早期`HAMi`版本（及兼容`Volcano vGPU`旧图表）中，常见指标名为`vGPU_device_memory_usage_in_bytes`、`vGPU_device_memory_limit_in_bytes`、`HostCoreUtilization`与`HostGPUMemoryUsage`；而在较新`HAMi`版本中，社区逐步推行统一规范的`hami_*`前缀命名（如`hami_vgpu_memory_used_bytes`、`hami_vgpu_memory_limit_bytes`、`hami_container_device_utilization_ratio`与`hami_host_gpu_utilization_ratio`）。平台上线与升级`HAMi`前务必先在节点实测`:9394/metrics`确认版本口径，再通过统一预计算规则屏蔽底层命名变更；
@@ -127,7 +127,7 @@ flowchart LR
 
 ### Kubernetes DRA的ResourceSlice归因
 
-当集群在`Kubernetes v1.32+ / v1.35`环境中采用[Kubernetes DRA原理与实践](/ai/thousand-gpu-cluster/kubernetes-dra-architecture-and-practice)并配合[`k8s-dra-driver-gpu`](https://github.com/NVIDIA/k8s-dra-driver-gpu)编排跨设备拓扑或动态`MIG`实例时，设备资源不再走传统`Device Plugin`的整数槽位计数，而是统一登记在`resource.k8s.io/v1`组下的`ResourceSlice`与`ResourceClaim`对象中。
+当集群在`Kubernetes v1.32+ / v1.35`环境中采用[Kubernetes DRA原理与实践](/ai/infra/kubernetes-dra-architecture-and-practice)并配合[`k8s-dra-driver-gpu`](https://github.com/NVIDIA/k8s-dra-driver-gpu)编排跨设备拓扑或动态`MIG`实例时，设备资源不再走传统`Device Plugin`的整数槽位计数，而是统一登记在`resource.k8s.io/v1`组下的`ResourceSlice`与`ResourceClaim`对象中。
 
 为此，`DCGM Exporter 4.10+`内置了原生`ResourceSlice Informer`数据源解析器：
 

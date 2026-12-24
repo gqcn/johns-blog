@@ -94,7 +94,7 @@ function DocSeoHead(): JSX.Element {
   const isThousandGpu =
     metadata.id.startsWith(thousandGpuDocIdPrefix) ||
     permalink === thousandGpuHomePath ||
-    permalink.startsWith('/ai/thousand-gpu-cluster/');
+    permalink.startsWith('/ai/infra/');
 
   if (isCategoryList) {
     return (

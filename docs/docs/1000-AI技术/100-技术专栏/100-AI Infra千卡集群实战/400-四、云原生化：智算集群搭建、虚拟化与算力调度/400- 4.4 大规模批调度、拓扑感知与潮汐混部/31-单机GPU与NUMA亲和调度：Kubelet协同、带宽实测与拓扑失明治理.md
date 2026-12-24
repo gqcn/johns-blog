@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/gpu-numa-affinity-topology-manager-and-nrt-practice"
+slug: "/ai/infra/gpu-numa-affinity-topology-manager-and-nrt-practice"
 title: "31 | 单机GPU与NUMA亲和调度：Kubelet协同、带宽实测与拓扑失明治理"
 hide_title: true
 keywords:

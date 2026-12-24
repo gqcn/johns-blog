@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/stateless-model-serving-local-nvme-cas-and-multi-lora"
+slug: "/ai/infra/stateless-model-serving-local-nvme-cas-and-multi-lora"
 title: "63 | 无状态模型部署实战：本地NVMe CAS、卷挂载选型与多LoRA复用"
 hide_title: true
 keywords:
@@ -32,7 +32,7 @@ last_update:
 
 完成上一篇的推理引擎选型（`vLLM`与`SGLang`双引擎目录）及单实例内核参数调优后，紧接着便直面在线推理服务落地中最核心的基础设施工程挑战：**如何将几十至上百`GB`的定稿模型权重，以纯无状态、高并发、防冲突、可追溯且最小安全面的方式交付到生产计算节点运行**？
 
-在落地无状态部署模块（`model-serving`）时，严格遵循[资产平台底层存储编排与大制品加速建设](/ai/thousand-gpu-cluster/unified-asset-registry-csi-multipart-upload-and-image-commit)确立的存储解耦原则：**在线推理容器不挂载`XSKY MeshFS`跨节点共享网盘，而是依托节点本地`NVMe CAS`只读缓存盘实现快速拉起与同机多副本复用**。
+在落地无状态部署模块（`model-serving`）时，严格遵循[资产平台底层存储编排与大制品加速建设](/ai/infra/unified-asset-registry-csi-multipart-upload-and-image-commit)确立的存储解耦原则：**在线推理容器不挂载`XSKY MeshFS`跨节点共享网盘，而是依托节点本地`NVMe CAS`只读缓存盘实现快速拉起与同机多副本复用**。
 
 在线推理池的权重分发需要同时解决**版本可追溯**与**高并发弹性冷启动**两大难题。实践中常有两类核心疑问：**为什么不直接用`Git`或[`Git-LFS`](https://git-lfs.com/)管理并拉取模型权重**？**以`S3`对象存储为主拉取时，版本管理又该如何实现**？本专栏采用**控制面元账本管版本 + 数据面`S3`直连加本地`NVMe CAS`缓存**的分层设计：
 
@@ -42,7 +42,7 @@ last_update:
    - 三是无状态推理容器只需只读权重文件，引入分支、工作树和`Git`凭据徒增状态复杂度与安全面。
 
     相比之下，直接面向分布式`S3`对象存储（如`XSKY XEOS`）做并发分片拉取，既能吃满多节点存储带宽，又能天然保持推理节点无状态。
-2. **不用`Git`如何实现模型权重的版本管理**：如同容器镜像由`OCI Registry`（`Manifest + Layer@sha256`）而非`Git`做版本治理，模型权重的版本与血缘统一收口于[统一AI资产平台](/ai/thousand-gpu-cluster/unified-ai-asset-platform-architecture-and-governance)的**`MySQL`三层不可变模型 + `S3 CAS`内容寻址实体池**：
+2. **不用`Git`如何实现模型权重的版本管理**：如同容器镜像由`OCI Registry`（`Manifest + Layer@sha256`）而非`Git`做版本治理，模型权重的版本与血缘统一收口于[统一AI资产平台](/ai/infra/unified-ai-asset-platform-architecture-and-governance)的**`MySQL`三层不可变模型 + `S3 CAS`内容寻址实体池**：
    - **不可变版本与回滚**：`assets`（逻辑模型）→`asset_versions`（不可变版本号与`manifest_sha256`）→`asset_blobs`（按`SHA-256`存储的物理分片）；线上推理清单强制锁定不可变`@sha256`摘要，任何微调只生成新版本而不覆盖旧版本，异常时切换摘要即可秒级回滚。
    - **跨版本物理去重与安全治理**：不同微调版本共用未改动的词表、配置或底座分片时，底层`S3`仅保留单份物理块并通过引用计数执行防误删`GC`；同时内建“语料快照 → 基座 → 训练作业 → 评测报告”全链路血缘、`Safetensors`防`pickle`投毒校验以及`Ready → Released`上线审批门禁，补齐`Git`原生不具备的`AI`治理能力。
 3. **控制面零转发与`model-fetcher`本地`NVMe CAS`并发缓存**：拉取链路严格执行**控制面与数据面路径分离**——资产控制面仅在部署期校验`Released / Safetensors`准入并返回不可变`@sha256 URI`，在启动期未命中缓存时仅返回数十`KB`的分片`Manifest`与短效只读预签名`URL`（或由`model-fetcher`凭受控只读凭证直读`S3`中的不可变`Manifest`），**绝不经由业务服务代理转发百`GB`权重字节流**。每个推理`Pod`启动时，由自动注入的`model-fetcher InitContainer`先加宿主机本地文件锁防同机多副本重复下载，再检查宿主机本地`NVMe`缓存目录（如`/data/ai-platform/model-cache/bases/<model>@sha256:...`）：命中则零网络传输秒级跳过；未命中则`16`路并发**直连**`XSKY XEOS`对象存储拉取`cas/blobs`物理分片，逐片核验`SHA-256`后原子`rename`落盘，最终由主推理容器按`subPath`只读挂载加载。

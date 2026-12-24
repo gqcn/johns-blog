@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/hami-vgpu-principles-and-slicing-practice"
+slug: "/ai/infra/hami-vgpu-principles-and-slicing-practice"
 title: "26 | HAMi软切卡原理与实践：CUDA驱动劫持、四组件协同与MB级切卡落地"
 hide_title: true
 keywords:

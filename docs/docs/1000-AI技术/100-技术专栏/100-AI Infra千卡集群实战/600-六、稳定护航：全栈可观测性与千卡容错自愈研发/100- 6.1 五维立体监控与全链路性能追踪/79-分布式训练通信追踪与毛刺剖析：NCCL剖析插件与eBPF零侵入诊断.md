@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/distributed-training-nccl-profiler-and-ebpf-jitter-analysis"
+slug: "/ai/infra/distributed-training-nccl-profiler-and-ebpf-jitter-analysis"
 title: "79 | 分布式训练通信追踪与毛刺剖析：NCCL剖析插件与eBPF零侵入诊断"
 hide_title: true
 keywords:

@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/gpu-driver-and-cuda-runtime-principles"
+slug: "/ai/infra/gpu-driver-and-cuda-runtime-principles"
 title: "07 | GPU驱动与CUDA运行时原理解析：分层调用链、版本兼容与锁页异步机制"
 hide_title: true
 keywords:
@@ -295,7 +295,7 @@ flowchart TD
 2. **拿捏版本兼容与跨代指令双契约**：分清`nvidia-smi`（驱动支持上限）、`nvcc -V`（编译器版本）与`torch.version.cuda`（框架实载运行时）三重来源；善用驱动向后兼容、同主版本次版本兼容以及跨代芯片的`PTX → JIT → SASS`即时编译法则，即可彻底根治版本冲突与换卡报错。
 3. **用锁页内存与多异步流喂饱算力**：通过主机`Pinned Memory`让`GPU DMA`引擎绕开`CPU`中转直读物理页，并在容器侧成对守住`memlock`与`/dev/shm`双红线；搭配多条`CUDA Stream`将`PCIe`搬运、`Tensor Core`计算与`NCCL`跨卡通信在时间轴上并发重叠。
 
-吃透这些软件栈底层原理后，后续的[智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入](/ai/thousand-gpu-cluster/gpu-baremetal-baseline-and-container-cdi-practice)将直接切入机房一线落地实操，以`Ubuntu 26.04 LTS`八卡裸金属服务器为例，完整打通极简开源驱动基线交付、五信号健康巡检与容器化多版本`CUDA`透明注入。
+吃透这些软件栈底层原理后，后续的[智算节点GPU环境搭建实战：裸机极简驱动基线与容器化CDI透明注入](/ai/infra/gpu-baremetal-baseline-and-container-cdi-practice)将直接切入机房一线落地实操，以`Ubuntu 26.04 LTS`八卡裸金属服务器为例，完整打通极简开源驱动基线交付、五信号健康巡检与容器化多版本`CUDA`透明注入。
 
 ## 参考资料
 

@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/kvcache-aware-prefix-affinity-routing-and-epp-practice"
+slug: "/ai/infra/kvcache-aware-prefix-affinity-routing-and-epp-practice"
 title: "69 | 大模型KVCache感知前缀亲和路由：事件目录、EPP协议与防热点打分"
 hide_title: true
 keywords:
@@ -32,7 +32,7 @@ last_update:
 
 ![盲目轮询两大算力黑洞与双层接力智能路由全景：前缀缓存撕裂与旗舰算力空烧痛点及Envoy ExtProc语义路由接力KVCache感知端点选择](<assets/大模型智能推理路由建设实战：KVCache感知前缀亲和路由与混合模型语义路由/image.webp>)
 
-在前面陆续落地了[企业级`AI`网关鉴权与计量](/ai/thousand-gpu-cluster/enterprise-ai-gateway-streaming-billing-quota-and-canary-practice)、[企业级`AI`网关流量控制与容错](/ai/thousand-gpu-cluster/enterprise-ai-gateway-traffic-control-resilience-and-isolation)、[多机推理与`PD`分离编排](/ai/thousand-gpu-cluster/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling)、[在线推理弹性伸缩与无损缩容](/ai/thousand-gpu-cluster/inference-autoscaling-and-sse-graceful-draining)以及[在线推理灰度发布与假死自愈](/ai/thousand-gpu-cluster/inference-canary-release-warmup-and-self-healing)之后，平台已经具备了安全计量入口、多维流控容错、跨机分离池与高可用自愈底座。然而，当请求真正准备转发给后端多副本无状态推理池时，如果沿用传统微服务的随机或轮询（`Round-Robin`）负载均衡，生产集群立刻会面临两处巨大的算力黑洞：
+在前面陆续落地了[企业级`AI`网关鉴权与计量](/ai/infra/enterprise-ai-gateway-streaming-billing-quota-and-canary-practice)、[企业级`AI`网关流量控制与容错](/ai/infra/enterprise-ai-gateway-traffic-control-resilience-and-isolation)、[多机推理与`PD`分离编排](/ai/infra/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling)、[在线推理弹性伸缩与无损缩容](/ai/infra/inference-autoscaling-and-sse-graceful-draining)以及[在线推理灰度发布与假死自愈](/ai/infra/inference-canary-release-warmup-and-self-healing)之后，平台已经具备了安全计量入口、多维流控容错、跨机分离池与高可用自愈底座。然而，当请求真正准备转发给后端多副本无状态推理池时，如果沿用传统微服务的随机或轮询（`Round-Robin`）负载均衡，生产集群立刻会面临两处巨大的算力黑洞：
 
 - **轮询打散彻底摧毁多轮对话与`Agent`前缀缓存**：一个部署了`8`个无状态[`vLLM`](https://github.com/vllm-project/vllm) / [`SGLang`](https://github.com/sgl-project/sglang)副本的推理池，用户第`1`轮携带`20K`代码仓库背景落在`Pod-0`算出了热乎的`Prefix KV Cache`，第`2`轮追问却被轮询甩到显存空空的`Pod-3`——`Pod-3`被迫重新完整执行一遍`20K`提示词的`Prefill`计算，令集群理论前缀命中率骤降至`1/N`（仅`12.5%`），不仅首字延迟（`TTFT`）居高不下，更将宝贵的算力反复消耗在重复读前文上；
 - **全量流量无脑打向旗舰模型造成数倍卡时浪费**：线上请求中往往存在大量格式转换、常规摘要或简单问答，轻量模型池即可低延迟承接；若不加甄别统统发往高成本的`72B / MoE`旗舰模型池，整体卡时消耗将成倍抬升。
@@ -220,7 +220,7 @@ sequenceDiagram
 ```
 
 这段协议交互中藏着三个直接影响生产稳定性的关键设计：
-- **返回有序候选列表而非单个地址**：`EPP`把按综合分降序排列的端点写入标准协议头`x-gateway-destination-endpoint`与`envoy.lb`动态元数据。配合前文[企业级`AI`网关流量控制与容错](/ai/thousand-gpu-cluster/enterprise-ai-gateway-traffic-control-resilience-and-isolation)的“首包前安全重试”原则，当首选`Pod-0`恰巧瞬时建连失败或刚进入摘流排水态时，网关无需二次回调`EPP`，直接按序切换至`Pod-2`完成无感容错；
+- **返回有序候选列表而非单个地址**：`EPP`把按综合分降序排列的端点写入标准协议头`x-gateway-destination-endpoint`与`envoy.lb`动态元数据。配合前文[企业级`AI`网关流量控制与容错](/ai/infra/enterprise-ai-gateway-traffic-control-resilience-and-isolation)的“首包前安全重试”原则，当首选`Pod-0`恰巧瞬时建连失败或刚进入摘流排水态时，网关无需二次回调`EPP`，直接按序切换至`Pod-2`完成无感容错；
 - **明确的流控与过载状态码语义**：当`InferencePool`内无任何健康可用端点时，`EPP`返回`503 Service Unavailable`；当全池均已打满且当前请求属于前文`InferenceObjective`所标记的低优先级可丢弃流量（`Sheddable`）时，可主动返回`429 Too Many Requests`保护高优在线业务；
 - **声明式`failureMode: FailOpen`故障降级**：在`InferencePool`清单中配置`endpointPickerRef.failureMode: FailOpen`后，即便`EPP`进程自身短暂重启或超时，`Envoy`也会自动降级为原生负载均衡继续把流量发往池内健康`Pod`，避免智能路由沦为单点故障源。
 
@@ -268,7 +268,7 @@ Score_i = w_cache × effective_cache_i
 | **热点突增态** | `Pod-0`：命中`1000`块、`waiting=24`、`inflight=8`、`kv=88%` | `0.781` | `0.125` | `0.120` | `2.84` | 排队与显存惩罚压过缓存加分，主动避让 |
 | | `Pod-1`：冷缓存命中`0`块、`waiting=1`、`inflight=2`、`kv=20%` | `0.000` | `0.938` | `0.800` | **`3.55`** | **溢出至`Pod-1`**，迅速在集群内孵化出第`2`个热缓存副本 |
 
-当线上进入前文[多机推理与`PD`分离编排](/ai/thousand-gpu-cluster/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling)落地的**`xPyD`分离式推理架构**时，前缀亲和路由不再只选一个`Pod`，而是演进为**双阶段独立评分流水线**（与`llm-d Router`、`NVIDIA Dynamo`及`Kthena Router`的分离式路由理念一脉相承）：
+当线上进入前文[多机推理与`PD`分离编排](/ai/infra/disaggregated-and-multinode-inference-pd-separation-dynamo-kthena-and-autoscaling)落地的**`xPyD`分离式推理架构**时，前缀亲和路由不再只选一个`Pod`，而是演进为**双阶段独立评分流水线**（与`llm-d Router`、`NVIDIA Dynamo`及`Kthena Router`的分离式路由理念一脉相承）：
 - **`Prefill`池选点（高缓存权重 + 低计算排队权重）**：`Prefill`实例的核心成本就是重算长提示词，因此重点调高`w_cache`与待处理`Prefill Token`排队权重，优先把请求导向显存中已缓存该前缀且`Prefill`队列较短的`Prefill`副本；
 - **`Decode`池选点（高显存裕度权重 + 低并发`Batch`权重）**：`Decode`实例通过`NIXL / Mooncake`经跨机`GPUDirect RDMA`零拷贝接收`Prefill`移交的`KV Cache`，并不依赖本地是否存过历史前缀——因此`Decode`阶段应将`w_cache`降为`0`，把权重集中在**剩余`KV`显存裕度`1 - kv_usage`**、**当前活跃解码序列数**以及**与所选`Prefill`实例位于同一叶交换机（`Same Leaf / HyperNode`）的拓扑亲和加分**上，确保跨机`KV`直传线速稳定且吐词`ITL`零毛刺。
 

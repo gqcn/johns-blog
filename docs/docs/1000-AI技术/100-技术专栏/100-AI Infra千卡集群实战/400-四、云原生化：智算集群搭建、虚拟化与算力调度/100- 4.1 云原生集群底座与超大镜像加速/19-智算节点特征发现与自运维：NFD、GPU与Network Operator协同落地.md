@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/nfd-gpu-operator-and-network-operator-practice"
+slug: "/ai/infra/nfd-gpu-operator-and-network-operator-practice"
 title: "19 | 智算节点特征发现与自运维：NFD与GPU/Network Operator协同落地"
 hide_title: true
 keywords:
@@ -98,7 +98,7 @@ flowchart LR
 
 ### 架构二：裸机驱动预装 + Operator上层托管混合架构
 
-延续我们在[裸机极简驱动基线](/ai/thousand-gpu-cluster/gpu-baremetal-baseline-and-container-cdi-practice)与[RDMA软件配置实战](/ai/thousand-gpu-cluster/rdma-software-configuration-qos-and-subnet-ops-practice)中打下的坚实底座：在`Ubuntu 26.04 LTS`宿主机层预先锁死`nvidia-open`、`Fabric Manager`、`DOCA-OFED`、`nvidia-peermem`与`NVIDIA Container Toolkit`并完成满载烤机；随后在双`Operator`中显式关闭驱动容器（`driver.enabled=false`、`ofedDriver.deploy=false`），专注声明式托管上层`Validator`门禁、`CDI`设备插件、`GFD`、`DCGM Exporter`与`RDMA`设备插件。
+延续我们在[裸机极简驱动基线](/ai/infra/gpu-baremetal-baseline-and-container-cdi-practice)与[RDMA软件配置实战](/ai/infra/rdma-software-configuration-qos-and-subnet-ops-practice)中打下的坚实底座：在`Ubuntu 26.04 LTS`宿主机层预先锁死`nvidia-open`、`Fabric Manager`、`DOCA-OFED`、`nvidia-peermem`与`NVIDIA Container Toolkit`并完成满载烤机；随后在双`Operator`中显式关闭驱动容器（`driver.enabled=false`、`ofedDriver.deploy=false`），专注声明式托管上层`Validator`门禁、`CDI`设备插件、`GFD`、`DCGM Exporter`与`RDMA`设备插件。
 
 - **架构特点**：**兼顾裸机内核栈的稳定可控与云原生上层插件的声明式自愈**——节点开机秒级就绪（哪怕`K8s`控制面维护也不影响底层驱动与烤机排障），五个内核模块在装机期已完成静态编译对齐，同时`Operator`的`Validator`守护容器仍会持续巡检宿主机预装驱动健康度；相应代价是前期需建设标准化系统镜像或`Ansible`分批变更流水线，驱动版本批量升级不如全容器化方案一键滚动省事。
 - **适用场景**：**配备`NVSwitch`与`400G/800G RDMA`参数网、对多内核模块耦合稳定性与离线烤机有强要求的企业自建裸金属训推集群**。

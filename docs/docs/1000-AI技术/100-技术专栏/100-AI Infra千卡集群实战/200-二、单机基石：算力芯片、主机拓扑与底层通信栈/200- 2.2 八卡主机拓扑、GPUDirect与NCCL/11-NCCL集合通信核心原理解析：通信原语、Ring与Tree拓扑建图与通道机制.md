@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/nccl-collective-communication-principles-and-tuning"
+slug: "/ai/infra/nccl-collective-communication-principles-and-tuning"
 title: "11 | NCCL集合通信核心原理解析：通信原语、Ring/Tree拓扑建图与通道机制"
 hide_title: true
 keywords:

@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/binpack-vs-spread-scheduling-for-training-and-inference"
+slug: "/ai/infra/binpack-vs-spread-scheduling-for-training-and-inference"
 title: "35 | 训推Binpack与Spread调度实战：紧凑装箱、推理容灾打散与权重协同"
 hide_title: true
 keywords:

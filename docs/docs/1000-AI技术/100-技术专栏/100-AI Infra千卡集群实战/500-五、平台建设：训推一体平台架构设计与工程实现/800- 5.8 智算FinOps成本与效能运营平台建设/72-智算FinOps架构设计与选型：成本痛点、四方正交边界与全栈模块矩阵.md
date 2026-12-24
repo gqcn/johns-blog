@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/ai-finops-architecture-selection-and-capability-matrix"
+slug: "/ai/infra/ai-finops-architecture-selection-and-capability-matrix"
 title: "72 | 智算FinOps架构设计与选型：成本痛点、四方正交边界与全栈模块矩阵"
 hide_title: true
 keywords:
@@ -29,7 +29,7 @@ last_update:
 ---
 
 :::tip 阅读提示
-在整套`AI Infra`平台建设中，[开发训练平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-training-and-pipeline)与[推理服务与AI网关平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-inference-and-ai-gateway)是与底层算力拓扑及流式流量耦合最深的两大核心工程域；智算`FinOps`则定位为横向贯穿全栈的**成本核算与效能运营中枢**。本篇作为该栏目的架构总纲，聚焦**为什么要建智算`FinOps`、如何与上下游平台划清四方只读边界、不同阶段如何选型`OpenCost`或内聚自研，以及五大核心功能模块如何分工咬合**；初读掌握本篇即可立住全局坐标，后续三篇再逐一展开各模块的设计与代码实现。
+在整套`AI Infra`平台建设中，[开发训练平台](/ai/infra/ai-platform-engineering/distributed-training-and-pipeline)与[推理服务与AI网关平台](/ai/infra/ai-platform-engineering/distributed-inference-and-ai-gateway)是与底层算力拓扑及流式流量耦合最深的两大核心工程域；智算`FinOps`则定位为横向贯穿全栈的**成本核算与效能运营中枢**。本篇作为该栏目的架构总纲，聚焦**为什么要建智算`FinOps`、如何与上下游平台划清四方只读边界、不同阶段如何选型`OpenCost`或内聚自研，以及五大核心功能模块如何分工咬合**；初读掌握本篇即可立住全局坐标，后续三篇再逐一展开各模块的设计与代码实现。
 :::
 
 ## 智算成本黑盒痛点与四方边界
@@ -172,20 +172,20 @@ flowchart TB
 
 | 一级模块 | 二级子模块 | 核心职责与关键实现 | 实战专章 |
 | :---: | :--- | :--- | :--- |
-| **物理`TCO`与定价引擎**<br/>（`pricing-model`） | 机房折旧与`PUE`电费建模 | 汇聚在役服务器、高速网存`3 ~ 5`年折旧（`CapEx`）、液冷机房`PUE`电费（`OpEx`）与云租卡合同价，推导标准卡时与存储`TiB-月`基准单价 | [物理TCO定价与多态资源账本](/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting) |
+| **物理`TCO`与定价引擎**<br/>（`pricing-model`） | 机房折旧与`PUE`电费建模 | 汇聚在役服务器、高速网存`3 ~ 5`年折旧（`CapEx`）、液冷机房`PUE`电费（`OpEx`）与云租卡合同价，推导标准卡时与存储`TiB-月`基准单价 | [物理TCO定价与多态资源账本](/ai/infra/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting) |
 | | 空置双轨挂账与版本化费率 | 将未分配空置卡时与公共底座开销独立记入虚拟科目防单价抖动；维护带生效时间窗的不可变版本化费率表 | 同上 |
 | **时间桶多态资源账本**<br/>（`resource-metering`） | `5`分钟水位游标与跨期切桶 | 由`master_only`主副本预留`2`分钟安全延迟逐桶推进，天然对齐自然日/自然月边界，依托`MySQL`联合唯一键幂等写入抗重启 | 同上 |
 | | 多态卡时折算与冷热存储积分 | 动态切分保底（`Guaranteed`）、借用（`Borrowed`）、`MIG / HAMi vGPU`木桶折算与潮汐（`Spot`）卡时；同步积分热盘与冷存容量并豁免公共`CAS`基座 | 同上 |
-| **`Token`单位经济归因**<br/>（`token-economics`） | 等效`Token`与双轨空载剥离 | 按预填充、前缀缓存命中与解码物理开销折算等效`Token`，结合准入额定容量落地“保底固定 + 流量变动”双轨穿透分摊 | [共享推理Token成本穿透归因](/ai/thousand-gpu-cluster/inference-token-cost-attribution-idle-allocation-and-finops-governance) |
+| **`Token`单位经济归因**<br/>（`token-economics`） | 等效`Token`与双轨空载剥离 | 按预填充、前缀缓存命中与解码物理开销折算等效`Token`，结合准入额定容量落地“保底固定 + 流量变动”双轨穿透分摊 | [共享推理Token成本穿透归因](/ai/infra/inference-token-cost-attribution-idle-allocation-and-finops-governance) |
 | | 异构`PD`/多`LoRA`/混合路由归因 | 解耦核算`Prefill / Decode`异构子池、多`LoRA`共享基座与语义路由收益，并对齐`FOCUS`规范统合外采商业`API`现金账单 | 同上 |
-| **跨周期效能巡检治理**<br/>（`efficiency-audit`） | 豁免过滤与四象限效能矩阵 | 剔除训练运行期标记的合法低利用豁免桶，联合配额分配率、`DCGM`计算活跃度与热盘驻留度生成周度团队四象限审计矩阵 | [算力效能审计与预算治理闭环](/ai/thousand-gpu-cluster/ai-finops-efficiency-audit-budget-guardrails-and-chargeback) |
+| **跨周期效能巡检治理**<br/>（`efficiency-audit`） | 豁免过滤与四象限效能矩阵 | 剔除训练运行期标记的合法低利用豁免桶，联合配额分配率、`DCGM`计算活跃度与热盘驻留度生成周度团队四象限审计矩阵 | [算力效能审计与预算治理闭环](/ai/infra/ai-finops-efficiency-audit-budget-guardrails-and-chargeback) |
 | | 自动化治理处方与画像反哺 | 量化核算囤卡空烧金额，自动签发转无卡开发、`vGPU`切卡、迁潮汐池、配额调减与热盘冷迁审批处方，并向`agentops`输出历史规格画像 | 同上 |
 | **预算管控与财务对账**<br/>（`billing-budget`） | `Showback / Chargeback`双栏月结 | 支持按部门、工作空间、成本类别（对齐`FOCUS`）导出月结封账快照，分栏列示业务直接消耗与未售空置/公共公摊明细 | 同上 |
 | | 三级预算水位阶梯软限流 | 在月度预算达`80% / 100% / 120%`时分级触发预警、收回`Volcano`跨队列借用权与`AI`网关非生产流降级限流，严保`prod`线上零断流 | 同上 |
 
 ## 跨模块只读计量与画像契约实现
 
-为了从代码编译层面锁死“只读消费上游事实、绝不反向侵入上游实体表”的模块化单体防退化守则（详见[训推平台控制面大仓与高可用设计](/ai/thousand-gpu-cluster/enterprise-ai-platform-global-architecture-and-monorepo)），`finops`模块在入口处显式定义对`cmdb`、`asset`、`training`、`eval`与`aigateway`的只读契约接口，以及向`agentops`和预算执行器暴露的只读决策契约：
+为了从代码编译层面锁死“只读消费上游事实、绝不反向侵入上游实体表”的模块化单体防退化守则（详见[训推平台控制面大仓与高可用设计](/ai/infra/enterprise-ai-platform-global-architecture-and-monorepo)），`finops`模块在入口处显式定义对`cmdb`、`asset`、`training`、`eval`与`aigateway`的只读契约接口，以及向`agentops`和预算执行器暴露的只读决策契约：
 
 ```go
 // apps/backend/internal/service/finops/contracts_ref.go
@@ -292,7 +292,7 @@ type FinOpsReadOnlyExporter interface {
 2. **按集群发展阶段务实选型技术路线**：单集群常规容器起步可直接复用`CNCF OpenCost / Kubecost`；多集群异构智算池与公共推理场景则吸收`OpenCost`空置分摊规范与`FinOps FOCUS`统一账单分类模型，在大仓控制面内聚构建`L0 ~ L3`四层计量归因流水线。
 3. **拆解五大正交模块支撑后续逐层落地**：确立从物理`TCO`版本化定价、时间桶多态资源底账，到共享推理`Token`双轨穿透及外采`API`统合账本，再到四象限效能审计与三级预算软限流的完整功能矩阵。
 
-立住全局架构与跨模块契约后，下一篇[物理TCO定价与多态资源账本：空置双轨挂账、时间桶游标与算力存储积分](/ai/thousand-gpu-cluster/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting)将正式进入`L0`定价引擎与`L1`资源计量底账的工程设计与代码实现。
+立住全局架构与跨模块契约后，下一篇[物理TCO定价与多态资源账本：空置双轨挂账、时间桶游标与算力存储积分](/ai/infra/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting)将正式进入`L0`定价引擎与`L1`资源计量底账的工程设计与代码实现。
 
 ## 参考资料
 

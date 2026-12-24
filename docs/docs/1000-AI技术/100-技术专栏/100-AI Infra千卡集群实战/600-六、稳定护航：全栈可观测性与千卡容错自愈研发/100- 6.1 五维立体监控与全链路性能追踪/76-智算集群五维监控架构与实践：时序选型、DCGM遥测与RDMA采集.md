@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/five-dimensional-monitoring-tsdb-dcgm-and-rdma-telemetry"
+slug: "/ai/infra/five-dimensional-monitoring-tsdb-dcgm-and-rdma-telemetry"
 title: "76 | 智算集群五维监控架构与实践：时序选型、DCGM遥测与RDMA采集"
 hide_title: true
 keywords:

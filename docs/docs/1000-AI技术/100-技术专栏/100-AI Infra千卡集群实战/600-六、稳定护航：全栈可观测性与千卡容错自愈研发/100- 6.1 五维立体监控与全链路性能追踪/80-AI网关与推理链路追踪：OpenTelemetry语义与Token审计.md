@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/ai-gateway-and-inference-opentelemetry-genai-tracing-audit"
+slug: "/ai/infra/ai-gateway-and-inference-opentelemetry-genai-tracing-audit"
 title: "80 | AI网关与推理链路追踪：OpenTelemetry语义与Token审计"
 hide_title: true
 keywords:

@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/multi-tenant-interactive-dev-workbench-jupyterhub-webide-and-ssh-gateway"
+slug: "/ai/infra/multi-tenant-interactive-dev-workbench-jupyterhub-webide-and-ssh-gateway"
 title: "49 | 交互式开发工作台：默认无卡编排、WebIDE泛域名代理与单端口SSH网关"
 hide_title: true
 keywords:
@@ -243,7 +243,7 @@ sequenceDiagram
 
 ![三态无损休眠生命周期与四维复合交集判闲机制：展示无卡编辑、带卡调试与零算力休眠三态可逆流转，剖析单一指标双向误判陷阱，并经四维遥测AND闸门与续期缓冲实现防误杀与防漏判回收](<assets/训练平台队列治理与开发工作台建设：多租隔离、WebIDE代理与SSH网关/image-6.webp>)
 
-为彻底根治“下班忘关机僵尸占卡”且绝不丢失开发者的工作进度与现场依赖，个人开发机生命周期设计为**无卡编辑态（`RunningCPUOnly`，新建默认态）**、**带卡调试态（`RunningGPU`）**与**零算力休眠态（`Hibernated`，销毁计算`Pod`并立即删除临时`NodePort Service`释放全部算力配额与端口，完整保留`XSKY MeshFS`个人目录与结合[容器在线差量固化](/ai/thousand-gpu-cluster/unified-asset-registry-csi-multipart-upload-and-image-commit)保存的环境镜像引用）**三态可逆切换：
+为彻底根治“下班忘关机僵尸占卡”且绝不丢失开发者的工作进度与现场依赖，个人开发机生命周期设计为**无卡编辑态（`RunningCPUOnly`，新建默认态）**、**带卡调试态（`RunningGPU`）**与**零算力休眠态（`Hibernated`，销毁计算`Pod`并立即删除临时`NodePort Service`释放全部算力配额与端口，完整保留`XSKY MeshFS`个人目录与结合[容器在线差量固化](/ai/infra/unified-asset-registry-csi-multipart-upload-and-image-commit)保存的环境镜像引用）**三态可逆切换：
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#475569", "edgeLabelBackground": "#FFFFFF", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}, "flowchart": {"curve": "basis", "wrappingWidth": 420, "nodeSpacing": 44, "rankSpacing": 56, "padding": 16}}}%%

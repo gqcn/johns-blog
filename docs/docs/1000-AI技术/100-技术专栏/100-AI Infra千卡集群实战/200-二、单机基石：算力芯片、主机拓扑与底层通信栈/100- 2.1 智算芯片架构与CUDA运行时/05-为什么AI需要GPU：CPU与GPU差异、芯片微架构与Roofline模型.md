@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/why-ai-needs-gpu-architecture-and-roofline"
+slug: "/ai/infra/why-ai-needs-gpu-architecture-and-roofline"
 title: "05 | 为什么AI需要GPU：CPU与GPU差异、芯片微架构与Roofline模型"
 hide_title: true
 keywords:

@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/gpudirect-zero-copy-p2p-rdma-gds"
+slug: "/ai/infra/gpudirect-zero-copy-p2p-rdma-gds"
 title: "10 | GPUDirect零拷贝通信详解：P2P直通、RDMA显存直通与GDS直通"
 hide_title: true
 keywords:

@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/bare-metal-burn-in-dcgm-and-nccl-acceptance-sop"
+slug: "/ai/infra/bare-metal-burn-in-dcgm-and-nccl-acceptance-sop"
 title: "17 | 千卡裸金属准入烤机与验收SOP：DCGM四级诊断、二分排障与NCCL压测"
 hide_title: true
 keywords:
@@ -226,7 +226,7 @@ EOF
 chmod +x /tmp/pairwise_nccl_screen.sh && /tmp/pairwise_nccl_screen.sh | tee /tmp/pairwise_report.log
 ```
 
-只要日志中出现两轮同时标红`[FAIL]`的交集节点，直接登录该节点结合[RDMA运维篇的`mlxlink -d mlx5_X -m -c`指令](/ai/thousand-gpu-cluster/rdma-software-configuration-qos-and-subnet-ops-practice)检查对应轨光模块的收发光功率与误码计数，擦拭光纤端面或更换备用模块即可秒级修复。
+只要日志中出现两轮同时标红`[FAIL]`的交集节点，直接登录该节点结合[RDMA运维篇的`mlxlink -d mlx5_X -m -c`指令](/ai/infra/rdma-software-configuration-qos-and-subnet-ops-practice)检查对应轨光模块的收发光功率与误码计数，擦拭光纤端面或更换备用模块即可秒级修复。
 
 ## 千卡矩阵压测与长稳准入签发
 

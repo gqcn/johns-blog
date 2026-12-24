@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/ai-storage-io-profile-and-parallel-fs-architecture"
+slug: "/ai/infra/ai-storage-io-profile-and-parallel-fs-architecture"
 title: "14 | AI训推存储I/O画像与选型：从Lustre、3FS到XSKY商业方案"
 hide_title: true
 keywords:
@@ -97,7 +97,7 @@ flowchart LR
 
 - **网关带宽硬封顶**：无论仓库背后插了多少块硬盘，所有计算节点的读写流量都必须挤过`NAS`机头那两张网络接口卡，整机出口吞吐通常封顶在**`5 ~ 25 GB/s`**，面对千卡数`TB`级`Checkpoint`并发写入犹如杯水车薪；
 - **目录锁串行排队**：当百台节点同时往同一个实验目录里创建分片文件时，传统`NFS`为了维护目录一致性会频繁加锁，导致上千个进程在内核态排起长队；
-- **纯`TCP`内核协议栈拖累**：传统`NFS`走常规`TCP/IP`内核路径，无法打通前文[GPUDirect零拷贝通信技术深度解析](/ai/thousand-gpu-cluster/gpudirect-zero-copy-p2p-rdma-gds)讲过的`GPUDirect Storage (GDS)`显存直通（即便开启`NFS over RDMA`扩展，依然绕不开机头控制器的集中转发瓶颈）。
+- **纯`TCP`内核协议栈拖累**：传统`NFS`走常规`TCP/IP`内核路径，无法打通前文[GPUDirect零拷贝通信技术深度解析](/ai/infra/gpudirect-zero-copy-p2p-rdma-gds)讲过的`GPUDirect Storage (GDS)`显存直通（即便开启`NFS over RDMA`扩展，依然绕不开机头控制器的集中转发瓶颈）。
 
 ### 通用开源CephFS为什么难以承载千卡热数据层
 

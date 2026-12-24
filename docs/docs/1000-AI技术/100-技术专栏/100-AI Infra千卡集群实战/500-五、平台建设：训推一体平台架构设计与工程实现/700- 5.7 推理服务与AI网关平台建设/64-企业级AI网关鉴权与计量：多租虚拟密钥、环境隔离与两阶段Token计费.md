@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/enterprise-ai-gateway-streaming-billing-quota-and-canary-practice"
+slug: "/ai/infra/enterprise-ai-gateway-streaming-billing-quota-and-canary-practice"
 title: "64 | 企业级AI网关鉴权与计量：多租虚拟密钥、环境隔离与两阶段Token计费"
 hide_title: true
 keywords:
@@ -45,7 +45,7 @@ last_update:
 
 ![主流开源AI网关选型对比与大仓六大核心功能矩阵：Envoy AI Gateway、Higress、LiteLLM与Bifrost对比及数据控制双层协同架构](<assets/企业级AI网关架构设计与建设实践：多租流式鉴权、两阶段Token配额对账与灰度治理/image-1.webp>)
 
-围绕在本栏目开篇[四层协同架构](/ai/thousand-gpu-cluster/inference-and-ai-gateway-architecture-and-capability-matrix)中定位的**第`1`层企业级`AI`治理网关**，开源社区主要分化出云原生数据面扩展与独立代理服务四条主流路线：
+围绕在本栏目开篇[四层协同架构](/ai/infra/inference-and-ai-gateway-architecture-and-capability-matrix)中定位的**第`1`层企业级`AI`治理网关**，开源社区主要分化出云原生数据面扩展与独立代理服务四条主流路线：
 
 ![Envoy AI Gateway企业级双层路由参考架构：第一层统一处理跨云与自建模型的上游凭证托管、基于Token的精细限流、可观测审计与故障回退，第二层深入Kubernetes集群内部协同推理池路由](<../../../../600-推理服务/assets/1000-AI网关：企业级大模型服务的统一入口与治理中枢/image-1.webp>)
 
@@ -56,13 +56,13 @@ last_update:
 | **云原生声明式契合度** | **高（原生`AIGatewayRoute`标准`CRD`生态）** | 高（兼容`Ingress`与`Gateway API`） | 偏弱（依赖独立配置文件与关系库） | 中等（适合作为`SDK`或大仓内嵌代理二次开发） |
 | **适用场景定位** | **高并发云原生智算集群的南北向数据面转发网关** | **偏好`Wasm`快速拼装内容安全插件的团队** | **百种外部厂商协议快速适配与早期内部原型验证** | **大仓`Go`控制面内嵌轻量计费代理或自定义网关内核** |
 
-在大仓（`Monorepo`）落地中，采用**`Envoy AI Gateway`承载高并发数据面协议转发、流控容错与声明式路由，同时由大仓`apps/backend/internal/service/aigateway`模块（`Go` + `MySQL`）统一收口多租虚拟密钥与两阶段预算账本**的控数分离组合。为了把南北向网关主干讲透，我们将其拆为紧密咬合的两篇：本篇先聚焦**“来者是谁、能调什么、花多少钱”的鉴权隔离与两阶段`Token`计量账本**；下一篇[企业级`AI`网关流量控制与容错](/ai/thousand-gpu-cluster/enterprise-ai-gateway-traffic-control-resilience-and-isolation)再深入拆解多维限流、优先级过载削峰、四段式`SSE`超时、跨层摘流契约与灰度影子流量。
+在大仓（`Monorepo`）落地中，采用**`Envoy AI Gateway`承载高并发数据面协议转发、流控容错与声明式路由，同时由大仓`apps/backend/internal/service/aigateway`模块（`Go` + `MySQL`）统一收口多租虚拟密钥与两阶段预算账本**的控数分离组合。为了把南北向网关主干讲透，我们将其拆为紧密咬合的两篇：本篇先聚焦**“来者是谁、能调什么、花多少钱”的鉴权隔离与两阶段`Token`计量账本**；下一篇[企业级`AI`网关流量控制与容错](/ai/infra/enterprise-ai-gateway-traffic-control-resilience-and-isolation)再深入拆解多维限流、优先级过载削峰、四段式`SSE`超时、跨层摘流契约与灰度影子流量。
 
 ## 多租虚拟密钥鉴权与模型环境隔离
 
 ![多租虚拟密钥鉴权、三维护栏与无损演进架构：三段式单向摘要虚拟密钥与出口凭证替身、防伪鉴权与单次体解析环境分池、三层微秒缓存与MySQL单调水位秒级吊销及四态双钥平滑轮换](<assets/企业级AI网关架构设计与建设实践：多租流式鉴权、两阶段Token配额对账与灰度治理/image-3.webp>)
 
-衔接[训推平台多租户与配额治理](/ai/thousand-gpu-cluster/multi-tenant-rbac-and-volcano-quota-governance)划定的“业务应用开发者（零集群权限，仅凭虚拟密钥消费`API`）”安全边界，企业级`AI`网关的`consumer-auth`子模块不仅要校验“来者是谁”，更要围绕虚拟密钥与上游凭证托管、三维细粒度访问护栏及环境分池路由、高并发缓存与双钥无损轮换三个层面，构建面向数十个业务应用的纵深鉴权治理闭环。
+衔接[训推平台多租户与配额治理](/ai/infra/multi-tenant-rbac-and-volcano-quota-governance)划定的“业务应用开发者（零集群权限，仅凭虚拟密钥消费`API`）”安全边界，企业级`AI`网关的`consumer-auth`子模块不仅要校验“来者是谁”，更要围绕虚拟密钥与上游凭证托管、三维细粒度访问护栏及环境分池路由、高并发缓存与双钥无损轮换三个层面，构建面向数十个业务应用的纵深鉴权治理闭环。
 
 ### 单向摘要虚拟密钥与上游凭证托管
 
@@ -152,7 +152,7 @@ flowchart TB
 
 1. **维度一：默认拒绝的逻辑模型白名单（`allowed_models`）**：
    - 虚拟密钥只绑定对外稳定的**逻辑模型名**（如`qwen-14b-fast`、`qwen-enterprise-chat`），彻底屏蔽后端真实部署名、权重摘要或并行拓扑；
-   - 权限判定严格贯彻**默认拒绝（`Deny by Default`）**原则——凡未列入当前密钥白名单的模型（包含外部商业云兜底通道）一律返回`HTTP 403 Forbidden`；若后续接入[混合模型语义路由](/ai/thousand-gpu-cluster/hybrid-model-semantic-routing-envoy-extproc-practice)的虚拟入口`auto-enterprise`，语义路由产出的真实目标模型同样须受该密钥白名单交集约束，堵死借道自动选模越权调用旗舰池的漏洞。
+   - 权限判定严格贯彻**默认拒绝（`Deny by Default`）**原则——凡未列入当前密钥白名单的模型（包含外部商业云兜底通道）一律返回`HTTP 403 Forbidden`；若后续接入[混合模型语义路由](/ai/infra/hybrid-model-semantic-routing-envoy-extproc-practice)的虚拟入口`auto-enterprise`，语义路由产出的真实目标模型同样须受该密钥白名单交集约束，堵死借道自动选模越权调用旗舰池的漏洞。
 2. **维度二：避免双倍大包拷贝的单次输入上下文封顶（`max_input_tokens`）**：
    - 这里有一个极易踩中的[`Envoy Gateway`](https://gateway.envoyproxy.io/docs/tasks/security/ext-auth/)实战暗坑：`SecurityPolicy.extAuth`虽然支持通过`bodyToExtAuth`把请求体透传给鉴权服务，但其默认`maxRequestBytes`仅为`32 KiB`（超限直接报`HTTP 413 Payload Too Large`）；即便调大上限，面向动辄数百`KB`的`64K ~ 128K`长上下文请求，若先在`extAuth`拷贝解析一遍、再到`AI Gateway ExtProc`重复拷贝解析一遍，会造成双倍内存带宽与反序列化延迟开销；
    - 正确做法是**轻重分层、单次解析**：边缘监听器先设合理的请求体最大字节硬阈值，毫秒级挡掉恶意超大包；`extAuth`阶段仅读取`Authorization`头完成微秒级密钥核验，并经`headersToBackend`注入该密钥的`x-max-input-tokens`上限（零请求体拷贝）；随后的`ExtProc`在读取请求体提取`model`字段的**同一次遍历中**，顺带校验模型白名单，并对`messages`、`tools`与多模态图片块执行快速输入`Token`上界估算（区分中文与英文字符压缩比，并同步核验`估算输入 + max_tokens <= 模型物理上下文上限`）。一旦触碰密钥封顶线，当场返回`HTTP 400 Bad Request`与明确超限提示，零字节穿透到后端`GPU`推理池。
@@ -183,7 +183,7 @@ flowchart TB
 - **长`TTL`静态本地缓存导致“泄漏后关不掉”**：若为缓解数据库压力简单加上`5`分钟静态内存缓存，一旦某生产密钥泄漏、安全员在控制台点击“一键吊销”，攻击者在剩余缓存窗口内仍可高频并发刷干租户预算；
 - **单钥覆盖式轮换导致线上业务大面积`401`闪断**：企业安全合规通常要求生产`API Key`每`90`天定期轮换；若采用“废旧立新”单钥硬切换，分散在数十个业务`Pod`中的密钥配置无法在同一毫秒原子生效，滚动重启期间必然引发持续数分钟的线上调用报错。
 
-契合本平台在[LLMOps平台全景与全局架构设计](/ai/thousand-gpu-cluster/llmops-panorama-and-distributed-task-execution-lifecycle)与[训推平台控制面大仓与高可用设计](/ai/thousand-gpu-cluster/enterprise-ai-platform-global-architecture-and-monorepo)确立的**“以`MySQL`为单一权威事实源、克制引入额外重型缓存中间件”**轻量化基线，`consumer-auth`提出**「进程内有界`LRU`微秒缓存 + `singleflight`防击穿与短`TTL`负缓存 + 事务单调水位事件表秒级全副本驱逐 + 双钥宽限期平滑轮换」**全生命周期治理方案（同时预留接入现成`Redis / Valkey Pub/Sub`将驱逐延迟进一步压缩至百毫秒级的平滑扩展口）。
+契合本平台在[LLMOps平台全景与全局架构设计](/ai/infra/llmops-panorama-and-distributed-task-execution-lifecycle)与[训推平台控制面大仓与高可用设计](/ai/infra/enterprise-ai-platform-global-architecture-and-monorepo)确立的**“以`MySQL`为单一权威事实源、克制引入额外重型缓存中间件”**轻量化基线，`consumer-auth`提出**「进程内有界`LRU`微秒缓存 + `singleflight`防击穿与短`TTL`负缓存 + 事务单调水位事件表秒级全副本驱逐 + 双钥宽限期平滑轮换」**全生命周期治理方案（同时预留接入现成`Redis / Valkey Pub/Sub`将驱逐延迟进一步压缩至百毫秒级的平滑扩展口）。
 
 密钥四态生命周期流转与跨副本增量水位秒级同步机制如下图所示：
 
@@ -236,7 +236,7 @@ flowchart TB
    - **③ 旧钥流量归零可观测**：控制台按`key_prefix`聚合`last_used_at`与实时调用计数曲线，帮助研发确认是否还有漏改的边缘定时脚本或遗留副本；
    - **④ 主动废止或毫秒级到期硬拒绝**：确认旧钥调用归零后即可一键废止，或等待`grace_until`到期——由于鉴权逻辑在每次核验时都会即时判断`now >= grace_until`，无需依赖后台定时任务扫表即可在到期瞬间严格拒放。需特别强调：**若遇确认密钥外泄等安全应急事件，必须直接执行“立即吊销（`revoked`）”而非平滑轮换**，确保泄漏凭证`2`秒内全网失效。
 4. **安全容错底线：严格`Fail-Closed`与热缓存韧性**：
-   - 必须明确区分安全准入层与智能路由层的故障退化原则：后文[混合模型语义路由](/ai/thousand-gpu-cluster/hybrid-model-semantic-routing-envoy-extproc-practice)分类器超时可以`Fail-Open`回退到内网默认安全池，但虚拟密钥鉴权属于安全底线，必须在`Envoy SecurityPolicy`中锁定**`failOpen: false`（严格`Fail-Closed`）**——当`extAuth`不可达或冷密钥回源`MySQL`失败时，宁可返回`HTTP 503`也绝不跳过鉴权裸奔放行；与此同时，对于**已驻留在本副本`LRU`且尚未过期的热密钥**，若`MySQL`发生数秒级主从切换，网关仍可依托热缓存平稳承接存量在线流量并同步触发水位失联告警，待数据库恢复后自动追平增量事件游标。
+   - 必须明确区分安全准入层与智能路由层的故障退化原则：后文[混合模型语义路由](/ai/infra/hybrid-model-semantic-routing-envoy-extproc-practice)分类器超时可以`Fail-Open`回退到内网默认安全池，但虚拟密钥鉴权属于安全底线，必须在`Envoy SecurityPolicy`中锁定**`failOpen: false`（严格`Fail-Closed`）**——当`extAuth`不可达或冷密钥回源`MySQL`失败时，宁可返回`HTTP 503`也绝不跳过鉴权裸奔放行；与此同时，对于**已驻留在本副本`LRU`且尚未过期的热密钥**，若`MySQL`发生数秒级主从切换，网关仍可依托热缓存平稳承接存量在线流量并同步触发水位失联告警，待数据库恢复后自动追平增量事件游标。
 
 在工程落地与上线验收环节，控制面与数据面按以下四项自动化门禁用例逐一核验，全部通过方可正式开放业务接入：
 
@@ -302,7 +302,7 @@ sequenceDiagram
 | **缓存命中`Token`**（`cached_input`） | `prompt_tokens_details.cached_tokens` | 复用显存热`KV Block`，免重算`Prefill` | 差异化缓存折扣价（如`0.2x ~ 0.25x P_in`） |
 | **生成输出`Token`**（`output`） | `completion_tokens`（含思考`reasoning_tokens`） | 逐词自回归解码，显存带宽与`KV`驻留开销最高 | 输出单价`P_out`（通常为`2x ~ 4x P_in`） |
 
-在完成租户预算扣减与差额退还后，`token-billing`将包含`workspace_id`、`key_prefix`、`env_tag`、`logical_model`、`actual_backend_pool`、`uncached_input_tokens`、`cached_input_tokens`、`output_tokens`与`settled_cost`的结构化结算流水实时写入聚合表，作为标准只读事实源对接后续[共享推理`Token`成本穿透归因](/ai/thousand-gpu-cluster/inference-token-cost-attribution-idle-allocation-and-finops-governance)——由`FinOps`横向耦合底层推理池卡时账本，穿透计算出每个逻辑模型池的**单百万等效`Token`真实硬件成本**。
+在完成租户预算扣减与差额退还后，`token-billing`将包含`workspace_id`、`key_prefix`、`env_tag`、`logical_model`、`actual_backend_pool`、`uncached_input_tokens`、`cached_input_tokens`、`output_tokens`与`settled_cost`的结构化结算流水实时写入聚合表，作为标准只读事实源对接后续[共享推理`Token`成本穿透归因](/ai/infra/inference-token-cost-attribution-idle-allocation-and-finops-governance)——由`FinOps`横向耦合底层推理池卡时账本，穿透计算出每个逻辑模型池的**单百万等效`Token`真实硬件成本**。
 
 ## 鉴权隔离配置与两阶段对账参考代码
 

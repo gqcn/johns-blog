@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/container-image-formats-dragonfly-p2p-and-lazy-loading"
+slug: "/ai/infra/container-image-formats-dragonfly-p2p-and-lazy-loading"
 title: "20 | 大模型容器镜像与极速分发实战：OCI对比SIF、Dragonfly与按需懒加载"
 hide_title: true
 keywords:
@@ -54,7 +54,7 @@ last_update:
 
 在高校与国家级超算中心，长期流行由`Singularity`演进而来的开源**`Apptainer`**及其专属的**`SIF`（`Singularity Image Format`）**格式：
 
-- **架构特点**：放弃多层压缩包叠加设计，将整套容器根文件系统直接压制成**单一不可变的`.sif`大文件**（内部核心为只读高压缩比的`SquashFS`文件系统分区，并支持内嵌`PGP`数字签名）。使用时无需`root`守护进程，直接把`pytorch_env.sif`单文件丢进[并行文件系统](/ai/thousand-gpu-cluster/ai-storage-io-profile-and-parallel-fs-architecture)共享目录，百台节点通过`apptainer exec --nv`直接以`Loop`块设备挂载该文件即可秒级运行——既彻底消除了“本地解压几万个`.py`碎文件”的开销，又把海量小文件元数据压力收敛成了对单一`.sif`大文件的块级并发读！
+- **架构特点**：放弃多层压缩包叠加设计，将整套容器根文件系统直接压制成**单一不可变的`.sif`大文件**（内部核心为只读高压缩比的`SquashFS`文件系统分区，并支持内嵌`PGP`数字签名）。使用时无需`root`守护进程，直接把`pytorch_env.sif`单文件丢进[并行文件系统](/ai/infra/ai-storage-io-profile-and-parallel-fs-architecture)共享目录，百台节点通过`apptainer exec --nv`直接以`Loop`块设备挂载该文件即可秒级运行——既彻底消除了“本地解压几万个`.py`碎文件”的开销，又把海量小文件元数据压力收敛成了对单一`.sif`大文件的块级并发读！
 - **局限与适用场景**：最大短板是**缺乏分层共享能力**——哪怕只改了镜像里一个`2 KB`的配置脚本，也得重新压制并分发整个`25 GB`的`.sif`大文件，且无法原生融入`Kubernetes CRI`声明式生命周期管理。**最适合沿用`Slurm`调度的纯离线超算集群**，或在容器内部嵌套运行特定科学计算工具链。
 
 在`Ubuntu 26.04 LTS`节点上，也可以直接将任意标准`OCI`镜像拉取转换为`.sif`单文件并挂载本机`GPU`验证体验：
@@ -127,7 +127,7 @@ flowchart LR
 
 在千卡机房落地`Dragonfly P2P`时，有两条极易被纯软件教程忽略的硬件红线——**网络平面物理隔离**与**缓存目录落盘选位**。
 
-**第一条红线：网络平面锁死`bond0`，严禁串入`rail0 ~ rail7`参数计算网**。百台节点`P2P`互传数`TB`镜像是典型的突发大象流，必须严格约束在带内业务与管理网`bond0`上，绝不允许溜进参数专网干扰隔壁正在跑的梯度同步。对于初次接触千卡裸金属四网隔离的读者，这两个在[千卡RDMA网络软件配置与运维实战](/ai/thousand-gpu-cluster/rdma-software-configuration-qos-and-subnet-ops-practice)中固化的宿主机网口含义与边界如下：
+**第一条红线：网络平面锁死`bond0`，严禁串入`rail0 ~ rail7`参数计算网**。百台节点`P2P`互传数`TB`镜像是典型的突发大象流，必须严格约束在带内业务与管理网`bond0`上，绝不允许溜进参数专网干扰隔壁正在跑的梯度同步。对于初次接触千卡裸金属四网隔离的读者，这两个在[千卡RDMA网络软件配置与运维实战](/ai/infra/rdma-software-configuration-qos-and-subnet-ops-practice)中固化的宿主机网口含义与边界如下：
 
 | 宿主机网口名 | 物理硬件与命名来源 | 网段规划与路由特征 | 承载业务与`P2P`准入边界 |
 | :--- | :--- | :--- | :--- |

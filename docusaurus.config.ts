@@ -198,8 +198,8 @@ const config: Config = {
                 priority = 0.8;
                 lastmod = latestSiteDate;
               } else if (
-                normalized === '/ai/thousand-gpu-cluster-knowledge-graph' ||
-                normalized.startsWith('/ai/thousand-gpu-cluster/')
+                normalized === '/ai/infra' ||
+                normalized.startsWith('/ai/infra/')
               ) {
                 priority = 0.8;
               } else if (dates) {
@@ -223,6 +223,25 @@ const config: Config = {
     require.resolve('./src/plugins/article-dates.js'),
     require.resolve('./src/plugins/ai-ready.js'),
     "docusaurus-numbered-headings",
+    [
+      '@docusaurus/plugin-client-redirects',
+      {
+        redirects: [
+          {
+            from: ['/ai/thousand-gpu-cluster-knowledge-graph', '/ai-infra'],
+            to: '/ai/infra',
+          },
+        ],
+        createRedirects(existingPath: string) {
+          if (existingPath.startsWith('/ai/infra/')) {
+            return [
+              existingPath.replace('/ai/infra/', '/ai/thousand-gpu-cluster/'),
+            ];
+          }
+          return undefined;
+        },
+      },
+    ],
   ],
   themeConfig: {
     metadata: [

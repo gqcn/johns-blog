@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/model-evaluation-platform-architecture-benchmarks-and-selection"
+slug: "/ai/infra/model-evaluation-platform-architecture-benchmarks-and-selection"
 title: "58 | 模型评测与安全准入架构设计：评测价值、主流Benchmark与开源选型"
 hide_title: true
 keywords:
@@ -27,7 +27,7 @@ last_update:
 ---
 
 :::tip 阅读提示
-整套`AI Infra`平台最核心的两大主战场是[开发与训练平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-training-and-pipeline)与[推理服务与AI网关平台](/ai/thousand-gpu-cluster/ai-platform-engineering/distributed-inference-and-ai-gateway)。模型评测与安全准入平台定位为训推之间的独立质量门禁，前期常可借开源工具过渡——**初读时先了解评测核心价值、主流开源选型与“能力、安全、容量”三维准入边界即可**；若更关注在线服务主线，可先跳转推理服务与`AI`网关篇章，待落地评测准入时再回头精读。
+整套`AI Infra`平台最核心的两大主战场是[开发与训练平台](/ai/infra/ai-platform-engineering/distributed-training-and-pipeline)与[推理服务与AI网关平台](/ai/infra/ai-platform-engineering/distributed-inference-and-ai-gateway)。模型评测与安全准入平台定位为训推之间的独立质量门禁，前期常可借开源工具过渡——**初读时先了解评测核心价值、主流开源选型与“能力、安全、容量”三维准入边界即可**；若更关注在线服务主线，可先跳转推理服务与`AI`网关篇章，待落地评测准入时再回头精读。
 :::
 
 ## 为什么需要模型评测与业务价值

@@ -1,5 +1,5 @@
 ---
-slug: "/ai/thousand-gpu-cluster/rlhf-runtime-weight-sync-straggler-and-verifier-sandbox"
+slug: "/ai/infra/rlhf-runtime-weight-sync-straggler-and-verifier-sandbox"
 title: "52 | 强化学习后训练运行期治理：权重热同步、长尾削峰与外置Verifier沙箱"
 hide_title: true
 keywords:
@@ -35,7 +35,7 @@ last_update:
 
 ![强化学习后训练三项深水区工程治理：vLLM显存睡眠唤醒与跨池RDMA权重热广播、Long-CoT长思维链拖尾缓解及无网CPU外置安全沙箱判题隔离](<assets/强化学习后训练运行期治理：权重热同步、长尾削峰与外置Verifier沙箱/image.webp>)
 
-在上一篇[强化学习异构后训练：混合引擎、KubeRay成组编排与转译实战](/ai/thousand-gpu-cluster/rlhf-post-training-kuberay-hybrid-engine-and-verifier)中，我们已经通过`KubeRay + Volcano`原子成组调度、无卡`Head`护栏与完结自动回收，解决了强化学习作业**“能启动、不死锁、用完自动还卡”**的编排调度问题。
+在上一篇[强化学习异构后训练：混合引擎、KubeRay成组编排与转译实战](/ai/infra/rlhf-post-training-kuberay-hybrid-engine-and-verifier)中，我们已经通过`KubeRay + Volcano`原子成组调度、无卡`Head`护栏与完结自动回收，解决了强化学习作业**“能启动、不死锁、用完自动还卡”**的编排调度问题。
 
 可一旦多机规模的`GRPO / RLVR`作业真正进入连续数百步迭代，工程团队很快就会在运行期撞上三道绕不开的深水区高墙：**每步更新权重慢如蜗牛（权重热同步瓶颈）**、**一两道偏难题拖空整群加速卡（长尾拖尾瓶颈）**，以及**模型乱写代码击穿集群防线（判题沙箱安全红线）**。
 
@@ -230,7 +230,7 @@ flowchart TB
 | <NW b>策略熵曲线<br/>（`Policy Entropy`）</NW> | 策略熵在训练前中期过早跌向`0`（**熵坍缩，`Entropy Collapse`**），表示同一题采样的`G`条草稿趋于完全雷同、失去探索多样性且`GRPO`组内优势值失效 | 监测到熵值跌破下限且伴随组内零方差样本占比骤升时高亮预警，提示放宽`Clip`上限（如`Clip-Higher`策略）、调高采样温度或适度引入熵正则 |
 | <NW b>裁剪率与有效梯度<br/>（`Clip Ratio / Grad Norm`）</NW> | `PPO / GRPO`策略更新裁剪率（`clipfrac`）持续异常偏高，或梯度范数剧烈尖峰乃至出现`NaN / Inf` | 针对连续`NaN / Inf`触发确定性自动早停止损；针对持续高裁剪率提示缩小学习率或校验离线/异步滞后步数是否越界 |
 
-在职责边界上，算法侧负责设计抗投机奖励函数与裁剪策略，**训练平台则负责把这四类稳定性曲线纳入作业诊断面板并接入统一的运行期早停治理引擎**——在失稳苗头出现时第一时间冻结安全历史断点、向任务责任人发出带诊断证据与调参建议的早停提示，避免昂贵的多机后训练算力在已崩溃的策略轨迹上彻夜空烧（故障日志首错归因与两阶段异步排障闭环见下一篇[作业可观测与排障诊断](/ai/thousand-gpu-cluster/training-job-observability-multirank-logs-and-diagnostics)，统一的训练动力学早停算法与分级止损退场机制将在后续[训练运行期资源治理与止损](/ai/thousand-gpu-cluster/training-runtime-resource-governance-and-stop-loss)中完整展开）。
+在职责边界上，算法侧负责设计抗投机奖励函数与裁剪策略，**训练平台则负责把这四类稳定性曲线纳入作业诊断面板并接入统一的运行期早停治理引擎**——在失稳苗头出现时第一时间冻结安全历史断点、向任务责任人发出带诊断证据与调参建议的早停提示，避免昂贵的多机后训练算力在已崩溃的策略轨迹上彻夜空烧（故障日志首错归因与两阶段异步排障闭环见下一篇[作业可观测与排障诊断](/ai/infra/training-job-observability-multirank-logs-and-diagnostics)，统一的训练动力学早停算法与分级止损退场机制将在后续[训练运行期资源治理与止损](/ai/infra/training-runtime-resource-governance-and-stop-loss)中完整展开）。
 
 ## 框架机制与训练平台职责全景
 
@@ -670,7 +670,7 @@ workerGroupSpecs:
 3. **坚持不可信生成代码判题沙箱外置零出站隔离**：绝不在挂载共享网盘的`GPU`训练容器内直接执行模型生成代码；由平台统一托管无网高密纯`CPU`沙箱池（`SandboxFusion`或微虚机底座）、零出站`NetworkPolicy`与按作业限流熔断的`Verifier`网关，将安全边界与稳定性兜底彻底焊死在底座层。
 4. **守住防奖励投机与后训练稳定性监控防线**：持续追踪奖励分布、`KL`散度、策略熵与策略裁剪率四类信号，在出现`Reward Hacking`、分布漂移或熵坍缩苗头时联动早停引擎及时预警止损并提示回滚健康断点与调优参数。
 
-至此，无论是多机`SPMD`同步预训练与微调，还是`MPMD`强化学习异构后训练的编排与运行期治理链路均已贯通。作业一旦批量投入生产集群，算法工程师日常最迫切的需求便转向“为什么卡在排队？几百路`Rank`日志刷屏到底哪个节点最先报错？容器回收后如何复盘崩溃现场？”下一篇我们将专门拆解面向研发自服务的[作业可观测与排障诊断：四阶段耗时、多Rank日志与受控排障终端](/ai/thousand-gpu-cluster/training-job-observability-multirank-logs-and-diagnostics)。
+至此，无论是多机`SPMD`同步预训练与微调，还是`MPMD`强化学习异构后训练的编排与运行期治理链路均已贯通。作业一旦批量投入生产集群，算法工程师日常最迫切的需求便转向“为什么卡在排队？几百路`Rank`日志刷屏到底哪个节点最先报错？容器回收后如何复盘崩溃现场？”下一篇我们将专门拆解面向研发自服务的[作业可观测与排障诊断：四阶段耗时、多Rank日志与受控排障终端](/ai/infra/training-job-observability-multirank-logs-and-diagnostics)。
 
 ## 参考资料
 
