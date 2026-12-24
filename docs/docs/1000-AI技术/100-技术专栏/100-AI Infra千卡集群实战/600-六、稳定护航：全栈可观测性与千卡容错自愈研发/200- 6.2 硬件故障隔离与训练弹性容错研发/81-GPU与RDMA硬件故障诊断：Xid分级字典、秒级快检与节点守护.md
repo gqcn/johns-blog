@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/gpu-xid-rdma-fault-grading-preflight-and-health-agent"
-title: "80 | GPU与RDMA硬件故障诊断：Xid分级字典、秒级快检与节点守护"
+title: "81 | GPU与RDMA硬件故障诊断：Xid分级字典、秒级快检与节点守护"
 hide_title: true
 keywords:
   - 千卡集群实战

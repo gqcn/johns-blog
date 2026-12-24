@@ -657,20 +657,27 @@
             },
             {
               "id": "a6-1-2",
-              "title": "77 | 切卡与DRA监控归因及拓扑大盘：MPS与MIG边界、DRA映射与叶脊视图",
-              "summary": "深度拆解Time-Slicing、CUDA MPS（止步MPS Server盲区）、NVIDIA MIG（GI/CI直达Pod与整卡级指标去重）、HAMi软切卡与Kubernetes DRA（ResourceSlice v1）五类形态的指标归因机理，并在平台控制面融合CMDB线缆矩阵与遥测流研发物理叶脊交换机拓扑与作业诊断大盘。",
-              "href": "/ai/thousand-gpu-cluster/gpu-virtualization-dra-attribution-and-topology-dashboard",
+              "title": "77 | 切卡与DRA监控归因实践：MPS、MIG、HAMi与ResourceSlice口径治理",
+              "summary": "深度拆解Time-Slicing镜像翻倍、CUDA MPS止步守护进程、NVIDIA MIG实例直达与整卡去重、CNCF HAMi vGPUmonitor双路采集及Kubernetes DRA ResourceSlice v1富化五类归因机理，基于Ubuntu 26.04落地最小权限配置与vmalert统一预聚合口径。",
+              "href": "/ai/thousand-gpu-cluster/gpu-virtualization-and-dra-monitoring-attribution",
               "featured": true
             },
             {
               "id": "a6-1-3",
-              "title": "78 | 分布式训练通信追踪与毛刺剖析：NCCL剖析插件与eBPF零侵入诊断",
+              "title": "78 | 智算网络可观测与叶脊拓扑大盘：交换机遥测、CMDB对齐与作业染色",
+              "summary": "横向对比SNMP、gNMI/OpenConfig（SONiC与gNMIc）及InfiniBand UFM Telemetry三类交换机遥测方案，确立主机网卡与交换机端口四类双向对账判据，并在控制面融合CMDB线缆矩阵、Volcano HyperNode与双端遥测研发按作业染色物理叶脊拓扑诊断大盘。",
+              "href": "/ai/thousand-gpu-cluster/ai-fabric-telemetry-and-leaf-spine-topology-dashboard",
+              "featured": true
+            },
+            {
+              "id": "a6-1-4",
+              "title": "79 | 分布式训练通信追踪与毛刺剖析：NCCL剖析插件与eBPF零侵入诊断",
               "summary": "直击分钟级监控均值掩盖微秒级同步通信毛刺痛点，对比侵入式PyTorch Profiler、NCCL Profiler Plugin与eBPF内核/用户态跨层探针三类架构特点与适用边界，基于Ubuntu 26.04落地非侵入集合通信原语采样及操作系统抢占、网卡重传毛刺联合归因。",
               "href": "/ai/thousand-gpu-cluster/distributed-training-nccl-profiler-and-ebpf-jitter-analysis"
             },
             {
-              "id": "a6-1-4",
-              "title": "79 | AI网关与推理链路追踪：OpenTelemetry语义与Token审计",
+              "id": "a6-1-5",
+              "title": "80 | AI网关与推理链路追踪：OpenTelemetry语义与Token审计",
               "summary": "攻克跨AI网关、智能路由器与PD分离推理池的多跳SSE流式延迟黑盒，对比全量采集、头部采样与尾部智能采样架构，遵循OpenTelemetry GenAI语义规范落地W3C跨跳上下文透传、TTFT/ITL细粒度Span拆解及租户级Token不可篡改审计管线。",
               "href": "/ai/thousand-gpu-cluster/ai-gateway-and-inference-opentelemetry-genai-tracing-audit",
               "featured": true
@@ -683,27 +690,27 @@
           "children": [
             {
               "id": "a6-2-1",
-              "title": "80 | GPU与RDMA硬件故障诊断：Xid分级字典、秒级快检与节点守护",
+              "title": "81 | GPU与RDMA硬件故障诊断：Xid分级字典、秒级快检与节点守护",
               "summary": "系统剖析HBM ECC纠错、硬件行重映射与错误遏制机理，梳理警告级与致命屏蔽级Xid字典（含Xid 154恢复状态码）、PCIe掉卡及光模块高误码闪断成因，对比三类节点探测架构并在Ubuntu 26.04落地任务前秒级Preflight硬件快检与节点健康守护Agent。",
               "href": "/ai/thousand-gpu-cluster/gpu-xid-rdma-fault-grading-preflight-and-health-agent",
               "featured": true
             },
             {
               "id": "a6-2-2",
-              "title": "81 | 硬件故障自动隔离与热备顶替：防雪崩熔断、无损驱逐与自检重入池",
+              "title": "82 | 硬件故障自动隔离与热备顶替：防雪崩熔断、无损驱逐与自检重入池",
               "summary": "对比人工工单排障、开源NVSentinel与平台控制面深度协同自愈路线，设计带全局防雪崩熔断阈值的自动化处置状态机，联动平台执行白名单无损Cordon、冻结训练快照、优雅驱逐、热备节点自动顶替以及GPU重置/冷重启加DCGM自检重入池与RMA闭环。",
               "href": "/ai/thousand-gpu-cluster/automated-fault-quarantine-hot-standby-and-self-check-loop",
               "featured": true
             },
             {
               "id": "a6-2-3",
-              "title": "82 | 千卡训练亚健康慢节点检测：同步屏障偏离度与带宽矩阵巡检定位",
+              "title": "83 | 千卡训练亚健康慢节点检测：同步屏障偏离度与带宽矩阵巡检定位",
               "summary": "量化拆解过温降频慢卡、PCIe降速与高误码慢网拖垮千卡同步训练的木桶效应，对比离线压测、侵入式打点与双通道非侵入检测架构，融合CUPTI/NVRx同步屏障等待偏离度分析与二分对拍通信带宽矩阵消元算法，实现亚健康慢节点精准实时定位。",
               "href": "/ai/thousand-gpu-cluster/straggler-detection-barrier-skew-and-bandwidth-matrix"
             },
             {
               "id": "a6-2-4",
-              "title": "83 | 千卡训练弹性容错与秒级续训：TorchFT原位自愈与NVRx异步检查点",
+              "title": "84 | 千卡训练弹性容错与秒级续训：TorchFT原位自愈与NVRx异步检查点",
               "summary": "破解千卡TB级同步写盘停摆与整作业冷重启排队耗时难题，横向对比全量冷重启、PyTorch TorchFT副本组免排队原位自愈及NVIDIA Resiliency Extension（NVRx）进程内热恢复架构，基于Ubuntu 26.04落地显存至锁页内存/本地NVMe再到并行存储的两阶段秒级异步断点续训。",
               "href": "/ai/thousand-gpu-cluster/elastic-fault-tolerance-torchft-and-nvrx-async-checkpoint",
               "featured": true
