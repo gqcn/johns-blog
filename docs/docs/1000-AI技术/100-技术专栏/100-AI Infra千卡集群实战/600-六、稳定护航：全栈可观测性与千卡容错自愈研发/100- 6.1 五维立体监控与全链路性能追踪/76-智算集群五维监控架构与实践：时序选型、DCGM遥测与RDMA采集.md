@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/five-dimensional-monitoring-tsdb-dcgm-and-rdma-telemetry"
-title: "74 | 智算集群五维监控架构与实践：时序选型、DCGM遥测与RDMA采集"
+title: "76 | 智算集群五维监控架构与实践：时序选型、DCGM遥测与RDMA采集"
 hide_title: true
 keywords:
   - 千卡集群实战
@@ -61,27 +61,29 @@ last_update:
 在算力集群侧部署轻量无状态的`vmagent`按一致性哈希分片抓取五维暴露端点（自带本地磁盘防抖缓冲队列），通过`Remote Write`流式推入高压缩比的[`VictoriaMetrics`](https://github.com/VictoriaMetrics/VictoriaMetrics)集群版（`vminsert`、`vmstorage`、`vmselect`三组件分离），配合`vmalert`执行预聚合规则与分级告警。
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#475569", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}, "flowchart": {"curve": "basis", "wrappingWidth": 460, "nodeSpacing": 18, "rankSpacing": 40, "padding": 14, "subGraphTitleMargin": {"top": 10, "bottom": 16}}}}%%
-flowchart LR
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#FFFFFF", "primaryBorderColor": "#2563EB", "primaryTextColor": "#0F172A", "lineColor": "#475569", "edgeLabelBackground": "#FFFFFF", "clusterBkg": "#F8FAFC", "clusterBorder": "#CBD5E1", "fontFamily": "PingFang SC, Hiragino Sans GB, Inter, Microsoft YaHei, sans-serif"}, "flowchart": {"curve": "basis", "wrappingWidth": 460, "nodeSpacing": 20, "rankSpacing": 38, "padding": 14, "subGraphTitleMargin": {"top": 10, "bottom": 16}}}}%%
+flowchart TB
     subgraph ComputeNode ["<span style='white-space:nowrap'><b>计算节点五维遥测端点</b></span>"]
         direction TB
         E1["<b>Node Exporter &amp; Kubelet</b><br/>主机 NUMA / 磁盘 / 容器 cAdvisor"]
         E2["<b>DCGM Exporter 4.10</b><br/>SI 标准指标 · DCP 剖析 · ECC/Xid"]
         E3["<b>RDMA &amp; 光模块采集器</b><br/>DOM 收发光衰 · PFC 暂停帧 · 误码"]
         E4["<b>并行存储客户端 &amp; Volcano</b><br/>元数据延迟 · 带宽 · 队列未调度缺口"]
+        E1 ~~~ E3
+        E2 ~~~ E4
     end
 
     subgraph EdgeScrape ["<span style='white-space:nowrap'><b>边缘分片抓取层</b></span>"]
-        VMA["<b>vmagent 采集组</b><br/>一致性哈希目标分片<br/>高基数标签清洗 · 断网本地落盘缓冲"]
+        direction TB
+        VMA["<b>vmagent 采集组</b><br/>一致性哈希目标分片 · 高基数标签清洗 · 断网本地落盘缓冲"]
     end
 
     subgraph CoreTSDB ["<span style='white-space:nowrap'><b>控制面时序存储与告警中枢</b></span>"]
-        direction TB
-        VMI["<b>vminsert</b><br/>无状态水平分流写入"] --> VMS["<b>vmstorage 节点组</b><br/>高压缩列式持久化"]
-        VMS --> VMQ["<b>vmselect &amp; vmalert</b><br/>MetricsQL 聚合 · 预计算与告警"]
+        direction LR
+        VMI["<b>vminsert</b><br/>无状态水平分流写入"] --> VMS["<b>vmstorage 节点组</b><br/>高压缩列式持久化"] --> VMQ["<b>vmselect &amp; vmalert</b><br/>MetricsQL 聚合 · 预计算与告警"]
     end
 
-    ComputeNode ==>|"15s 周期拉取"| VMA ==>|"流式压缩推送"| VMI
+    ComputeNode ==>|"15s 周期拉取"| EdgeScrape ==>|"流式压缩推送"| CoreTSDB
 
     classDef ep fill:#FFFFFF,stroke:#64748B,stroke-width:1.5px,color:#0F172A;
     classDef ag fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#0F172A;
@@ -94,11 +96,11 @@ flowchart LR
 三类时序架构的关键工程维度对照如下：
 
 | 评估维度 | 单体`Prometheus`联邦 | `Thanos / Grafana Mimir` | **`VictoriaMetrics`集群 + `vmagent`** |
-| :---: | :--- | :--- | :--- |
-| **内存与存储资源开销** | 较高（单点受限于本机内存） | 中等（依赖外部对象存储与缓存池） | **低（列式高压缩比，同规模内存开销低）** |
-| **高基数与突发重启韧性** | 弱（易触发`WAL`长时回放） | **强（无状态抓取 + 分片摄取）** | **强（`vmagent`磁盘缓冲防丢点，秒级恢复）** |
-| **部署与运维复杂度** | **极简（单一进程）** | 较高（组件链路长、强依赖对象存储） | **适中（仅三大核心无外部强依赖组件）** |
-| **典型适用场景** | **百卡内单池短期监控** | **跨地域多云超大规模长周期归档** | **百机千卡至万卡级高性能智算中心监控底座** |
+| :---: | :---: | :---: | :---: |
+| **内存与存储资源开销** | 较高<br/>（单点受限于本机内存） | 中等<br/>（依赖外部对象存储与缓存池） | **低<br/>（列式高压缩比，同规模内存开销低）** |
+| **高基数与突发重启韧性** | 弱<br/>（易触发`WAL`长时回放） | **强<br/>（无状态抓取 + 分片摄取）** | **强<br/>（`vmagent`磁盘缓冲防丢点，秒级恢复）** |
+| **部署与运维复杂度** | **极简<br/>（单一进程）** | 较高<br/>（链路长、强依赖对象存储） | **适中<br/>（仅三大核心无外部强依赖组件）** |
+| **典型适用场景** | **百卡内单池短期监控** | **跨地域多云大规模长周期归档** | **千卡至万卡级高性能智算中心监控底座** |
 
 在自建千卡智算集群中，综合资源效率与运维简洁度，下文实践以`VictoriaMetrics`集群搭配`vmagent`分片抓取方案展开。
 

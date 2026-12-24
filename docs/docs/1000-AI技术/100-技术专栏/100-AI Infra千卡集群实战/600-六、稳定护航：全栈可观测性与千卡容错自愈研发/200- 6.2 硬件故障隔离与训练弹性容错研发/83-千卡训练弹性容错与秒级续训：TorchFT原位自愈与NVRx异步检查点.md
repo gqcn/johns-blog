@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/elastic-fault-tolerance-torchft-and-nvrx-async-checkpoint"
-title: "81 | 千卡训练弹性容错与秒级续训：TorchFT原位自愈与NVRx异步检查点"
+title: "83 | 千卡训练弹性容错与秒级续训：TorchFT原位自愈与NVRx异步检查点"
 hide_title: true
 keywords:
   - 千卡集群实战

@@ -225,7 +225,7 @@ sequenceDiagram
 1. **上线前零成本路由预演（`route preview`）**：新策略提交`CI`前，通过`vllm-sr route preview`在管理面模拟执行`Signal → Decision → Algorithm`匹配，不调用真实推理池即可核验规则命中与优先级是否符合预期；
 2. **单次请求白盒调试头**：排查疑难路由时，在请求中附带`x-vsr-debug: true`，响应头即刻返回`x-vsr-selected-decision`与`x-vsr-selected-model`，让研发一眼定位“为什么这条请求走了轻量池还是旗舰池”；
 3. **影子流量分发与轨迹回放（`shadow_dispatch / router_replay`）**：调整复杂度阈值（例如将`0.72`调至`0.65`）前，先抽取`5%`线上流量执行影子评估并结合[模型业务评测与安全红队实战](/ai/thousand-gpu-cluster/model-business-evaluation-blind-testing-llm-judge-and-red-teaming)的私域黄金测试集核对准确率波动，确认无质量回退再正式推全；
-4. **联动`FinOps`核算真实降本账单**：将路由分布指标（轻量池占比、旗舰池占比、按需思考触发率）汇总至下一节[推理`Token`成本穿透与效能运营](/ai/thousand-gpu-cluster/inference-token-cost-attribution-idle-allocation-and-finops-governance)，直接以“单百万等效`Token`真实硬件成本”与端到端`P95 TTFT`量化策略升级的真实投资回报率。
+4. **联动`FinOps`核算真实降本账单**：将路由分布指标（轻量池占比、旗舰池占比、按需思考触发率）汇总至下一节[共享推理`Token`成本穿透归因](/ai/thousand-gpu-cluster/inference-token-cost-attribution-idle-allocation-and-finops-governance)，直接以“单百万等效`Token`真实硬件成本”与端到端`P95 TTFT`量化策略升级的真实投资回报率。
 
 ## Ubuntu 26.04实战配置与参考代码
 

@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/ai-gateway-and-inference-opentelemetry-genai-tracing-audit"
-title: "77 | AI网关与推理链路追踪：OpenTelemetry语义与Token审计"
+title: "79 | AI网关与推理链路追踪：OpenTelemetry语义与Token审计"
 hide_title: true
 keywords:
   - 千卡集群实战

@@ -1,6 +1,6 @@
 ---
 slug: "/ai/thousand-gpu-cluster/gpu-virtualization-dra-attribution-and-topology-dashboard"
-title: "75 | 切卡与DRA监控归因及拓扑大盘：MPS与MIG边界、DRA映射与叶脊视图"
+title: "77 | 切卡与DRA监控归因及拓扑大盘：MPS与MIG边界、DRA映射与叶脊视图"
 hide_title: true
 keywords:
   - 千卡集群实战
