@@ -1,0 +1,39 @@
+# John's Blog — AI 可观测性
+
+> 涵盖 GPU DCGM 指标采集、AI 集群硬件故障检测与巡检告警实践
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 可观测性
+- 收录文章：5 篇（总计约 35,542 tokens，最近更新：2026-12-18）
+- 上级栏目索引：[AI技术](https://johng.cn/ai.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[AI 基础架构、推理服务与可观测性](https://johng.cn/llms/ai-infra.txt)（44 篇，1.10 MB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+### 本栏目直属文章
+
+- [通算资源可观测性](https://johng.cn/ai/observability.md)（更新：2026-09-23，约 58 tokens）
+  - 摘要：AI技术栏目下可观测性内容的迁移说明和新栏目索引。
+  - 关键词：可观测性, 监控技术, Prometheus, OpenTelemetry, Kubernetes监控
+- [DCGM Exporter：NVIDIA GPU监控指标与可观测性实践](https://johng.cn/ai/gpu-dcgm-exporter.md)（更新：2026-12-18，约 18,188 tokens）
+  - 摘要：GPU集群监控指标口径混杂且版本演进快，如何全面掌握最新采集体系？基于DCGM Exporter 4.10与DCGM 4.8，系统梳理全量默认与可选SI标准指标、标签与MIG去重规则、部署及Prometheus告警实践。
+  - 核心章节：基本简介 | 主要特点 | 基本架构 | 监控指标 | 指标详情 | 安装部署 等
+  - 关键词：DCGM Exporter, NVIDIA, DCGM, GPU监控, 可观测性, Prometheus, Grafana, Kubernetes
+- [常见NVIDIA GPU Xid错误与处理建议](https://johng.cn/ai/nvidia-gpu-xid-errors.md)（更新：2026-10-30，约 5,535 tokens）
+  - 摘要：算力集群中GPU故障频发，如何从内核日志快速区分代码缺陷与硬件损坏？直击NVIDIA GPU Xid错误诊断痛点，剖析显存ECC、行重映射与错误遏制机制，梳理警告类与致命屏蔽类Xid字典，给出K8s与DCGM排障及自动隔离实践。
+  - 核心章节：前言 | 核心前置概念速览 | 常见Xid分级总览与处置决策 | 故障GPU卡屏蔽与集群自动化实践
+  - 关键词：NVIDIA, GPU, Xid错误, XID, GPU故障排查, ECC错误, 行重映射, Row Remapping
+
+### 故障检测
+
+- [DCGM Diagnostics：NVIDIA GPU诊断、验证与排障工具](https://johng.cn/ai/gpu-dcgm-diagnostics.md)（更新：2026-07-21，约 4,635 tokens）
+  - 摘要：本文系统介绍NVIDIA DCGM Diagnostics的定位、诊断目标、常见故障检测方式、安装部署、命令行使用、配置文件和自动化集成方法，并对比nvidia-smi、DCGM Exporter等常见GPU监控与诊断工具，帮助读者理解它在AI算力集群中的适用场景、优势和监控边界。
+  - 核心章节：基本简介 | 主要解决的问题 | 显著优点 | 常见问题及检测方式 | 测试层级 | 工具安装 等
+  - 关键词：DCGM Diagnostics, DCGM, NVIDIA, GPU诊断, GPU监控, dcgmi diag, NVVS, NVML
+- [NVIDIA NCCL Tests：GPU通信性能与正确性测试实践](https://johng.cn/ai/nvidia-nccl-tests.md)（更新：2026-07-21，约 7,126 tokens）
+  - 摘要：本文系统调研NVIDIA NCCL Tests的定位、源码实现、性能指标、正确性校验机制、安装构建方式、参数配置、典型使用案例以及与DCGM Diagnostics、NVBandwidth、OSU Micro-Benchmarks、Intel MPI Benchmarks等工具的差异。文章重点说明NCCL Tests如何通过标准NCCL通信操作暴露GPU集群中的网络、拓扑、链路、运行时、数据正确性和性能退化问题，并给出可直接用于单节点、多节点和自动化基线巡检的实践建议。
+  - 核心章节：基本简介 | 工作原理 | 能够检测的常见问题 | 安装和构建 | 使用和配置 | 使用示例 等
+  - 关键词：NVIDIA, NCCL, NCCL Tests, GPU通信, AI训练, 集合通信, AllReduce, AllGather

@@ -1,0 +1,245 @@
+# John's Blog — AI 应用开发
+
+> 涵盖 AI Agents 认知架构、OpenClaw / Agent Sandbox、Prompt 工程、AI Coding 工具与工程管理实践
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 应用开发
+- 收录文章：48 篇（总计约 277,875 tokens，最近更新：2026-12-16）
+- 上级栏目索引：[AI技术](https://johng.cn/ai.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[AI 应用开发与 Agent 工程](https://johng.cn/llms/ai-app-dev.txt)（48 篇，1.25 MB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+### 本栏目直属文章
+
+- [GEO生成式引擎优化：原理、数据流与工程实践](https://johng.cn/ai/generative-engine-optimization.md)（更新：2026-11-30，约 5,953 tokens）
+  - 摘要：对话式AI搜索与智能体正重塑信息获取方式，传统面向浏览器的网页因噪声高、结构弱而难以被模型高效解析与准确引用。围绕生成式引擎优化（GEO）的概念特征、适用场景与数据流转链路，系统阐述工程实施要点、低噪内容交付与通用架构方案。
+  - 核心章节：从搜链接到问答案 | 认识GEO：概念与特点 | 实施GEO的关键要点 | 站点GEO通用技术方案 | 质量验收与持续演进
+  - 关键词：GEO, Generative Engine Optimization, 生成式引擎优化, SEO, 搜索引擎优化, AI搜索, AI Agent, 大语言模型
+
+### 智能体
+
+- [AI Agents深度解析：从大模型到自主智能体](https://johng.cn/ai/agents-deep-dive-from-llm-to-autonomous-agents.md)（更新：2026-11-24，约 15,885 tokens）
+  - 摘要：孤立的大语言模型受限于知识截断、环境隔离与被动响应，难以在真实业务中独立闭环复杂任务。从人工智能演进与大模型能力边界出发，系统拆解智能体感知、记忆、规划、工具、执行与反馈六大核心模块，深入剖析典型落地场景、工程挑战与前沿趋势。
+  - 核心章节：人工智能与大模型的演进脉络 | 什么是AI Agents：核心公式与认知闭环 | 六大核心能力模块深度拆解 | 纯大模型 vs AI Agents：对比与推演 | AI Agents的典型行业落地场景剖析 | 核心工程挑战与前沿演进趋势 等
+  - 关键词：AI Agents, 智能体, 自主智能体, 大语言模型, LLM, 认知架构, 感知记忆规划, 工具调用
+- [业务接入 AI Agent，先别急着动手：八大主流架构梳理与选型指南](https://johng.cn/ai/agent-mainstream-architectures-and-selection-guide.md)（更新：2026-12-16，约 17,545 tokens）
+  - 摘要：业务系统引入AI能力时，常陷入单调大模型做不完复杂任务、盲目上多智能体又失控昂贵的选型困境。从智能体核心机制与适用边界出发，梳理业务集成七大工程维度，深入解析ReAct、规划执行、路由技能、黑板与状态图等八大主流架构及选型方法。
+  - 核心章节：从对话到闭环：认识AI Agent | 业务项目落地AI Agent的核心考量与架构本质 | 单智能体决策层架构：单个大脑如何思考与行动 | 能力组织与多智能体层：复杂能力分工与协同 | 生产级编排层架构：保障高可控与可审计 | 主流架构横向对比、选型决策与混合落地实战
+  - 关键词：AI Agent, 智能体架构, Agent架构选型, ReAct, Plan-and-Execute, Reflection, 反思架构, Router
+- [2025年末主流AI Agents开发平台及开源项目梳理](https://johng.cn/ai/agents-2025-commercial-platforms-and-open-source-projects.md)（更新：2025-12-09，约 6,994 tokens）
+  - 摘要：2025年末国内外主流AI Agents商业平台和开源项目全面梳理。深度解析扣子(Coze)、百度智能体、腾讯元器、科大讯飞星火、昆仑万维天工等5大专业智能体开发平台，系统梳理n8n、Dify、Langflow、OpenHands、MetaGPT、AutoGen、LlamaIndex、CrewAI、Coze Studio、LangGraph、FastGPT、Eino、Astron Agent等13个热门开源框架。详细对比各项目的开源协议（Apache 2.0、MIT、Fair-code）、技术栈、核心特性，区分AI Agents构建框架与AI Agents应用两大类型，提供技术选型建议，帮助开发者和企业快速选择适合的AI Agent解决方案。
+  - 核心章节：国内AI Agents开发平台 | 开源框架与项目
+  - 关键词：AI Agents, 智能体平台, 扣子, Coze, 百度智能体, 腾讯元器, 科大讯飞星火, 天工AI Agent
+- [Pi Agent：OpenClaw轻量TypeScript智能体引擎，接入20+大模型](https://johng.cn/ai/pi-agent-framework-introduction.md)（更新：2026-07-20，约 4,558 tokens）
+  - 摘要：Pi Agent 是一个开源的 TypeScript 智能体框架，由 pi-ai、pi-agent-core、pi-coding-agent 三层架构组成。它提供统一的多模型 LLM 抽象、基于事件流的 Agent 运行时、灵活的工具调用机制，以及交互式编码智能体 CLI。OpenClaw 底层的 Agent 就是基于 Pi Agent 框架实现的，理解 Pi Agent 的架构设计有助于深入掌握 OpenClaw 的工作原理和扩展能力。本文详细介绍 Pi Agent 的整体架构、核心包、事件模型、工具系统和使用示例。
+  - 核心章节：什么是 Pi Agent | 解决的核心问题 | 架构设计 | 配置参考 | 使用示例 | 与 OpenClaw 的关系
+  - 关键词：Pi Agent, pi-mono, pi-ai, pi-agent-core, pi-coding-agent, 智能体框架, Agent Runtime, 工具调用
+- [Golutra：新一代多智能体工作空间深度解析](https://johng.cn/ai/golutra-multi-agent-workspace.md)（更新：2026-04-17，约 5,138 tokens）
+  - 摘要：golutra 是一款基于 Tauri（Vue 3 + Rust）构建的新一代跨平台多智能体工作空间桌面应用，标语为"一个人，一个 AI 军团"。它不要求用户迁移项目或重学命令，而是将现有的 Claude Code、Gemini CLI、Codex CLI、OpenCode、Qwen Code 等 AI CLI 工具统一接入同一编排层，通过 PTY 伪终端实现进程级隔离沙箱，支持无限数量的 Agent 并行执行，内置语义分析、消息派发批次器、Outbox 可靠投递与工作流模板导入导出，彻底替代单线程人工上下文切换的传统 IDE 工作模式，是面向个人、小团队和一人公司的 AI 协作自动化新范式。
+  - 核心章节：什么是 Golutra | 解决的核心问题 | 技术架构 | 沙箱技术 | 多智能体协作设计 | 使用与配置 等
+  - 关键词：golutra, 多智能体, Multi-Agent, AI工作空间, Claude Code, Gemini CLI, Codex CLI, AI编排
+- [Multica：开源多智能体团队协作平台深度解析](https://johng.cn/ai/multica-multi-agent-collaboration-platform.md)（更新：2026-04-17，约 4,806 tokens）
+  - 摘要：Multica 是一款开源的多智能体团队协作平台，致力于将 Claude Code、Codex、OpenCode、OpenClaw、Gemini 等主流 AI 编码智能体接入统一的任务管理和执行体系中，使 AI Agent 像真正的团队成员一样参与项目协作。平台基于 Go 后端与 Next.js 前端构建，采用本地 Daemon + 隔离沙箱执行环境的架构，支持任务生命周期全程管理、实时进度推送、可复用技能系统、多工作区隔离以及多 Agent 协作@mention机制，适合个人、小团队和企业实现从任务分配到代码交付的全流程 AI 自动化。本文将深入解析 Multica 的核心设计理念、架构原理、多智能体协作机制、沙箱技术实现以及使用方式，并与同类开源项目进行横向对比。
+  - 核心章节：什么是 Multica | 核心特性 | 架构设计 | 沙箱技术：隔离执行环境 | 多 Agent 协作机制 | Skills 技能系统 等
+  - 关键词：Multica, 多智能体, Multi-Agent, AI协作平台, Claude Code, Codex, OpenCode, OpenClaw
+- [Paperclip：开源多智能体公司级编排平台深度解析](https://johng.cn/ai/paperclip-multi-agent-company-orchestration.md)（更新：2026-04-17，约 5,425 tokens）
+  - 摘要：Paperclip 是一款开源的多智能体公司级编排平台，其核心愿景是成为「自主经济」的底层基础设施，让一组 AI 智能体像真实公司员工一样被组织和调度。区别于单纯的工作流编排工具或聊天机器人框架，Paperclip 引入了组织架构图、分级目标对齐、心跳调度、预算控制、治理审批和多公司隔离等企业级概念，将 Claude Code、Codex、OpenClaw、Cursor 等各路主流 AI 编码智能体纳入统一的控制平面。本文深入解析 Paperclip 的设计理念、系统架构、多智能体协作机制（含心跳协议、跨团队任务委托、成本归因）、底层 VM 沙箱技术、实际配置与使用示例，以及与同类开源项目的横向对比，帮助读者全面理解这款正在快速演进的自主多智能体编排系统。
+  - 核心章节：什么是 Paperclip | 核心问题与解决方案 | 系统架构 | 多智能体协作机制 | 底层沙箱技术 | 使用方法与配置示例 等
+  - 关键词：Paperclip, 多智能体编排, Multi-Agent, AI公司, 自主智能体, OpenClaw, Claude Code, Codex
+- [AI Coding中的/goal指令：从持续执行到目标闭环](https://johng.cn/ai/ai-coding-goal-command.md)（更新：2026-09-29，约 5,712 tokens）
+  - 摘要：复杂编码任务常因智能体提前结束、目标偏移和等待人工催促而中断，持续运行又容易带来空转与成本失控。从主流工具的目标能力出发，以Codex为例解释goal指令如何通过自动续跑、证据验收、状态保存与预算管理推进长任务，并给出可验证目标的编写方法。
+  - 核心章节：引言 | 如何写出真正有用的目标 | 原理解析 | 常见问题
+  - 关键词：AI Coding, goal指令, 斜杠指令, Codex, Claude Code, Grok Build, 智能体, 目标驱动
+
+### 智能体 / OpenClaw&XClaws
+
+- [OpenClaw：一个 Gateway 打通20+聊天应用，让你的 AI 助手随时待命](https://johng.cn/ai/openclaw-introduction-and-setup.md)（更新：2026-04-09，约 3,629 tokens）
+  - 摘要：OpenClaw 是一款开源的自托管个人 AI 助手网关，可将 WhatsApp、Telegram、Discord、iMessage 等 20+ 种消息渠道统一接入 AI 编码代理（Pi agent）。本文全面介绍 OpenClaw 的设计背景与解决的问题、整体架构设计（Gateway、Channel、Agent Runtime、Web Control UI 等核心组件）、以及 openclaw.json 配置文件的详细字段说明，帮助读者快速上手并深入理解这一强大的开源 AI 基础设施。
+  - 核心章节：什么是 OpenClaw | 架构设计 | 配置详解 | 快速入门 | 安全说明
+  - 关键词：OpenClaw, AI助手, 智能体, 自托管, Gateway, 多端接入, WhatsApp, Telegram
+- [使用Docker安全并持久化安装使用OpenClaw](https://johng.cn/ai/install-and-use-openclaw-in-docker.md)（更新：2026-04-05，约 1,648 tokens）
+  - 摘要：本文介绍如何使用Docker容器安全并持久化地安装和使用OpenClaw智能体工具。通过创建Docker数据卷挂载Ubuntu关键目录，实现容器重启后数据不丢失；在容器内完成OpenClaw的安装与初始化配置，修改openclaw.json中gateway的bind配置，使宿主机能够正常访问OpenClaw管理页面；完成设备配对认证流程，并介绍如何对接自定义AI模型服务（如通过NewAPI自建的模型服务），实现个性化的智能体工作流配置。
+  - 核心章节：准备Ubuntu镜像 | 安装OpenClaw | 访问OpenClaw | 常见配置 | 常见问题
+  - 关键词：OpenClaw, Docker, Ubuntu, 持久化存储, Docker Volume, 智能体, AI Agent, gateway
+- [不只是对话助手：Hermes Agent如何构建会学习、会记忆、能自我进化的AI智能体](https://johng.cn/ai/hermes-agent-framework-introduction.md)（更新：2026-04-10，约 6,557 tokens）
+  - 摘要：Hermes Agent 是由 Nous Research 开发的开源自主 AI 智能体框架，其最大亮点是内置学习闭环——能够从经验中自主创建技能、在使用过程中改进技能、跨会话搜索历史记忆、并对用户建立持续深化的认知模型。本文详细介绍 Hermes Agent 的核心设计理念、整体架构、各组件功能及其配置使用方法，并提供多个典型使用场景的示例，帮助读者快速掌握这一强大的 AI 智能体框架。
+  - 核心章节：什么是 Hermes Agent | 解决的核心问题 | 架构设计 | 记忆与学习闭环 | 安装与快速上手 | 配置详解 等
+  - 关键词：Hermes Agent, NousResearch, AI Agent, 智能体, 自我改进, 学习闭环, Skills技能系统, 消息网关
+- [NemoClaw：NVIDIA 开源的安全增强型 OpenClaw 参考运行栈](https://johng.cn/ai/nemoclaw-nvidia-secure-openclaw-reference-stack.md)（更新：2026-04-16，约 4,550 tokens）
+  - 摘要：NemoClaw 是 NVIDIA 开源的参考运行栈，专为在 OpenShell 沙箱中安全地运行 OpenClaw 常驻 AI 助手而设计。它在 OpenClaw 的基础上叠加了受硬化的蓝图（Blueprint）、推理路由（Routed Inference）、网络与文件系统声明式策略、状态迁移管理等企业级安全能力，提供从一键安装到生产就绪的完整参考路径。本文详细介绍 NemoClaw 的定位、与 OpenClaw 的差异对比、核心架构设计、各组件职责，以及配置和使用示例，帮助开发者快速上手并深入理解这一重要的 NVIDIA Agent Toolkit 组件。
+  - 核心章节：什么是 NemoClaw | NemoClaw 与 OpenClaw 的区别 | 架构设计 | 安装与配置 | CLI 命令参考 | 使用示例 等
+  - 关键词：NemoClaw, NVIDIA, OpenClaw, OpenShell, Agent, 智能体, 沙箱隔离, 推理路由
+
+### 智能体 / Agent Sandbox
+
+- [OpenShell：NVIDIA开源的AI智能体安全沙箱运行时](https://johng.cn/ai/openshell-nvidia-ai-agent-sandbox-runtime.md)（更新：2026-04-16，约 5,675 tokens）
+  - 摘要：OpenShell 是 NVIDIA 开源的自治 AI 智能体安全沙箱运行时，通过声明式 YAML 策略在操作系统多层面（文件系统、网络、进程、推理层）实施防御纵深，防止数据泄露、凭据滥用和基础设施越权访问。本文详细介绍 OpenShell 的设计背景、核心问题、整体架构（Gateway、Sandbox、Policy Engine、Inference Router、TUI 等组件）以及完整的安装配置和使用示例，帮助读者快速理解并上手这一为 AI 智能体时代量身打造的安全基础设施。
+  - 核心章节：什么是 OpenShell | 解决的核心问题 | 架构设计 | 安装与部署 | 策略配置 | 使用示例 等
+  - 关键词：OpenShell, NVIDIA, AI智能体, 沙箱, 安全运行时, 策略引擎, OPA, Rego
+- [Daytona：AI代码安全沙箱运行时平台详解](https://johng.cn/ai/daytona-ai-sandbox-runtime-platform.md)（更新：2026-12-03，约 9,885 tokens）
+  - 摘要：Daytona是一个开源的、安全且弹性的AI代码执行基础设施运行时平台，专为AI生成代码的安全执行和智能体工作流设计。它以沙箱（Sandbox）为核心，提供完全隔离的可组合计算环境，拥有独立内核、文件系统、网络栈及分配的vCPU/内存/磁盘资源。本文详细介绍Daytona的背景、核心优势、三平面架构设计、各组件功能、SDK使用方式及常见应用场景，帮助开发者快速掌握将Daytona集成进AI智能体工作流的方法。
+  - 核心章节：什么是 Daytona | 解决的核心问题 | 核心优势 | 架构设计 | 核心功能详解 | 安装与配置 等
+  - 关键词：Daytona, 沙箱, Sandbox, AI代码执行, 安全隔离, 弹性基础设施, AI Agent, 代码执行环境
+- [OpenSandbox：阿里巴巴开源的通用AI应用沙箱平台详解](https://johng.cn/ai/opensandbox-alibaba-ai-sandbox-platform.md)（更新：2026-12-03，约 8,214 tokens）
+  - 摘要：OpenSandbox是阿里巴巴开源的通用AI应用沙箱平台，已被CNCF Landscape收录，专为Coding Agent、GUI Agent、智能体评估、AI代码执行和强化学习训练等场景设计。平台提供Python、Java/Kotlin、TypeScript、C#/.NET、Go五种语言的多端SDK，定义了统一的沙箱生命周期协议和执行协议，内置Docker与Kubernetes两种运行时，集成命令执行、文件系统、代码解释器等能力，并通过Ingress网关和Egress出口控制提供完整的网络安全策略，支持gVisor、Kata Containers、Firecracker等安全容器运行时实现强隔离。本文将从项目背景、解决的问题、核心优势、架构设计、各组件介绍、配置参考及多个实战示例等维度全面介绍OpenSandbox，帮助读者快速掌握该平台的使用方式。
+  - 核心章节：什么是 OpenSandbox | 解决的核心问题 | 核心优势 | 架构设计 | 使用与配置 | 使用示例 等
+  - 关键词：OpenSandbox, 阿里巴巴, 沙箱, Sandbox, AI应用, 代码执行, 安全隔离, Coding Agent
+
+### 提示工程
+
+- [常用Prompt笔记](https://johng.cn/ai/prompt-notes.md)（更新：2026-03-16，约 439 tokens）
+  - 摘要：本文收录了日常工作中常用的 Prompt 提示词内容，涵盖 AI 绘图、文章脑图生成、手绘风格信息图创作等多个实用场景。文中记录了经过实践验证的高质量 Prompt 模板，帮助读者快速上手提示词工程，提升与 AI 工具之间的交互效率。无论是开发者还是内容创作者，都可以从中找到适合自身工作流程的提示词，直接复用或按需调整，显著提高 AI 辅助工作的质量与效率。
+  - 核心章节：文章脑图生成
+  - 关键词：Prompt, 提示词, 提示工程, PromptEngineering, AI, ChatGPT, LLM, 大语言模型
+
+### 开发工具与插件
+
+- [2025年AI代码开发工具选型指南](https://johng.cn/ai/ai-code-editor-comparison.md)（更新：2026-09-28，约 9,686 tokens）
+  - 摘要：主流AI代码开发工具全面对比，包括Cursor、Windsurf、GitHub Copilot、Trae、CodeBuddy、Claude Code、Google Antigravity、JetBrains AI、Amazon Q Developer、Zed、OpenCode等，从功能特性、优缺点、使用价格、支持模型等多个维度帮助开发者选择最适合自己的AI编程工具，助力提升开发效率
+  - 核心章节：前言 | Cursor | Windsurf | GitHub Copilot | Trae | CodeBuddy 等
+  - 关键词：AI代码编辑器, Cursor, Windsurf, GitHub Copilot, Trae, CodeBuddy, Claude Code, Antigravity
+- [AI代码开发常用Agent Skills与MCP工具梳理](https://johng.cn/ai/ai-code-dev-agent-skills-and-mcp-tools.md)（更新：2026-03-12，约 6,480 tokens）
+  - 摘要：系统梳理AI代码开发中常用的Agent Skills与MCP（Model Context Protocol）工具，涵盖everything-claude-code项目收录的编码开发、测试评估、安全审查、内容创作等多类Skills，专为GoFrame框架打造的goframe-v2技能，微软官方playwright-cli浏览器自动化CLI工具，以及GitHub、Context7、Supabase、ClickHouse、Memory、Sequential Thinking、Markitdown、Playwright MCP、Chrome DevTools、Figma MCP、Paper MCP等主流MCP服务器配置与使用方式，帮助开发者快速了解、安装并使用这些工具，提升AI辅助开发效率。
+  - 核心章节：前言 | Agent Skills | MCP | 参考资料
+  - 关键词：Agent Skills, MCP工具, Model Context Protocol, Claude Code, AI代码开发, everything-claude-code, api-design, backend-patterns
+- [AI产品UI设计工具选型指南](https://johng.cn/ai/ai-ui-design-tool-comparison.md)（更新：2026-03-12，约 5,432 tokens）
+  - 摘要：全面对比主流AI产品UI设计工具，包括Figma、Pixso、Paper、墨刀，从功能特性、AI集成能力（MCP支持）、使用价格、国内访问速度和支付方式等多个维度深入分析，帮助国内产品经理、UI/UX设计师在AI时代选择最适合的设计工具，提升产品设计效率和团队协作体验。
+  - 核心章节：前言 | Figma | Pixso | Paper | 墨刀 | 工具对比与选型指南
+  - 关键词：AI设计工具, Figma, Pixso, Paper, 墨刀, UI设计工具, 产品设计, 原型设计
+- [主流AI Coding工具记忆文件与Skills路径指南](https://johng.cn/ai/ai-coding-tools-memory-files-and-skills.md)（更新：2026-04-30，约 747 tokens）
+  - 摘要：全面梳理主流AI Coding工具（Claude Code、Codex CLI、GitHub Copilot、Cursor、Windsurf、Gemini CLI、Aider、Cline、Continue、Roo Code等）的上下文记忆文件路径与Agent Skills文件存放规范，帮助开发者快速掌握各工具的项目级、用户级记忆文件配置方式，以及如何利用vercel-labs/skills实现跨工具的Skills管理与复用，提升AI辅助编程效率。
+  - 核心章节：上下文记忆文件对比 | Agent Skills路径对比
+  - 关键词：AI Coding工具, 记忆文件, CLAUDE.md, AGENTS.md, GEMINI.md, Claude Code, Codex CLI, GitHub Copilot
+
+### 开发工具与插件 / Claude Code
+
+- [Claude Code：目前最强 AI 编程智能体的上手指南](https://johng.cn/ai/claude-code-guide.md)（更新：2026-03-16，约 5,274 tokens）
+  - 摘要：Claude Code是Anthropic推出的目前最强大的AI代码智能体工具，基于先进的智能体循环（Agentic Loop）设计，能够读取代码库、执行命令、修改文件并与开发工具深度集成。本文全面介绍Claude Code的安装配置、核心概念（Memory机制、Agentic Loop）、设计理念、常用命令与工作流、以及Git Worktree并行会话切换功能，帮助开发者快速掌握这款革命性的AI编程助手，显著提升开发效率和代码质量。
+  - 核心章节：前言 | 什么是Claude Code | 安装与配置 | 核心概念 | 设计理念与架构原则 | 常用命令参考 等
+  - 关键词：Claude Code, Anthropic, AI编程, 代码助手, Agent工具, CLAUDE.md, Memory, 自动记忆
+- [告别金鱼记忆：Claude Code Memory 机制如何实现跨会话知识持久化](https://johng.cn/ai/claude-code-memory.md)（更新：2026-03-19，约 3,933 tokens）
+  - 摘要：Claude Code Memory机制是解决AI编程助手跨会话上下文丢失问题的核心设计。本文详细介绍Memory的两大组成部分：用户手写指令文件CLAUDE.md（支持项目级、用户级和组织级三种作用域）以及Claude自动积累知识的Auto Memory机制；深入解析.claude/rules/规则目录的组织方式、路径作用域定义和用户级规则；并重点对比CLAUDE.md与Rules的适用场景，帮助开发者构建高效的跨会话知识管理体系，让Claude Code在每次会话中都能快速掌握项目背景、团队规范和个人偏好。
+  - 核心章节：前言 | Memory机制概述 | CLAUDE.md文件 | Rules规则 | Auto Memory自动记忆 | CLAUDE.md与Rules的对比 等
+  - 关键词：Claude Code, Memory, CLAUDE.md, Auto Memory, Rules, 上下文持久化, 跨会话记忆, 智能记忆
+- [MCP：赋予 Claude Code 连接 GitHub、数据库与百种外部工具的超能力](https://johng.cn/ai/claude-code-mcp.md)（更新：2026-03-11，约 3,769 tokens）
+  - 摘要：MCP（Model Context Protocol，模型上下文协议）是Anthropic提出的开放标准，允许Claude Code连接到数百种外部工具、数据库和API服务。本文全面介绍MCP的设计背景与核心原理、三种传输方式（HTTP/SSE/stdio）、三种作用域（本地/项目/用户）的配置方法、OAuth认证机制、MCP资源引用、Tool Search动态加载等核心功能，并提供GitHub代码审查、Sentry错误监控、PostgreSQL数据库查询等实用示例，帮助开发者快速上手并充分发挥Claude Code与外部生态融合的强大能力。
+  - 核心章节：前言 | 什么是MCP | 安装MCP服务器 | MCP作用域配置 | 使用示例 | MCP与Skills的区别与选型 等
+  - 关键词：Claude Code, MCP, Model Context Protocol, 模型上下文协议, 工具集成, 外部工具, MCP服务器, stdio
+- [Claude Code Skills：把团队最佳实践封装成 AI 可直接调用的技能](https://johng.cn/ai/claude-code-skills.md)（更新：2026-03-11，约 3,085 tokens）
+  - 摘要：Claude Code Skills是一套基于Agent Skills开放标准的技能扩展机制，通过编写SKILL.md文件让Claude掌握领域专业知识和自定义工作流，既可由用户以斜杠命令手动触发，也可由Claude在对话中自动识别并加载，从而将重复性的最佳实践固化为可复用、可分发的技能单元。本文详细介绍Skills的设计原理、内置技能列表、技能存储位置、SKILL.md格式规范、frontmatter配置项，并通过代码规范检查、自动提交、PR摘要生成等多个实用示例，帮助开发者快速上手编写和使用Skills，显著提升AI辅助开发的效率和一致性。
+  - 核心章节：前言 | 什么是Skills | 内置技能（Bundled Skills） | 技能存储位置 | 编写技能 | 使用示例 等
+  - 关键词：Claude Code, Skills, 技能系统, SKILL.md, slash command, 斜杠命令, Agent Skills, 开放标准
+- [Claude Code Hooks：用事件钩子精细掌控 AI 智能体的每一步操作](https://johng.cn/ai/claude-code-hooks.md)（更新：2026-03-11，约 3,400 tokens）
+  - 摘要：Claude Code Hooks是一套事件驱动的钩子机制，允许开发者在Claude Code智能体生命周期的特定节点自动执行Shell命令、HTTP请求或LLM评估，从而实现权限控制、安全审计、代码质量检查、工作流自动化等高级功能。本文详细介绍Hooks的设计原理、所有支持的事件类型、配置方法、输入输出格式，并提供多个实用示例，帮助开发者充分利用这一强大特性构建安全、可靠的AI辅助开发流程。
+  - 核心章节：前言 | 什么是Hooks | Hook生命周期 | 配置方式 | Hook输入与输出 | 使用示例 等
+  - 关键词：Claude Code, Hooks, 生命周期钩子, PreToolUse, PostToolUse, SessionStart, SessionEnd, Stop
+- [Claude Code Plugins：一键打包分发，让团队共享你的 AI 开发工具链](https://johng.cn/ai/claude-code-plugins.md)（更新：2026-03-11，约 2,912 tokens）
+  - 摘要：Claude Code Plugins是一套将Skills、Agents、Hooks、MCP服务器和LSP服务器打包成可复用、可分发单元的插件机制，旨在解决团队协作中的功能共享与跨项目复用问题。本文详细介绍Plugins的设计原理、与Skills/MCP/Hooks的关键区别、完整的目录结构与manifest配置规范，并通过代码审查插件、自动格式化插件、数据库工具插件等多个实际示例，帮助开发者快速掌握从创建、调试到发布插件的完整流程，大幅提升团队AI辅助开发效率。
+  - 核心章节：前言 | 什么是Plugins | 如何使用Plugins | 实用示例 | 调试与常见问题 | 版本管理与分发 等
+  - 关键词：Claude Code, Plugins, 插件系统, plugin.json, Skills, Agents, Hooks, MCP
+- [Claude Code SubAgents：用子智能体突破上下文瓶颈，实现任务并行](https://johng.cn/ai/claude-code-subagents.md)（更新：2026-03-11，约 5,487 tokens）
+  - 摘要：Claude Code SubAgents（子智能体）是一套专用化任务委托机制，允许将特定类型的工作委托给拥有独立上下文窗口、定制系统提示、受限工具集和独立权限的专用智能体执行，从而保护主对话上下文、强化操作安全约束、实现任务并行处理。本文详细介绍SubAgents的设计背景与核心原理、内置子智能体（Explore、Plan等）的用途、如何通过/agents命令或手动创建自定义子智能体、完整的frontmatter配置项说明、前台与后台执行模式、上下文管理方法，以及代码审查、调试、数据分析、数据库只读查询等多个实用示例，帮助开发者构建高效的AI辅助开发工作流。
+  - 核心章节：前言 | 什么是SubAgents | 内置子智能体 | 快速入门 | 配置子智能体 | 使用子智能体 等
+  - 关键词：Claude Code, SubAgents, 子智能体, 智能体委托, 任务并行, 上下文隔离, 内置子智能体, Explore
+- [Claude Code AgentTeams：多智能体并行协作，AI 开发的下一个维度](https://johng.cn/ai/claude-code-agent-teams.md)（更新：2026-03-11，约 3,589 tokens）
+  - 摘要：Claude Code AgentTeams（智能体团队）是一套实验性的多智能体并行协作机制，允许多个独立的Claude Code实例作为团队共同工作，由团队Leader统一协调、分配任务和汇总结果，各Teammate拥有独立上下文窗口并能直接相互通信。本文详细介绍AgentTeams解决的核心问题、架构设计原理（Lead/Teammate/TaskList/Mailbox四层架构）、如何启用与创建首个智能体团队、控制团队的各种方式（显示模式、任务分配、计划审批、直接通信、优雅关闭）、与SubAgents的本质区别、并行代码审查和竞争假设调试等实用示例，以及最佳实践与常见问题排查，帮助开发者充分利用多智能体并行处理复杂工程任务。
+  - 核心章节：前言 | 什么是AgentTeams | AgentTeams解决的问题 | 设计原理 | 启用AgentTeams | 创建与使用AgentTeams 等
+  - 关键词：Claude Code, AgentTeams, 智能体团队, 多智能体协作, 并行任务, Team Lead, Teammate, 任务列表
+- [Claude Managed Agents：托管式长时智能体的构建与实践](https://johng.cn/ai/claude-managed-agents.md)（更新：2026-04-10，约 4,778 tokens）
+  - 摘要：Claude Managed Agents是Anthropic推出的托管式智能体平台服务，为长时运行的自主智能体提供完整的基础设施支持。开发者无需自行搭建智能体循环、沙箱执行环境和工具调用层，只需定义Agent配置（模型、系统提示、工具集）和Environment（云容器模板），即可通过API启动Session并以SSE事件流的方式实时获取结果。本文详细介绍Managed Agents的核心设计思想（brain-hands-session三层解耦架构）、与SubAgents和AgentTeams的本质区别、四大核心概念（Agent/Environment/Session/Events）的配置细节、内置工具与自定义工具的使用方式、环境网络控制与包管理、完整的快速上手流程以及多个实用示例，帮助开发者构建可靠、可扩展的生产级AI自动化工作流。
+  - 核心章节：前言 | 什么是Managed Agents | 设计思想：解耦Brain、Hands与Session | 与SubAgents和AgentTeams的区别 | 核心概念 | 内置工具 等
+  - 关键词：Claude Managed Agents, 托管智能体, 长时任务, 自主智能体, Agent, Session, Environment, 云容器
+
+### 开发工具与插件 / VSCode Copilot
+
+- [不只是指令：用 Copilot Skills 打造 AI 的专业技能包](https://johng.cn/ai/copilot-skills-guide.md)（更新：2026-09-29，约 6,289 tokens）
+  - 摘要：Copilot Skills（Agent Skills）是一种开放标准的技能定义格式，允许开发者通过包含指令、脚本和资源的文件夹来扩展GitHub Copilot的专业能力。本文全面介绍Copilot Skills的核心概念、文件结构、使用方法、配置管理、应用场景和最佳实践，详细说明如何创建和管理技能文件，包括SKILL.md的格式规范、目录结构、命名规则、渐进式披露机制等关键内容，帮助开发者构建可移植的专业技能库，提升AI助手在特定领域任务中的表现和效率。
+  - 核心章节：前言 | Copilot/Agent Skills是什么 | 解决什么问题 | 核心功能 | 如何使用Copilot Skills | 实际应用场景 等
+  - 关键词：Copilot Skills, Agent Skills, VS Code, GitHub Copilot, 自定义技能, AI编程, 开发工作流, 代码生成
+- [告别重复提示：用 Copilot Prompts 快速触发标准化开发工作流](https://johng.cn/ai/copilot-prompts-guide.md)（更新：2026-01-22，约 4,663 tokens）
+  - 摘要：Copilot Prompts是VS Code中用于创建可复用开发任务提示的强大功能，允许开发者通过Markdown文件定义标准化的开发工作流，如代码生成、代码审查、项目脚手架等。本文全面介绍Copilot Prompts的核心功能、文件结构、使用方法、配置管理、应用场景和最佳实践，帮助开发者构建高效的开发任务库，提升团队协作效率和代码质量，实现一致性的开发体验。
+  - 核心章节：前言 | Copilot Prompts是什么 | 解决什么问题 | 核心功能 | 如何使用Copilot Prompts | 应用场景 等
+  - 关键词：Copilot Prompts, VS Code, GitHub Copilot, 提示文件, AI编程, 代码生成, 开发工作流, 最佳实践
+- [让 AI 永远记住你的规则：Copilot Instructions 配置完全手册](https://johng.cn/ai/copilot-instructions-guide.md)（更新：2026-01-22，约 6,241 tokens）
+  - 摘要：Copilot Instructions是VS Code中用于定制GitHub Copilot行为的强大功能，允许开发者通过自定义指令文件来规范AI生成代码的风格、遵循项目规范、实现一致性的开发体验。本文全面介绍Copilot Instructions的核心功能、使用方法、配置管理、应用场景和最佳实践，帮助开发者充分利用这一功能提升开发效率和代码质量。
+  - 核心章节：前言 | Copilot Instructions是什么 | 解决什么问题 | 核心功能 | 使用配置 | 如何使用 等
+  - 关键词：Copilot Instructions, VS Code, GitHub Copilot, 自定义指令, AI编程, 代码生成, 编程规范, 最佳实践
+- [规划、实现、审查各司其职：Copilot 自定义代理工作流深度指南](https://johng.cn/ai/copilot-custom-agents-guide.md)（更新：2026-01-22，约 5,506 tokens）
+  - 摘要：Copilot Custom Agents是VS Code中GitHub Copilot的高级定制功能，允许开发者创建针对特定开发角色和任务的专属AI代理。通过自定义代理，可以为不同的开发场景配置专门的行为、工具集和指令，如规划代理、实现代理、代码审查代理等。本文全面介绍Copilot Custom Agents的核心概念、使用方法、配置管理、Handoffs工作流、应用场景和最佳实践，帮助开发者构建高效的AI辅助开发工作流，提升团队协作效率和代码质量。
+  - 核心章节：前言 | Copilot Custom Agents是什么 | 解决什么问题 | 核心功能 | 使用方法 | 应用场景 等
+  - 关键词：Copilot Custom Agents, VS Code, GitHub Copilot, 自定义代理, AI助手, 代码开发, 工作流程, 开发工具
+
+### 开发工具与插件 / Codex
+
+- [终端中的 AI 代码员：Codex CLI 从安装到深度使用全攻略](https://johng.cn/ai/codex-cli-guide.md)（更新：2026-09-24，约 6,463 tokens）
+  - 摘要：Codex CLI是OpenAI推出的本地运行的AI代码智能体，不强制要求使用OpenAI官方账号，支持通过配置第三方模型（DeepSeek、Gemini、Ollama等）或API中转服务灵活使用。本文全面介绍Codex CLI的安装、更新、基础命令、沙箱安全模型、配置文件（config.toml）的详细配置项、斜杠指令、Skills技能系统、记忆（Memories）机制，以及使用CC Switch工具可视化管理和一键切换多个AI工具服务商的方法，并系统对比Codex CLI与Claude Code在设计哲学、配置项和记忆体系上的主要差异，帮助开发者快速上手并深度使用这款强大的终端AI编程工具。
+  - 核心章节：前言 | 什么是Codex | Codex CLI与早期Codex的区别 | 安装与更新 | 基础命令与使用 | 配置文件详解 等
+  - 关键词：Codex CLI, OpenAI Codex, AI编程, 代码智能体, 终端编程助手, AGENTS.md, config.toml, 斜杠命令
+
+### 开发工具与插件 / Grok
+
+- [Grok CLI：xAI 终端编程智能体从入门到配置全攻略](https://johng.cn/ai/grok-cli-guide.md)（更新：2026-09-29，约 5,271 tokens）
+  - 摘要：Grok Build（Grok CLI）是xAI推出的终端编程智能体，面向SuperGrok与X Premium Plus用户，支持交互式TUI、无头脚本与ACP编辑器集成。本文系统介绍Grok与Grok CLI的产品边界，详细讲解安装更新、常用命令、Grok 4.5文本+图像多模态能力、图片识别与图片生成入口、config.toml配置、斜杠指令、Skills技能、跨会话记忆系统，以及与Claude Code在配置项、记忆文件、Skills路径上的差异，帮助开发者快速上手并完成从Claude Code到Grok的兼容迁移。
+  - 核心章节：前言 | 什么是Grok | Grok与Grok CLI的区别 | 安装与更新 | 基础命令与使用 | 配置文件详解 等
+  - 关键词：Grok CLI, Grok Build, xAI, AI编程, 代码智能体, 终端编程助手, AGENTS.md, config.toml
+
+### 开发工具与插件 / Antigravity
+
+- [Google Antigravity：Agent-First开发平台使用指南](https://johng.cn/ai/antigravity-guide.md)（更新：2026-09-23，约 5,510 tokens）
+  - 摘要：本文介绍Google Antigravity的核心特性、多端使用方式（CLI、IDE、Antigravity 2.0）、定制化体系（Rules、Skills、Hooks、MCP、Plugins）和细粒度权限配置，并与Claude Code、Codex等工具进行横向对比。
+  - 核心章节：什么是Antigravity | 安装与启动 | 定制化系统 | 配置管理 | 斜杠命令（Slash Commands） | 与主流AI工具对比 等
+  - 关键词：Antigravity, Google Antigravity, AGY, AI Agent, AI编程工具, agy CLI, Antigravity IDE, Antigravity 2.0
+
+### 开发工具与插件 / Cursor
+
+- [Cursor 使用指南：AI 原生编辑器、CLI、并行 Agent 与配置体系](https://johng.cn/ai/cursor-guide.md)（更新：2026-09-28，约 5,689 tokens）
+  - 摘要：编辑器、终端和云端 Agent 的配置容易混淆，模型用量、并行会话、Rules、Skills 与记忆边界也常被误解。本文介绍 Cursor CLI、斜杠指令、套餐计费，并对比 Claude Code 与 Codex，帮助建立可控工作流。
+  - 核心章节：前言 | Cursor是什么 | Cursor CLI | 配置体系总览 | Cursor的记忆系统 | 价格、模型与请求次数 等
+  - 关键词：Cursor, Cursor Agent, Cursor CLI, AI IDE, AI 编程, Anysphere, Agents Window, 并行会话
+
+### 工程管理与实践
+
+- [SDD规范驱动开发：AI时代的软件工程新范式](https://johng.cn/ai/sdd-spec-driven-development.md)（更新：2026-03-09，约 3,679 tokens）
+  - 摘要：本文介绍AI时代传统软件开发范式的核心痛点，引出规范驱动开发（SDD）的设计思想与核心理念，详细讲解SDD如何以规范为核心驱动代码生成，并重点介绍三款主流的SDD实践工具：OpenSpec、Spec-kit与Superpowers，分析三款工具的核心差异与适用场景，并提供工具选型建议，帮助开发者根据自身需求快速将SDD方法论落地到实际项目中，提升AI时代的开发效率与可预测性。
+  - 核心章节：前言 | 传统开发范式的痛点 | 什么是SDD规范驱动开发 | SDD相关工具 | 工具选型建议 | 总结 等
+  - 关键词：SDD, 规范驱动开发, Spec-Driven Development, AI编程, OpenSpec, Spec-kit, Superpowers, 软件开发范式
+- [OpenSpec：轻量级AI工程规范管理框架](https://johng.cn/ai/openspec-ai-engineering-spec-framework.md)（更新：2026-03-09，约 5,789 tokens）
+  - 摘要：本文介绍OpenSpec这一轻量级AI工程规范管理框架的背景与核心价值，详细阐述其如何通过「规范先行」的理念解决AI编程中的上下文漂移、随兴编码等痛点，讲解其核心概念（specs、changes、delta specs、artifacts），并通过一个完整的实战示例——从安装初始化到提案、实现、归档——手把手演示如何用OpenSpec进行AI工程管理与实践，帮助开发者构建可预测、可追溯的AI辅助软件开发工作流。
+  - 核心章节：前言 | 什么是OpenSpec | 核心概念 | 支持的AI工具 | 核心工作流命令 | 安装与初始化 等
+  - 关键词：OpenSpec, SDD, 规范驱动开发, Spec-Driven Development, AI工程管理, AI编程, opsx:propose, opsx:apply
+- [Spec-kit：SDD规范驱动开发的工程化工具](https://johng.cn/ai/spec-kit-sdd-toolkit.md)（更新：2026-03-04，约 4,963 tokens）
+  - 摘要：本文介绍Spec-kit这一开源SDD规范驱动开发工具的基本概念、核心功能与设计思想，详细讲解其每个规范文档的主要作用及编写示例，并演示从安装初始化到完整工作流的使用方法，同时介绍其多AI助手扩展机制与典型应用场景，帮助开发者快速将SDD方法论落地到实际项目中，显著提升AI时代的开发效率与软件质量。
+  - 核心章节：前言 | 什么是Spec-kit | 核心功能与文档体系 | 使用方法 | 应用场景 | 总结 等
+  - 关键词：Spec-kit, SDD, 规范驱动开发, Spec-Driven Development, specify-cli, AI编程, slash commands, speckit.specify
+- [Superpowers：为AI编程智能体赋予工程化超能力](https://johng.cn/ai/superpowers-ai-engineering-workflow.md)（更新：2026-03-04，约 4,404 tokens）
+  - 摘要：本文介绍Superpowers这一开源AI工程化技能库的背景与价值，详细讲解其如何通过可组合的技能（Skills）系统为Claude Code、Cursor、GitHub Copilot等AI编程工具赋予完整的软件工程工作流能力，包括头脑风暴设计、实现计划编写、测试驱动开发、子智能体并行执行、代码评审等核心工作流，并重点介绍如何在VSCode Copilot下手动集成并使用Superpowers技能库，帮助开发者解决AI编程中的工程管理痛点，显著提升AI辅助开发的质量与可预测性。
+  - 核心章节：前言 | 背景与痛点 | 什么是Superpowers | 完整工作流 | 安装与配置 | 实践示例 等
+  - 关键词：Superpowers, AI工程管理, AI编程, Claude Code, Cursor, GitHub Copilot, VSCode Copilot, AI技能库
+- [Harness Engineering：构建高可靠AI Agent的工程方法论](https://johng.cn/ai/harness-engineering.md)（更新：2026-03-31，约 7,262 tokens）
+  - 摘要：本文深入介绍Harness Engineering（驾驭工程）的概念由来与核心理念，阐述其作为AI Agent开发关键方法论的价值，详细拆解六大工程支柱：上下文架构、架构约束、自验证循环、上下文隔离、熵治理与可拆卸性，并结合实际工具与最佳实践，帮助开发者通过优化模型周围的工程系统而非更换模型本身来显著提升AI Agent的可靠性、稳定性与可维护性。
+  - 核心章节：前言 | 什么是Harness Engineering | 技术背景与问题由来 | 六大支柱 | 六大支柱的内在联系 | Harness Engineering最佳实践 等
+  - 关键词：Harness Engineering, AI Agent, 可靠性工程, 上下文架构, 架构约束, 自验证循环, 上下文隔离, 熵治理
+- [OpenSpec工程实践：SDD规范驱动开发的落地探索](https://johng.cn/ai/openspec-engineering-practice-sdd-in-action.md)（更新：2026-04-07，约 8,118 tokens）
+  - 摘要：本文是作者基于OpenSpec框架进行SDD规范驱动开发落地实践的详细记录。文章首先横向对比了OpenSpec、Spec-kit、Superpowers三款主流SDD工具的优缺点并给出选型建议，随后介绍了Claude Code工具配置（插件与技能），详细讲解了基于OpenSpec的完整五步工程实践流程，包括探索对话、变更提案、代码实现、反馈修复和归档归因，并重点分享了实践过程中遇到的上下文治理、人机协作效能、架构约束、迭代熵管理等核心工程难题的解决方案，为希望将SDD方法论真正落地到实际项目的开发者提供可参考的完整实践路径。
+  - 核心章节：前言 | SDD工具横向对比 | 开发工具配置：Claude Code | OpenSpec工程实践流程 | 实践中的问题与改进方案 | 常见问题 等
+  - 关键词：OpenSpec, SDD, 规范驱动开发, Spec-Driven Development, Claude Code, AI工程实践, 工程化, opsx:explore
+- [OpenSpec与Git协作：团队多人协作中的规范归档、冲突治理与工程实践](https://johng.cn/ai/openspec-git-team-collaboration.md)（更新：2026-06-03，约 4,431 tokens）
+  - 摘要：本文聚焦`OpenSpec`在团队多人协作场景中的`Git`工程治理问题，涵盖企业内部团队与开源项目两类典型场景，系统回答规范文档是否应该提交到仓库、哪些文档应进入版本管理而哪些应保留为本地资料，并深入分析多人并行开发时在`changes`与`specs`层面可能出现的文本冲突与语义冲突。文章在此基础上给出一套适用于`GitHub`或`GitLab`的推荐工作流，包括`PR`协作边界、自动`archive`的设计原则、`bot PR`归档策略、冲突检测与人工兜底机制，以及面向团队负责人与开发成员的常见问题解答，帮助团队建立既可追溯、又能长期演进的`OpenSpec + Git`工程协作体系。
+  - 核心章节：前言 | 先给结论 | 为什么这件事在多人协作中绕不过去 | 该提交什么，不该提交什么 | 真正麻烦的不是文本冲突，而是语义冲突 | 为什么不应该依赖“自动合并技巧” 等
+  - 关键词：OpenSpec, Git, GitHub, GitHub Actions, GitLab CI, CI/CD, 团队协作, 多人协作
+- [AI Coding中的人工CodeReview：必要性、关注点与最佳实践](https://johng.cn/ai/human-code-review-in-ai-coding.md)（更新：2026-05-25，约 3,912 tokens）
+  - 摘要：本文系统性地阐述了在AI Coding工程实践中，人工CodeReview为何不可或缺：从AI生成代码的固有局限与质量风险切入，结合SDD（规范驱动开发）的完整流程，明确在探索、提案、实现、反馈与归档各阶段中人工审查的关键节点与具体职责，深入分析人工CodeReview应重点关注的五大核心维度——架构一致性、安全漏洞、业务逻辑正确性、规范一致性与长期可维护性，同时指出哪些方面可以适当借助工具自动化来降低人工负担，最终为希望在AI辅助开发中保持工程质量与可控性的团队提供可落地的实践指南。
+  - 核心章节：前言 | AI生成代码的固有局限 | 人工CodeReview的核心价值 | SDD流程中的人工CodeReview节点 | 人工CodeReview的核心关注点 | 可以适度借助工具的方面 等
+  - 关键词：AI Coding, Code Review, 代码审查, 人工审查, SDD, 规范驱动开发, AI代码质量, 架构一致性
+- [Coding Agent平台探索：从单Agent打磨到工程化落地](https://johng.cn/ai/coding-agent-platform-exploration.md)（更新：2026-06-01，约 3,725 tokens）
+  - 摘要：本文从实际工程实践出发，探讨Coding Agent平台化落地的核心思路。文章分析了当前主流AI Coding工具价值未被充分发挥的五大根本原因：工具环境不完整、跨平台能力受限、团队环境不一致、传统Coding工具过重，以及缺乏B端部署与排障能力；并给出以平台封装主流Coding Agent为核心思路、优先打磨单Agent能力、构建标准化工具环境的工程化落地建议，帮助团队真正释放AI Coding的生产力红利。
+  - 核心章节：前言 | 当前的核心判断 | AI Coding工具价值未被充分发挥的原因 | Coding Agent平台的探索思路 | 当前工作重心与实践建议 | 总结
+  - 关键词：Coding Agent, AI Coding, Agent平台, 单Agent, 多Agent, Claude Code, Codex, OpenCode
+- [AI时代的软件工程管理：角色重构、生命周期演进与治理新范式](https://johng.cn/ai/software-engineering-management-in-ai-era.md)（更新：2026-11-04，约 14,775 tokens）
+  - 摘要：AI编程工具的普及正颠覆以人工编码为核心的传统研发管理模式。从传统软件工程的角色分工逻辑、生命周期与迭代环节切入，深入剖析AI时代全角色职责与研发全流程的演进，系统阐述微型团队重构、规范驱动开发、工程护栏建设与效能度量的管理新范式。
+  - 核心章节：前言 | 传统软件工程的角色分工 | 传统软件生命周期与迭代周期 | AI时代下软件工程角色的价值重估与演进 | AI新时代下软件研发流程与工程管理方式的变革 | 总结
+  - 关键词：软件工程管理, AI软件工程, 角色分工, 软件生命周期, SDLC, 迭代周期, 架构师, 研发工程师

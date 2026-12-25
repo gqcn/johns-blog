@@ -1,0 +1,33 @@
+# John's Blog — 6.2 硬件故障隔离与训练弹性容错研发
+
+> 千卡规模下显卡显存翻转、掉卡、光模块闪断与亚健康降频已成常态，人工排障与全量冷重启会导致高昂算力空烧。聚焦硬件故障治理与训练高可用容错，构建Xid分级快检、防雪崩自动隔离顶替、慢节点实时定位及秒级异步断点续训体系。
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 技术专栏 / AI Infra千卡集群实战 / 六、稳定护航：全栈可观测性与千卡容错自愈研发 / 6.2 硬件故障隔离与训练弹性容错研发
+- 栏目主页：https://johng.cn/ai/infra/observability-and-fault-tolerance/hardware-isolation-and-elastic-fault-tolerance
+- 栏目导读 (Markdown)：https://johng.cn/ai/infra/observability-and-fault-tolerance/hardware-isolation-and-elastic-fault-tolerance.md
+- 收录文章：4 篇（总计约 16,564 tokens，最近更新：2026-12-25）
+- 上级栏目索引：[六、稳定护航：全栈可观测性与千卡容错自愈研发](https://johng.cn/ai/infra/observability-and-fault-tolerance.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[专栏：AI Infra 千卡集群实战](https://johng.cn/llms/thousand-gpu-cluster.txt)（112 篇，3.04 MB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+- [81 | GPU与RDMA硬件故障诊断：Xid分级字典、秒级快检与节点守护](https://johng.cn/ai/infra/gpu-xid-rdma-fault-grading-preflight-and-health-agent.md)（更新：2026-12-16，约 5,104 tokens）
+  - 摘要：千卡集群中代码越界与物理坏卡同样抛出Xid错误，处置不当极易误封健康节点或纵容坏卡沦为算力黑洞。剖析ECC行重映射、Xid分级字典与光模块闪断成因，对比探测架构并在Ubuntu 26.04落地秒级快检与节点守护。
+  - 核心章节：误杀好卡与算力黑洞两难困局 | 硬件故障机理与Xid分级字典 | 节点硬件故障探测架构选型 | Ubuntu 26.04秒级快检与守护实践 | 总结 | 参考资料
+  - 关键词：千卡集群实战, NVIDIA Xid错误, Xid分级字典, Xid 154恢复动作, HBM显存ECC, 硬件行重映射, 错误遏制机制, PCIe掉卡排障
+- [82 | 硬件故障自动隔离与热备顶替：防雪崩熔断、无损驱逐与自检重入池](https://johng.cn/ai/infra/automated-fault-quarantine-hot-standby-and-self-check-loop.md)（更新：2026-12-22，约 3,859 tokens）
+  - 摘要：节点守护捕获致命硬件异常后，人工工单封机耗时漫长，而无保护自动驱逐在机房供电或交换机抖动时又易引发全群封锁雪崩。对比三类自愈架构，设计防雪崩熔断、白名单无损隔离、快照抢存、热备顶替及重置自检重入池闭环实现。
+  - 核心章节：手工处置滞后与自动封机雪崩风险 | 集群故障自动处置架构选型 | 防雪崩隔离顶替与重入池状态机设计 | 控制面自愈实现与Ubuntu 26.04验证 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 硬件故障自动隔离, NVIDIA NVSentinel, 防雪崩熔断器, 白名单无损Cordon, 热备节点自动顶替, 快照冻结抢存, 优雅驱逐排水
+- [83 | 千卡训练亚健康慢节点检测：同步屏障偏离度与带宽矩阵巡检定位](https://johng.cn/ai/infra/straggler-detection-barrier-skew-and-bandwidth-matrix.md)（更新：2026-12-25，约 3,535 tokens）
+  - 摘要：冷板微堵引发过温降频、PCIe通道降速或光链路高误码重传时，节点不抛任何报错却拖垮千卡同步屏障吞吐。对比三类慢卡检测路线，融合同步等待偏离度与二分通信带宽矩阵消元算法，在Ubuntu 26.04落地实时定位。
+  - 核心章节：亚健康木桶效应与错把陪等当真凶 | 慢节点检测与定位架构选型 | 同步屏障偏离度与带宽矩阵消元机理 | Ubuntu 26.04慢卡检测与巡检实践 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 亚健康慢节点检测, Straggler Detection, 木桶效应治理, 同步屏障偏离度, CUPTI算子计时, NVIDIA Resiliency Extension, NVRx慢卡检测
+- [84 | 千卡训练弹性容错与秒级续训：TorchFT原位自愈与NVRx异步检查点](https://johng.cn/ai/infra/elastic-fault-tolerance-torchft-and-nvrx-async-checkpoint.md)（更新：2026-12-24，约 4,066 tokens）
+  - 摘要：千卡长训每步状态高达数TB，传统同步写盘令全群显卡停摆数分钟，而整作业冷重启排队建链更会严重侵蚀有效训练时间。对比三大容错续训路线，结合TorchFT原位自愈与NVRx异步分层检查点，在Ubuntu 26.04落地秒级续训。
+  - 核心章节：同步写盘停摆与冷重启时间黑洞 | 三大分布式训练容错与续训架构选型 | 两阶段异步分层Checkpoint与热恢复机理 | Ubuntu 26.04弹性容错与秒级续训实践 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 训练弹性容错, 秒级断点续训, 有效训练时间ETTR, PyTorch TorchFT, Lighthouse心跳仲裁, NVIDIA Resiliency Extension, NVRx进程内热重启

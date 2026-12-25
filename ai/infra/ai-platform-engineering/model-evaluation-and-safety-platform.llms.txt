@@ -1,0 +1,29 @@
+# John's Blog — 5.6 模型评测与安全准入平台建设
+
+> 训练团队自测自发易陷入运动员兼裁判误区，仅看公开题库与总吞吐均值更会掩盖题库泄露、越狱合规失守与容量盲配。围绕独立评测与安全准入平台建设，分三篇拆解评测架构与选型、私域业务盲测与安全红队、流式Goodput压测与资源核算。
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 技术专栏 / AI Infra千卡集群实战 / 五、平台建设：训推一体平台架构设计与工程实现 / 5.6 模型评测与安全准入平台建设
+- 栏目主页：https://johng.cn/ai/infra/ai-platform-engineering/model-evaluation-and-safety-platform
+- 栏目导读 (Markdown)：https://johng.cn/ai/infra/ai-platform-engineering/model-evaluation-and-safety-platform.md
+- 收录文章：3 篇（总计约 19,432 tokens，最近更新：2026-10-29）
+- 上级栏目索引：[五、平台建设：训推一体平台架构设计与工程实现](https://johng.cn/ai/infra/ai-platform-engineering.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[专栏：AI Infra 千卡集群实战](https://johng.cn/llms/thousand-gpu-cluster.txt)（112 篇，3.04 MB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+- [58 | 模型评测与安全准入架构设计：评测价值、主流Benchmark与开源选型](https://johng.cn/ai/infra/model-evaluation-platform-architecture-benchmarks-and-selection.md)（更新：2026-10-29，约 8,350 tokens）
+  - 摘要：训练产出或外采大模型若缺乏客观标尺，极易陷入刷榜退化、越狱失守与容量盲配。剖析模型评测的核心业务价值与主流Benchmark谱系，对比三种评测平台演进架构与开源框架选型考量，给出容器构建与控制面编排实现。
+  - 核心章节：为什么需要模型评测与业务价值 | 行业主流Benchmark评测维度与谱系 | 评测平台三种演进架构对比与适用场景 | 主流开源评测框架选型与功能矩阵 | 评测执行环境构建与控制面编排实现 | 总结 等
+  - 关键词：千卡集群实战, 模型评测平台, 安全准入平台, 大模型评测价值, 主流Benchmark, GPQA Diamond, SWE-bench, LiveCodeBench
+- [59 | 模型业务评测与安全红队实战：私域黄金盲测、裁判消偏与越狱对抗门禁](https://johng.cn/ai/infra/model-business-evaluation-blind-testing-llm-judge-and-red-teaming.md)（更新：2026-10-23，约 5,413 tokens）
+  - 摘要：公开排行榜高分常掩盖业务私域长文失真、工具参数错乱与安全对齐软化。围绕企业三层漏斗评测体系，详解加密私域黄金盲测集轮换、LLM裁判位置交换消偏、结构化契约核验及越狱红队与误拒率双向门禁，提供Ubuntu 26.04实操与参考代码。
+  - 核心章节：公开榜单失真与企业三层评测漏斗 | 私域黄金盲测集建设与业务契约评测 | 主观评测LLM裁判三大偏置与消偏设计 | 内容安全红队对抗与过度拒答双向门禁 | 业务评测、红队扫描与消偏裁判实战 | 总结 等
+  - 关键词：千卡集群实战, 业务模型评测, 私域黄金盲测, 题库去污检测, LLM-as-a-Judge, 裁判位置消偏, 长度偏置消除, JSON Schema校验
+- [60 | 流式性能压测与容量规划：Goodput拐点标定、资源核算与准入裁决](https://johng.cn/ai/infra/llm-api-benchmarking-ttft-tpot-goodput-and-anti-gaming-evaluation.md)（更新：2026-10-29，约 5,669 tokens）
+  - 摘要：仅看裸吞吐均值极易掩盖高并发首字排队崩塌，更导致上线申请GPU卡数与扩容水位失去准绳。拆解SSE四维时延分位与Goodput帕累托拐点，建立从业务流量核算算力卡数与扩容阈值的定量模型，结合Ubuntu 26.04落地压测与准入裁决实现。
+  - 核心章节：均值压测陷阱与流式Goodput评估准则 | 基于压测拐点的业务资源核算与扩容规划 | 防压测失真与在线防注水巡检规范 | 阶梯压测、容量核算与准入裁决实现 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 大模型性能评测, 流式服务压测, TTFT首字延迟, TPOT每词耗时, ITL词间抖动, Goodput有效吞吐, 帕累托拐点标定

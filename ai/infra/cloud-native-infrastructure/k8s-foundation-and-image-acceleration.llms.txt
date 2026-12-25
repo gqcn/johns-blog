@@ -1,0 +1,29 @@
+# John's Blog — 4.1 云原生集群底座与超大镜像加速
+
+> 千卡裸金属节点入池Kubernetes时，常遭遇大规模控制面雪崩、上千张GPU与RDMA网卡手工运维失控及数十GB大模型镜像并发拉取风暴。聚焦控制面调优、双Operator声明式自运维与Dragonfly懒加载分发，筑牢云原生算力底座。
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 技术专栏 / AI Infra千卡集群实战 / 四、云原生化：智算集群搭建、虚拟化与算力调度 / 4.1 云原生集群底座与超大镜像加速
+- 栏目主页：https://johng.cn/ai/infra/cloud-native-infrastructure/k8s-foundation-and-image-acceleration
+- 栏目导读 (Markdown)：https://johng.cn/ai/infra/cloud-native-infrastructure/k8s-foundation-and-image-acceleration.md
+- 收录文章：3 篇（总计约 20,917 tokens，最近更新：2026-07-26）
+- 上级栏目索引：[四、云原生化：智算集群搭建、虚拟化与算力调度](https://johng.cn/ai/infra/cloud-native-infrastructure.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[专栏：AI Infra 千卡集群实战](https://johng.cn/llms/thousand-gpu-cluster.txt)（112 篇，3.04 MB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+- [18 | 千卡Kubernetes集群选型与控制面调优：部署对比、独立etcd与参数基线](https://johng.cn/ai/infra/k8s-cluster-architecture-and-control-plane-tuning.md)（更新：2026-07-15，约 7,924 tokens）
+  - 摘要：千卡裸金属集群若沿用静态分机易陷入算力孤岛，而直接套用默认Kubernetes参数又会因突发作业冲垮etcd并写爆系统盘。对比主流部署架构、常用K8s安装工具与控制面拓扑，基于Ubuntu 26.04落地独立etcd、盘位分离与大规模调优。
+  - 核心章节：从裸机独占到云原生池化 | 集群部署与控制面架构选型 | 独立etcd硬件底座与性能调优 | 节点盘位分离与运行时基线 | 高可用控制面与千卡入池实战 | 总结 等
+  - 关键词：千卡集群实战, 云原生AI基础设施, Kubernetes集群搭建, 控制面调优, 独立etcd集群, PLP断电保护NVMe, wal_fsync延迟, kubeadm配置
+- [19 | 智算节点特征发现与自运维：NFD与GPU/Network Operator协同落地](https://johng.cn/ai/infra/nfd-gpu-operator-and-network-operator-practice.md)（更新：2026-07-16，约 4,980 tokens）
+  - 摘要：千卡集群横跨上千张GPU与RDMA网卡，靠人工打标与零散脚本维护极易配置漂移并引发多内核驱动冲突。详解NFD与GFD硬件发现机理，对比全容器化与混合托管架构，基于Ubuntu 26.04落地双Operator声明式自运维。
+  - 核心章节：异构硬件声明式自运维诉求 | NFD与GFD硬件特征发现 | 双Operator托管架构选型 | GPU Operator部署实战 | Network Operator部署实战 | 资源暴露校验与冒烟测试 等
+  - 关键词：千卡集群实战, Node Feature Discovery, NFD与GFD, NodeFeatureRule, NVIDIA GPU Operator, ClusterPolicy, NVIDIA Network Operator, NicClusterPolicy
+- [20 | 大模型容器镜像与极速分发实战：OCI对比SIF、Dragonfly与按需懒加载](https://johng.cn/ai/infra/container-image-formats-dragonfly-p2p-and-lazy-loading.md)（更新：2026-07-26，约 8,013 tokens）
+  - 摘要：百台节点并发拉取数十GB大模型镜像极易打爆中心仓库带宽，导致千卡作业冷启动干等数十分钟。对比Apptainer SIF、OCI与Nydus格式，基于Ubuntu 26.04落地Harbor无感自动转换、Dragonfly P2P与懒加载。
+  - 核心章节：千卡大镜像冷启动风暴 | 三大容器镜像格式对比 | 镜像分发与懒加载架构 | Dragonfly P2P分发落地实战 | Harbor与Nydus无感懒加载实战 | 总结 等
+  - 关键词：千卡集群实战, 大模型容器镜像, 镜像分发加速, OCI镜像格式, Apptainer SIF, Singularity对比, SquashFS, Zstd压缩

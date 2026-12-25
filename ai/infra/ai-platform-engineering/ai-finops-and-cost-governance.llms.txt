@@ -1,0 +1,33 @@
+# John's Blog — 5.8 智算FinOps成本与效能运营平台建设
+
+> 千卡智算集群折旧电费高昂且自建卡池与外采商业API并存，若混淆硬件台账与财务运营极易沦为大锅饭黑盒。按首篇立住架构总纲与选型、后续逐篇深挖TCO定价与时间桶账本、双轨Token穿透归因及四象限效能与预算软限流的脉络推进建设。
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 技术专栏 / AI Infra千卡集群实战 / 五、平台建设：训推一体平台架构设计与工程实现 / 5.8 智算FinOps成本与效能运营平台建设
+- 栏目主页：https://johng.cn/ai/infra/ai-platform-engineering/ai-finops-and-cost-governance
+- 栏目导读 (Markdown)：https://johng.cn/ai/infra/ai-platform-engineering/ai-finops-and-cost-governance.md
+- 收录文章：4 篇（总计约 28,878 tokens，最近更新：2026-12-09）
+- 上级栏目索引：[五、平台建设：训推一体平台架构设计与工程实现](https://johng.cn/ai/infra/ai-platform-engineering.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[专栏：AI Infra 千卡集群实战](https://johng.cn/llms/thousand-gpu-cluster.txt)（112 篇，3.04 MB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+- [72 | 智算FinOps架构设计与选型：成本痛点、四方正交边界与全栈模块矩阵](https://johng.cn/ai/infra/ai-finops-architecture-selection-and-capability-matrix.md)（更新：2026-11-28，约 6,685 tokens）
+  - 摘要：千卡智算集群折旧电费高昂且自建卡池与外采商业API并存，若混淆硬件台账与财务运营极易沦为算力存储大锅饭。剖析成本黑盒痛点与四方正交职责边界，对比三种分摊架构及OpenCost与FOCUS选型，拆解四层架构、五大模块矩阵与只读计量契约。
+  - 核心章节：智算成本黑盒痛点与四方边界 | 成本分摊架构演进与方案选型 | 四层协同架构与核心模块矩阵 | 跨模块只读计量与画像契约实现 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 智算FinOps, 算力成本运营, FinOps架构设计, 四方正交边界, 只读计量事实源, OpenCost选型对比, Kubecost对比
+- [73 | 物理TCO定价与多态资源账本：空置双轨挂账、时间桶游标与算力存储积分](https://johng.cn/ai/infra/ai-cluster-finops-gpu-hour-metering-idle-governance-and-token-cost-accounting.md)（更新：2026-11-26，约 8,459 tokens）
+  - 摘要：内部卡时单价拍脑袋、空置损耗与业务单价混算及按作业首尾时间粗算，会导致财务审计失据、跨月结转失真与月末删文件逃单。设计机房折旧加液冷PUE电费TCO建模、空置双轨挂账、版本化费率表及5分钟水位游标多态卡时与冷热存储幂等积分账本。
+  - 核心章节：物理TCO建模与版本化定价引擎 | 时间桶游标状态机与多态账本 | 资源定价与时间桶账本参考实现 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 智算FinOps, 物理TCO建模, CapEx与OpEx摊销, PUE液冷电费, 云租卡合同定价, 空置算力双轨挂账, 不可变版本化费率表
+- [74 | 共享推理Token成本穿透归因：双轨空载剥离、PD分离与混合路由分账](https://johng.cn/ai/infra/inference-token-cost-attribution-idle-allocation-and-finops-governance.md)（更新：2026-12-04，约 7,386 tokens）
+  - 摘要：多租共享在线推理池常面临单百万Token真实成本黑盒、夜间低谷纯按流量分摊单价暴涨千倍，以及自建池与外采商业API账单割裂难题。设计保底固定加流量变动双轨穿透归因，打通PD分离异构池、多LoRA共基座与混合语义路由统一分账实现。
+  - 核心章节：共享推理成本黑盒与低谷悖论 | 保底与流量双轨穿透归因模型 | 异构推理与外采API统一分账设计 | 穿透归因表结构与核心参考实现 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 智算FinOps, 单百万Token成本, 加权等效Token, 双轨空载分摊, 低谷天价单价悖论, 准入额定容量锚定, PD分离成本归因
+- [75 | 算力效能审计与预算治理闭环：四象限处方、三级软限流与月结对账实战](https://johng.cn/ai/infra/ai-finops-efficiency-audit-budget-guardrails-and-chargeback.md)（更新：2026-12-09，约 6,348 tokens）
+  - 摘要：算清资源与Token底账后，若效能报表无法驱动配额回收与冷迁，或预算超支一刀切停服误伤线上生产，成本治理仍会落空。设计剔除豁免窗口的四象限效能审计与自动处方引擎、Showback双栏月结，以及严保核心生产的三级预算软限流闭环。
+  - 核心章节：跨周期四象限审计与治理处方 | 双栏月结与三级预算软限流护栏 | 效能处方与预算护栏参考实现 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 智算FinOps, 算力效能四象限, 低利用率治理, 合法豁免窗口过滤, 囤卡空烧量化, 僵尸热盘清理, 自动化治理处方

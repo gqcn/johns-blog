@@ -1,0 +1,1 @@
+[["","","VSCode或者任何基于VSCode的编辑器，如Windsurf、Cursor等，设置将截图粘贴到Markdown文件时，自动将图片文件保存到指定的Markdown截图文件存放路径。 打开Settings 输入markdown.copy, 找到 Markdown> Copy Files:Destination 新增项: Key为: **/*.md, Value为目标路径：assets/${documentBaseName}/${fileName} Key为: **/*.MD, Value为目标路径：assets/${documentBaseName}/${fileName} 如果以上方式仍旧无效，那么可以尝试搜索paste，找到Paste As: Enabled选项，打勾："]]

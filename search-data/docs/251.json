@@ -1,0 +1,1 @@
+[["删除docker进程不再使用的image","删除docker进程不再使用的image","docker system prune -a --volumes 当您的docker占用过多的空间时，该命令执行可能会比较耗时。"],["通过grep过滤批量删除image","通过grep过滤批量删除image","docker images | grep 'ccr.ccs.tencentyun.com/cdb.khaos' | awk '{print $3}' | sort | uniq | xargs docker rmi 结合-f参数强制性删除image"]]

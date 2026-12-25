@@ -1,0 +1,53 @@
+# John's Blog — 4.4 大规模批调度、拓扑感知与潮汐混部
+
+> 默认逐Pod调度器在千卡分布式负载下极易触发成组死锁、跨交换机通信降速、碎片卡空转与昼夜潮汐浪费。围绕训推调度底座选型与Volcano批调度核心、全栈拓扑感知、三池潮汐混部治理及装箱打散与碎片重调度闭环层层推进，最大化集群算力效能。
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 技术专栏 / AI Infra千卡集群实战 / 四、云原生化：智算集群搭建、虚拟化与算力调度 / 4.4 大规模批调度、拓扑感知与潮汐混部
+- 栏目主页：https://johng.cn/ai/infra/cloud-native-infrastructure/batch-scheduling-topology-and-colocation
+- 栏目导读 (Markdown)：https://johng.cn/ai/infra/cloud-native-infrastructure/batch-scheduling-topology-and-colocation.md
+- 收录文章：9 篇（总计约 49,078 tokens，最近更新：2026-09-05）
+- 上级栏目索引：[四、云原生化：智算集群搭建、虚拟化与算力调度](https://johng.cn/ai/infra/cloud-native-infrastructure.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[专栏：AI Infra 千卡集群实战](https://johng.cn/llms/thousand-gpu-cluster.txt)（112 篇，3.04 MB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+- [28 | AI算力调度痛点与选型：Slurm对比云原生Kubernetes调度生态](https://johng.cn/ai/infra/ai-scheduling-pain-points-and-slurm-vs-k8s.md)（更新：2026-08-11，约 5,598 tokens）
+  - 摘要：千卡集群若沿用默认逐Pod调度器易陷入成组死锁与拓扑降速，脱离训推负载差异谈调度选型更易踩坑。剖析六大调度痛点，先行划清推理多由Kubernetes承载、Slurm系专攻训练的场景边界，对比高网训练能力与演进路径。
+  - 核心章节：千卡集群六大调度痛点 | 选型前提：先划分训练与推理场景 | 训练与共池场景三大架构路线对比 | 高网训练三大核心场景对比 | 分场景选型决策与云原生演进路径 | 总结 等
+  - 关键词：千卡集群实战, AI算力调度, 调度痛点剖析, Gang成组调度, 资源碎片化, 多租户配额借用, 优先级抢占, Slurm调度器
+- [29 | Volcano批调度架构与定制：插件机制、层级队列、Gang与跨队列抢占](https://johng.cn/ai/infra/volcano-architecture-hierarchical-queue-gang-and-preemption.md)（更新：2026-08-10，约 8,920 tokens）
+  - 摘要：原生Kubernetes缺乏成组调度、部门层级配额借用与按卡型号控额能力，难以直接承载企业多租户千卡训练。拆解Volcano会话动作与插件机制，基于Ubuntu 26.04落地层级队列、卡级配额、Gang防死锁与跨队列抢占。
+  - 核心章节：Volcano架构与会话周期 | Actions与Plugins机制 | Volcano部署与基线配置 | 层级队列、DRF与卡级配额 | Gang防死锁与跨队列抢占实战 | 总结 等
+  - 关键词：千卡集群实战, Volcano调度器, vc-scheduler, PodGroup, Session调度周期, Actions与Plugins, 层级队列, capacity插件
+- [30 | 单机CPU绑核调度深度实践：Kubelet静态绑核原理、性能实测对比与隐形深坑治理](https://johng.cn/ai/infra/cpu-pinning-static-policy-benchmark-and-pitfalls.md)（更新：2026-08-18，约 5,682 tokens）
+  - 摘要：大模型训推中宿主机CPU线程漂移与超线程互扰，极易放大算子发射毛刺并令在线推理错失组批窗口。实测对比CPU绑核真实收益，拆解Kubelet静态绑核与全物理核机制、四大准入深坑规避对策，基于Ubuntu 26.04落地绑核实战。
+  - 核心章节：为什么GPU集群仍受制于CPU抖动 | Kubelet静态CPU绑核核心机制 | CPU绑核真实性能实测对比 | 开启CPU绑核的使用成本与隐形深坑 | Ubuntu 26.04静态CPU绑核与容器内收敛实战 | 分池差异化投产建议与总结 等
+  - 关键词：千卡集群实战, CPU绑核, CPU亲和性, CPU Manager, static策略, full-pcpus-only, distribute-cpus-across-numa, Guaranteed QoS
+- [31 | 单机GPU与NUMA亲和调度：Kubelet协同、带宽实测与拓扑失明治理](https://johng.cn/ai/infra/gpu-numa-affinity-topology-manager-and-nrt-practice.md)（更新：2026-08-23，约 5,319 tokens）
+  - 摘要：双路八卡节点若忽视非一致访存边界，跨插槽锁页拷贝与显存直通带宽将惨遭腰斩甚至降级。实测GPU与内存跨NUMA性能损耗，解析Kubelet四大管理器位掩码对齐机制、拓扑失明风暴治理及NRT插件，落地四维同域绑定实战。
+  - 核心章节：双路八卡主板的非一致访存边界 | GPU与内存跨NUMA真实性能实测对比 | Kubelet四大Manager位掩码对齐原理 | GPU NUMA对齐的隐形深坑与拓扑失明治理 | Ubuntu 26.04四维NUMA同域对齐落地实战 | 总结 等
+  - 关键词：千卡集群实战, GPU NUMA亲和性, 非统一内存访问, Topology Manager, Memory Manager, Device Manager, TopologyHint位掩码, restricted策略
+- [32 | 跨机网络拓扑感知调度：叶脊瓶颈、Volcano HyperNode建模与跳数聚拢](https://johng.cn/ai/infra/network-topology-aware-scheduling-volcano-hypernode.md)（更新：2026-08-20，约 7,245 tokens）
+  - 摘要：多机分布式训练若散落于不同可扩展单元，跨脊多跳绕行与哈希冲突将严重拉低集合通信带宽。剖析HyperNode性能域与LCA打分，详解IB与RoCE管理差异、商业及开源拓扑自动发现方案与自研原理，落地最小跳数聚拢实战。
+  - 核心章节：跨机随机散落对叶脊无损网的伤害 | 告别扁平Label：HyperNode树状性能域架构 | Hard/Soft双模式约束与LCA打分原理 | 网络拓扑自动发现方案：IB与RoCE及自研原理 | Ubuntu 26.04跨交换机拓扑感知调度实战 | 总结 等
+  - 关键词：千卡集群实战, 网络拓扑感知调度, Volcano HyperNode, network-topology-aware, 叶脊胖树拓扑, Spine-Leaf交换网, 可扩展单元SU, 最低公共祖先LCA
+- [33 | 训推一体资源池混部架构设计：三池隔离边界、三道节点污点防线与软硬亲和引流实战](https://johng.cn/ai/infra/unified-training-inference-pool-taint-and-affinity-design.md)（更新：2026-08-20，约 4,551 tokens）
+  - 摘要：训推集群静态物理分池易致夜间推理卡闲置过半，全量无边界混塞又会引发线上尾延迟抖动并打碎八卡整机。对比三大池化架构，设计双专属保底加弹性混部三池容量模型、三道节点污点防线与软硬亲和双向溢出模板，联动跨队列抢占落地实战。
+  - 核心章节：训推共池的资源悖论与三池破局架构 | 节点硬件画像标签与三道污点防线设计 | 软硬亲和引流与四类负载配对矩阵 | Ubuntu 26.04三池划分与双向溢出抢占实战 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 训推一体混部, 资源池架构设计, 三池潮汐架构, 推理保底池, 弹性混部池, 节点污点设计, NoSchedule污点
+- [34 | 在线推理与离线训练潮汐调度治理：分时段容量护栏、自研潮汐控制器与安全缩容控制](https://johng.cn/ai/infra/tidal-scheduling-governance-autoscaler-and-scale-down-control.md)（更新：2026-08-27，约 4,121 tokens）
+  - 摘要：潮汐调度真正难点不在底层插件而在服务治理，且原生HPA因被动滞后与静态上下限难以扛住大模型分钟级冷启动。阐述分时段副本护栏、推理平台自定义潮汐控制器与监控调优闭环，并结合删除成本源码实现优先回收混部池的安全缩容。
+  - 核心章节：为什么潮汐调度的真难点在服务治理 | 原生Kubernetes HPA为何难胜任潮汐调度 | 推理平台自定义潮汐控制器设计与监控校准闭环 | 在线服务安全缩容控制：确保100%先退混部池 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 潮汐调度, 推理服务治理, 分时段扩缩容, minReplicas与maxReplicas, Kubernetes HPA局限, 大模型冷启动, 自定义潮汐控制器
+- [35 | 训推Binpack与Spread调度实战：紧凑装箱、推理容灾打散与权重协同](https://johng.cn/ai/infra/binpack-vs-spread-scheduling-for-training-and-inference.md)（更新：2026-08-27，约 3,990 tokens）
+  - 摘要：全集群一刀切节点打分极易顾此失彼：单卡训练若打散会打碎八卡整机卡死成组大作业，在线推理若装箱同机又会引爆宕机团灭与带宽争抢。对比训紧推散机理，拆解Volcano装箱公式、双层推理打散约束与共池权重调优实战。
+  - 核心章节：节点打分严禁一刀切：训紧推散分野 | Volcano Binpack打分公式与在线双层打散机理 | 破解共池冲突：Volcano训紧推散协同实战 | 总结 | 参考资料
+  - 关键词：千卡集群实战, Binpack调度, 紧密装箱算法, Spread均匀打散, 算力碎片治理, MostAllocated, LeastAllocated, PodTopologySpread
+- [36 | 智算集群碎片整理与重调度实战：Descheduler分治、碎卡腾退与长训保护](https://johng.cn/ai/infra/gpu-defragmentation-and-controlled-descheduler-practice.md)（更新：2026-09-05，约 3,652 tokens）
+  - 摘要：仅靠初始装箱无法阻止长短作业交替退出留下的碎卡残局，而盲目全局重调度又会误驱逐在线推理与千卡长训。剖析生命周期碎片与高低水位插件选型陷阱，设计Descheduler训推双Profile隔离、预检门禁与碎卡腾退实战。
+  - 核心章节：Binpack为何防不住运行态碎卡漂移 | 插件深坑：High与LowNodeUtilization辨析 | 双轨分治架构与四道防误杀安全护栏 | 双Profile受控Descheduler部署实战 | 总结 | 参考资料
+  - 关键词：千卡集群实战, 资源碎片整理, 重调度器, Kubernetes Descheduler, descheduler/v1alpha2, HighNodeUtilization, LowNodeUtilization陷阱, OnlyThresholdingResources

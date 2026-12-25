@@ -1,0 +1,47 @@
+# John's Blog — AI 推理服务
+
+> 涵盖大模型推理引擎、AI 网关、PD 分离、KV Cache 与高并发分布式推理服务架构实践
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 推理服务
+- 收录文章：8 篇（总计约 63,416 tokens，最近更新：2026-10-09）
+- 上级栏目索引：[AI技术](https://johng.cn/ai.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[AI 基础架构、推理服务与可观测性](https://johng.cn/llms/ai-infra.txt)（44 篇，1.10 MB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+- [AI网关：企业级大模型服务的统一入口与治理中枢](https://johng.cn/ai/ai-gateway.md)（更新：2026-09-28，约 10,386 tokens）
+  - 摘要：大模型推理接口存在协议不统一、长连接难治理、Token成本不可预测、供应商配额各异、模型故障难以平滑降级、敏感数据与提示词攻击风险突出、调用链和质量难以审计等问题。AI网关在应用与云端或自建模型之间建立统一治理层，集中完成协议适配、身份与密钥隔离、Token限流、预算控制、模型路由、流式感知重试、安全防护和可观测性。内容进一步说明它与Envoy等传统网关及推理引擎的边界，给出企业级分层架构、请求处理流程，并对LiteLLM、Agent Router、Higress、Portkey Gateway、Bifrost和Kong AI Gateway等开源方案进行有依据的优缺点与选型分析。
+  - 核心章节：引言 | 从大模型推理服务的痛点说起 | AI网关是什么 | AI网关与传统网关的区别 | AI网关需要具备哪些能力 | 引入AI网关后的企业架构 等
+  - 关键词：AI网关, AI Gateway, 大模型网关, LLM Gateway, 大模型推理服务, 生成式AI, OpenAI API, 多模型路由
+- [大模型API服务评测指南：指标、方法与工具](https://johng.cn/ai/llm-api-evaluation-guide.md)（更新：2026-05-13，约 4,207 tokens）
+  - 摘要：本文系统介绍企业采购大模型API服务时所需的科学评测体系，涵盖业内公认的三大核心评测维度：推理能力（Reasoning）、代码能力（Coding）与知识能力（Knowledge）。详细解析OpenRouter和Artificial Analysis平台所使用的10项主流Benchmark指标，包括GPQA Diamond、HLE、IFBench、τ²-Bench Telecom、SciCode、SWE-bench、AA-Omniscience等，并介绍吞吐量、延迟、工具调用错误率等服务性能指标，同时推荐lm-evaluation-harness、HELM、OpenAI Evals等主流开源评测工具，最后给出防止服务商'模型注水'的实施建议。
+  - 核心章节：背景与评测目标 | 评测体系总览 | 推理能力（Reasoning）评测 | 代码能力（Coding）评测 | 知识能力（Knowledge）评测 | 多模态能力评测 等
+  - 关键词：大模型评测, LLM Benchmark, 模型评测指标, GPQA Diamond, HLE, Humanity's Last Exam, IFBench, SWE-bench
+- [大模型推理服务会话保持与KV Cache感知路由：技术原理、开源方案与选型](https://johng.cn/ai/llm-session-affinity-and-kv-cache-aware-routing.md)（更新：2026-09-23，约 21,589 tokens）
+  - 摘要：从图书馆借阅咨询讲起，说明多轮对话中的KV Cache，以及轮询、扩缩容和模板变化为何让追问变慢。对比会话粘滞、一致性哈希、前缀路由和分层共享缓存，并结合Higress、AIBrix、llm-d、Dynamo、SGLang、LMCache、Mooncake讲原理、边界与选型。
+  - 核心章节：引言 | KV Cache为什么决定多轮会话的性能 | 缓存命中率的真正痛点 | 常见会话保持技术方案 | 如何在缓存局部性与负载之间做决策 | 开源技术方案调研 等
+  - 关键词：大模型推理服务, 会话保持, KV Cache, 前缀缓存, 缓存命中率, Prefix Caching, Session Affinity, Cache Aware Routing
+- [PD分离详解：Prefill与Decode解耦如何兼顾低延迟与高吞吐](https://johng.cn/ai/pd-separation.md)（更新：2026-10-09，约 3,440 tokens）
+  - 摘要：深入探讨LLM推理中的PD(Prefill&Decode)分离技术，分析其原理、指标、优势及实现方案，提升大模型推理性能和用户体验
+  - 核心章节：引言 | LLM推理基础：认识Prefill和Decode | 为什么需要PD分离？ | PD分离的核心原理 | PD分离部署下的用户访问时序 | PD分离带来的优势 等
+  - 关键词：AI技术, LLM推理优化, PD分离, Prefill, Decode, TTFT, TPOT, TBT
+- [NVIDIA Dynamo: 分布式AI推理的高效引擎](https://johng.cn/ai/nvidia-dynamo.md)（更新：2025-04-22，约 2,158 tokens）
+  - 摘要：介绍NVIDIA Dynamo，一个分布式AI推理的高效引擎，分析其架构设计、组件功能及工作原理，了解如何通过PD分离、智能路由和分布式KV缓存管理等技术提升大模型推理性能
+  - 核心章节：背景与用途 | 架构设计 | 核心技术与工作原理 | 参考资料
+  - 关键词：NVIDIA Dynamo, 分布式AI推理, 大语言模型, LLM推理, 推理优化, PD分离, KV缓存, 推理引擎
+- [单机多卡部署，GPU之间无法使用NVLINK通信问题排查](https://johng.cn/ai/single-node-multi-gpu-nvlink-communication-issue.md)（更新：2025-12-31，约 3,276 tokens）
+  - 摘要：详细分析和解决单机多卡部署中GPU之间无法使用NVLINK通信的问题。以PD分离技术为例，深入探讨GPU资源隔离机制、容器特权模式配置、GPU拓扑结构发现等关键技术，提供可供参考的解决方案。
+  - 核心章节：问题介绍 | 问题复现 | 排查过程 | 解决方案 | 参考资料
+  - 关键词：单机多卡, NVLINK通信, Pod GPU通信, 分布式推理, PD分离, Prefill Decode, GPU拓扑结构, NCCL NVLINK
+- [多机多卡大模型推理服务：方案对比选型与Kthena实践](https://johng.cn/ai/multi-node-multi-gpu-inference-scheme-selection.md)（更新：2026-09-29，约 9,460 tokens）
+  - 摘要：本文深入介绍大模型推理服务在多机多卡场景下的部署方案选型与落地实践。结合华为昇腾910B NPU、GLM-5 744B参数量级模型的真实背景，分析单节点资源不足的核心痛点，对比LWS、RBG、Kthena、AIBrix、OME五种业界方案的技术特点与取舍，重点讲解Kthena的架构设计、核心组件（ModelServing/ModelRoute/ModelServer/ModelBooster）、与Volcano调度器的深度集成，以及通过kind本地集群运行的完整示例，帮助读者快速掌握企业级多机多卡推理部署能力。
+  - 核心章节：背景与痛点 | 业界技术方案对比 | 为何选择 Kthena | Kthena 技术架构详解 | 使用示例：kind 本地集群运行 | 生产环境配置参考 等
+  - 关键词：多机多卡, 大模型推理, LLM推理, Kthena, AIBrix, OME, Kubernetes, Volcano
+- [vLLM Semantic Router：面向混合模型的智能推理路由](https://johng.cn/ai/vllm-semantic-router.md)（更新：2026-09-22，约 8,900 tokens）
+  - 摘要：异构大模型共存后，传统负载均衡无法理解请求语义、模型能力和隐私边界，分散在应用代码中的选模、缓存、安全检查与降级逻辑又会造成重复实现和维护困难。vLLM Semantic Router通过Envoy ExtProc提供统一的语义路由与控制层，利用Entrypoint、Recipe、Signal、Projection、Decision、Algorithm、Plugin和Provider Model完成请求识别、策略筛选、模型选择及附加处理，并给出安装配置、双模型路由、请求验证、调试观测和生产落地方法。
+  - 核心章节：引言 | 从推理服务的痛点说起 | vLLM Semantic Router是什么 | 架构设计 | 安装与启动 | 配置详解 等
+  - 关键词：vLLM Semantic Router, vLLM, Semantic Router, 语义路由, 智能路由, 推理服务, 大语言模型, LLM
