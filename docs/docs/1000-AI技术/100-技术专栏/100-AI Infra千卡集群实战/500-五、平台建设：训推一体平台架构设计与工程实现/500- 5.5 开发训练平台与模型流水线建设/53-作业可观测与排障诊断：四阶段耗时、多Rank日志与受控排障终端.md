@@ -28,9 +28,9 @@ keywords:
   - Ubuntu 26.04实践
 description: "多机训练卡死崩溃、K8s事件过期丢现场或满屏NCCL超时掩盖首错，会让分布式排障寸步难行。拆解四阶段耗时与事件持久化、双通道多Rank日志与首错聚焦、受控WebShell、假死现场取证及两阶段异步智能排障闭环实现。"
 toc_max_heading_level: 3
-date: "2026-12-15"
+date: "2026-10-08"
 last_update:
-  date: "2026-12-17"
+  date: "2026-10-16"
 ---
 
 ## 分布式训练排障痛点与角色边界

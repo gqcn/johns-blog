@@ -21,9 +21,9 @@ keywords:
   - Ubuntu 26.04实战
 description: "仅看裸吞吐均值极易掩盖高并发首字排队崩塌，更导致上线申请GPU卡数与扩容水位失去准绳。拆解SSE四维时延分位与Goodput帕累托拐点，建立从业务流量核算算力卡数与扩容阈值的定量模型，结合Ubuntu 26.04落地压测与准入裁决实现。"
 toc_max_heading_level: 3
-date: "2026-12-09"
+date: "2026-10-25"
 last_update:
-  date: "2026-12-17"
+  date: "2026-10-29"
 ---
 
 

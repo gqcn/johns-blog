@@ -22,9 +22,9 @@ keywords:
   - Fabric Manager
 description: "百台八卡裸金属节点上架后，人工装机改BIOS极易制造配置不一的雪花服务器并诱发通信降级。结合BMC硬件机理横向对比PXE、MAAS/Ironic与BCM三大架构，基于Ubuntu 26.04实操无人值守装机与Ansible基线固化。"
 toc_max_heading_level: 3
-date: "2026-12-01"
+date: "2026-07-09"
 last_update:
-  date: "2026-12-11"
+  date: "2026-07-13"
 ---
 
 ## 裸金属规模化交付痛点与全局流水线

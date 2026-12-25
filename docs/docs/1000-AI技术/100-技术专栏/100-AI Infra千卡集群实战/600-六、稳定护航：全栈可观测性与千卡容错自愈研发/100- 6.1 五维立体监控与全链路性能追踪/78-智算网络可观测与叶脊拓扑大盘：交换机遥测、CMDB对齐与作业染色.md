@@ -21,9 +21,9 @@ keywords:
   - Ubuntu 26.04实战
 description: "跨机训练降速时，仅靠主机网卡指标与扁平列表难以定界光衰、PFC风暴或跨脊拥塞。对比交换机遥测选型，贯通gNMI与UFM采集、双端对账及CMDB叶脊拓扑融合架构，基于Ubuntu 26.04与Go落地按作业染色诊断大盘。"
 toc_max_heading_level: 3
-date: "2026-12-24"
+date: "2026-12-08"
 last_update:
-  date: "2026-12-24"
+  date: "2026-12-13"
 ---
 
 ## 扁平监控盲区与跨机定界痛点

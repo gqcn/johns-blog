@@ -21,9 +21,9 @@ keywords:
   - 显存利用率调优
 description: "静态批处理与连续显存预留会让在线推理显存浪费超六成，盲目关闭计算图更会拖垮解码延迟。剖析Prefill与Decode双阶段瓶颈、连续批处理、PagedAttention、FP8量化与投机采样，对比三大主流引擎并梳理核心调优参数与避坑准则。"
 toc_max_heading_level: 3
-date: "2026-12-04"
+date: "2026-10-30"
 last_update:
-  date: "2026-12-22"
+  date: "2026-10-31"
 ---
 
 ## 自回归推理特征与瓶颈剖析

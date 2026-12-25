@@ -21,9 +21,9 @@ keywords:
   - Ubuntu 26.04 LTS
 description: "多租户生产推理若采用软件共享极易遭受显存带宽争抢与异常越界连坐，难以兑现严苛SLA承诺。拆解NVIDIA MIG硅片级全通路物理隔离与GI/CI模型，基于Ubuntu 26.04落地Mixed非对称混拆及NVML死锁阻塞排障。"
 toc_max_heading_level: 3
-date: "2026-12-03"
+date: "2026-07-31"
 last_update:
-  date: "2026-12-11"
+  date: "2026-07-31"
 ---
 
 ## 多租户强SLA为何选用硬件MIG

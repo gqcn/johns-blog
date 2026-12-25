@@ -21,9 +21,9 @@ keywords:
   - Monorepo大仓模块
 description: "训练产出或外采大模型若缺乏客观标尺，极易陷入刷榜退化、越狱失守与容量盲配。剖析模型评测的核心业务价值与主流Benchmark谱系，对比三种评测平台演进架构与开源框架选型考量，给出容器构建与控制面编排实现。"
 toc_max_heading_level: 3
-date: "2026-12-17"
+date: "2026-10-20"
 last_update:
-  date: "2026-12-17"
+  date: "2026-10-29"
 ---
 
 :::tip 阅读提示

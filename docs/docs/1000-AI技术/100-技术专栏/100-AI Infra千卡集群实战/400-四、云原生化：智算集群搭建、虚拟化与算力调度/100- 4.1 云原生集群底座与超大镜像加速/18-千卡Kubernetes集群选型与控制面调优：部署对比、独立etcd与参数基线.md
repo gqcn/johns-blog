@@ -28,9 +28,9 @@ keywords:
   - systemReserved预留
 description: "千卡裸金属集群若沿用静态分机易陷入算力孤岛，而直接套用默认Kubernetes参数又会因突发作业冲垮etcd并写爆系统盘。对比主流部署架构、常用K8s安装工具与控制面拓扑，基于Ubuntu 26.04落地独立etcd、盘位分离与大规模调优。"
 toc_max_heading_level: 3
-date: "2026-12-02"
+date: "2026-07-14"
 last_update:
-  date: "2026-12-11"
+  date: "2026-07-15"
 ---
 
 ## 从裸机独占到云原生池化

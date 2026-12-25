@@ -25,9 +25,9 @@ keywords:
   - Ubuntu 26.04实践
 description: "高频训练迭代中，手工记目录、伴生常驻看板与隔离断网易致超参失溯、标量黑盒与跨基座误判。对比主流跟踪方案，设计版本化模板与Project/Run模型、按需缩零看板与tfevents异步解析、有界超参搜索及Agent实验闭环。"
 toc_max_heading_level: 3
-date: "2026-12-15"
+date: "2026-10-10"
 last_update:
-  date: "2026-12-17"
+  date: "2026-10-13"
 ---
 
 ## 实验失溯痛点与跟踪方案选型

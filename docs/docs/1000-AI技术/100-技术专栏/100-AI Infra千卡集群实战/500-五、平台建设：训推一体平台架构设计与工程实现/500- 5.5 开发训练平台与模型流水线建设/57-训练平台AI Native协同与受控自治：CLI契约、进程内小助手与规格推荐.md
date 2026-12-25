@@ -23,9 +23,9 @@ keywords:
   - Ubuntu 26.04实践
 description: "传统训练平台只面向网页点击，缺少机器可读CLI契约、AI Agent接入护栏与写操作红线，易致超规盲提与隐性资源虚占。拆解CLI双流与语义退出码、Skill护栏、进程内小助手与确认门禁、历史画像规格推荐及三端漏斗实现。"
 toc_max_heading_level: 3
-date: "2026-12-16"
+date: "2026-10-18"
 last_update:
-  date: "2026-12-17"
+  date: "2026-10-20"
 ---
 
 ## AI Native操作面演进与选型

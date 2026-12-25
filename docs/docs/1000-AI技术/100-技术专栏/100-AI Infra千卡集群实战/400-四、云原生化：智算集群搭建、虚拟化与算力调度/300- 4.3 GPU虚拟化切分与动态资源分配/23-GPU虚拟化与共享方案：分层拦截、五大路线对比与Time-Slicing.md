@@ -21,9 +21,9 @@ keywords:
   - Ubuntu 26.04 LTS
 description: "整卡独占分配在交互开发与轻量推理中极易造成算力空转，盲目混跑又面临显存抢占与故障连坐风险。拆解用户态、内核态、芯片级与虚机层虚拟化机理，对比五大共享路线与硬件约束，基于Ubuntu 26.04落地Time-Slicing切卡。"
 toc_max_heading_level: 3
-date: "2026-12-03"
+date: "2026-07-26"
 last_update:
-  date: "2026-12-15"
+  date: "2026-07-29"
 ---
 
 ## 细粒度分卡诉求与评估标尺

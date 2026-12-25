@@ -28,9 +28,9 @@ keywords:
   - NCCL环境变量
 description: "一行all_reduce背后，上千张显卡如何在几毫秒内不堵车地同步数百GB梯度？为什么调大并发通道反而拖垮训练，压测带宽又为何看似折半？逐层拆解六大集合通信原语、四大拓扑演进、并发通道与三级协议，并厘清busbw标尺与变量边界。"
 toc_max_heading_level: 3
-date: "2026-11-30"
+date: "2026-06-27"
 last_update:
-  date: "2026-12-11"
+  date: "2026-06-27"
 ---
 
 ## 一行all_reduce背后的千卡大合唱

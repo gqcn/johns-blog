@@ -23,9 +23,9 @@ keywords:
   - NUMA亲和性
 description: "千卡集群若沿用默认逐Pod调度器易陷入成组死锁与拓扑降速，脱离训推负载差异谈调度选型更易踩坑。剖析六大调度痛点，先行划清推理多由Kubernetes承载、Slurm系专攻训练的场景边界，对比高网训练能力与演进路径。"
 toc_max_heading_level: 3
-date: "2026-12-02"
+date: "2026-08-07"
 last_update:
-  date: "2026-12-11"
+  date: "2026-08-11"
 ---
 
 ## 千卡集群六大调度痛点

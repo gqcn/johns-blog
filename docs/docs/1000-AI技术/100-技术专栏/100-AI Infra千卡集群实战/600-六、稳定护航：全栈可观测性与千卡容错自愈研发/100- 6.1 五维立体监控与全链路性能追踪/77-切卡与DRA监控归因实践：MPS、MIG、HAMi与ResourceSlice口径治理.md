@@ -21,9 +21,9 @@ keywords:
   - Ubuntu 26.04实战
 description: "共享切卡与动态资源分配混跑时，Time-Slicing序列镜像翻倍、MPS指标止步守护进程、MIG整卡功耗重复累加且DRA缺乏传统设备映射。剖析五类切卡与DRA归因机理，基于Ubuntu 26.04落地采集与统一预聚合口径。"
 toc_max_heading_level: 3
-date: "2026-12-23"
+date: "2026-12-06"
 last_update:
-  date: "2026-12-24"
+  date: "2026-12-06"
 ---
 
 ## 异构分卡下的监控归因失真痛点

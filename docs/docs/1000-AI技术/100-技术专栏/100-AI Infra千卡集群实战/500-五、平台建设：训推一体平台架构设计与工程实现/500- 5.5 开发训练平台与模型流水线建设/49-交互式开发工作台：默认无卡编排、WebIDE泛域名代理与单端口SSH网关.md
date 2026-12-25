@@ -24,9 +24,9 @@ keywords:
   - 大仓devbox模块
 description: "粗暴分配常驻带卡容器与静态NodePort极易耗尽端口池、引发路径割裂，锁屏忘关机更会导致僵尸占卡。对比工作台架构及临时NodePort与单端口SSH网关双模接入，详解无卡编排、静态泛域名代理与四维判闲无损休眠。"
 toc_max_heading_level: 3
-date: "2026-12-04"
+date: "2026-09-28"
 last_update:
-  date: "2026-12-16"
+  date: "2026-09-30"
 ---
 
 ## 在线交互研发痛点与工作台边界

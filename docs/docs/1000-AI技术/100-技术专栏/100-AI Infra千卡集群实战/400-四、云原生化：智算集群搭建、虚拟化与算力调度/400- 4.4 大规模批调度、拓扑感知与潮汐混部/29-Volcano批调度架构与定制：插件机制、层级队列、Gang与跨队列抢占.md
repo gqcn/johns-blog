@@ -25,9 +25,9 @@ keywords:
   - Ubuntu 26.04 LTS
 description: "原生Kubernetes缺乏成组调度、部门层级配额借用与按卡型号控额能力，难以直接承载企业多租户千卡训练。拆解Volcano会话动作与插件机制，基于Ubuntu 26.04落地层级队列、卡级配额、Gang防死锁与跨队列抢占。"
 toc_max_heading_level: 3
-date: "2026-12-02"
+date: "2026-08-10"
 last_update:
-  date: "2026-12-18"
+  date: "2026-08-10"
 ---
 
 ## Volcano架构与会话周期

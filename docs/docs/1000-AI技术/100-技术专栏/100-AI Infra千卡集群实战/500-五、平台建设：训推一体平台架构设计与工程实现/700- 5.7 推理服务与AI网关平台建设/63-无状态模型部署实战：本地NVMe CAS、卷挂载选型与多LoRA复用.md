@@ -21,9 +21,9 @@ keywords:
   - Ubuntu 26.04实战
 description: "在线推理若直接挂载跨节点共享网盘极易引爆扩容冷启动风暴，同机多副本并发拉取权重更暗藏文件写冲突风险。拆解S3 CAS不可变版本治理、Kubernetes五类卷挂载选型决策、本地NVMe防冲突路径规划与单基座多LoRA不可变部署实战。"
 toc_max_heading_level: 3
-date: "2026-12-18"
+date: "2026-11-01"
 last_update:
-  date: "2026-12-21"
+  date: "2026-11-01"
 ---
 
 ## 无状态权重分发与版本治理

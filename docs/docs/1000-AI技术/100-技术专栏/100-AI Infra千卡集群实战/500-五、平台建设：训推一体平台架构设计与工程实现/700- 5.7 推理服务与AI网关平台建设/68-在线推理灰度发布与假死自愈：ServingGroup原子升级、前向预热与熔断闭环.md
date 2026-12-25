@@ -21,9 +21,9 @@ keywords:
   - Ubuntu 26.04实战
 description: "单Pod滚动发版会撕裂跨机与PD分离通信组，端口就绪也不等于计算图已热，而/health返200常掩盖底层GPU步进死锁假活。设计ServingGroup原子灰度与分层前向预热探针，并落地双Token假死判定与防雪崩熔断自愈闭环。"
 toc_max_heading_level: 3
-date: "2026-12-22"
+date: "2026-11-14"
 last_update:
-  date: "2026-12-23"
+  date: "2026-11-19"
 ---
 
 ## 在线发版与假活死锁痛点及治理边界

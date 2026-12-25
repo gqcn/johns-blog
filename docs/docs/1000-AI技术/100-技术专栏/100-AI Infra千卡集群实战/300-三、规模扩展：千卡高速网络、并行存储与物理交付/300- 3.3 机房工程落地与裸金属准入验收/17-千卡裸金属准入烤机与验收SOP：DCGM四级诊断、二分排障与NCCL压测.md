@@ -22,9 +22,9 @@ keywords:
   - all_to_all_perf
 description: "百台节点装妥系统亮灯在线后，隐性硬件早期失效、液冷贴合不良降频与光口微尘误码仍会通过同步木桶效应拖垮千卡训练。基于Ubuntu 26.04落地DCGM四级烤机、二分法秒级对筛与千卡NCCL矩阵压测准入SOP。"
 toc_max_heading_level: 3
-date: "2026-12-01"
+date: "2026-07-11"
 last_update:
-  date: "2026-12-11"
+  date: "2026-07-17"
 ---
 
 ## 为什么开机亮灯不等于可交付生产

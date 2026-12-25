@@ -21,9 +21,9 @@ keywords:
   - Ubuntu 26.04实战
 description: "超大模型单机显存难容纳，长提示词与解码同卡混跑更会引发吐词卡顿。由浅入深拆解多机协同与PD分离机理、NIXL跨机RDMA零拷贝KV直传、四大编排选型、xPyD配比及同交换机拓扑聚拢，并给出Kthena落地实践。"
 toc_max_heading_level: 3
-date: "2026-12-04"
+date: "2026-11-09"
 last_update:
-  date: "2026-12-21"
+  date: "2026-11-09"
 ---
 
 ## 从单机混跑到多机与PD分离

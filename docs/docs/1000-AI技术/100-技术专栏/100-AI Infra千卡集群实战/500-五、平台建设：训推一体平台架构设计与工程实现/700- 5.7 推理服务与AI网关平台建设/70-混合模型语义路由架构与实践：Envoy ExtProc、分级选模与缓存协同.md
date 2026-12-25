@@ -23,9 +23,9 @@ keywords:
   - AI网关架构
 description: "异构模型并存时，全量流量直打旗舰池会让算力账单翻倍，选模逻辑散落业务代码更易酿成维护失控与隐私漏洞。拆解vLLM Semantic Router分层管线与Envoy ExtProc透传，解决AI网关PII去重与多轮防缓存撕裂。"
 toc_max_heading_level: 3
-date: "2026-12-22"
+date: "2026-11-19"
 last_update:
-  date: "2026-12-23"
+  date: "2026-11-26"
 ---
 
 ## 异构模型困局与路由层定位

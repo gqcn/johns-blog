@@ -20,9 +20,9 @@ keywords:
   - Ubuntu 26.04实战
 description: "线上流式推理跨越AI网关、智能路由器与PD分离引擎多跳节点，传统HTTP监控难以定界首字延迟抖动与核对租户Token扣费。对比三类采样追踪路线，遵循OpenTelemetry语义打通全链路Span透传与Ubuntu 26.04审计管线。"
 toc_max_heading_level: 3
-date: "2026-12-23"
+date: "2026-12-13"
 last_update:
-  date: "2026-12-24"
+  date: "2026-12-22"
 ---
 
 ## 多跳流式推理延迟黑盒与审计痛点

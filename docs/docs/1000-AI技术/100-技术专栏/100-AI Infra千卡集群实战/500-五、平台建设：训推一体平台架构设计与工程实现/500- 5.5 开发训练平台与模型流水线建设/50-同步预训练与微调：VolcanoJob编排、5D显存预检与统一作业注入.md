@@ -23,9 +23,9 @@ keywords:
   - Ubuntu 26.04实战
 description: "多机同步预训练若仅做YAML透传，易因低估激活显存或跨机张量并行导致排队数小时后秒级OOM。对比VolcanoJob与Kubeflow Trainer架构权衡，贯通两阶段通信、5D显存拓扑预检、五道基线注入与单任务VolcanoJob实战。"
 toc_max_heading_level: 3
-date: "2026-12-04"
+date: "2026-09-30"
 last_update:
-  date: "2026-12-21"
+  date: "2026-10-04"
 ---
 
 ## 同步训练提单痛点与算子选型

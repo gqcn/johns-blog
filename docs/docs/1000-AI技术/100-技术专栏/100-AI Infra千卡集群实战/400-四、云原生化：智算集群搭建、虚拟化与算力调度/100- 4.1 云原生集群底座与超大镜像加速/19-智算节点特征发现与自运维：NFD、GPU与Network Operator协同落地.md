@@ -21,9 +21,9 @@ keywords:
   - 异构算力纳管
 description: "千卡集群横跨上千张GPU与RDMA网卡，靠人工打标与零散脚本维护极易配置漂移并引发多内核驱动冲突。详解NFD与GFD硬件发现机理，对比全容器化与混合托管架构，基于Ubuntu 26.04落地双Operator声明式自运维。"
 toc_max_heading_level: 3
-date: "2026-12-02"
+date: "2026-07-16"
 last_update:
-  date: "2026-12-15"
+  date: "2026-07-16"
 ---
 
 ## 异构硬件声明式自运维诉求

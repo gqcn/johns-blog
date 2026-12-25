@@ -23,9 +23,9 @@ keywords:
   - Triton
 description: "两个CUDA版本号不一致报错、跨代换卡启动崩溃、数据加载卡在PCIe拷贝，是智算平台最高频的软件栈困惑。剥离手写算子细节，深入厘清内核驱动与CUDA双层API五层调用链、算子与核函数边界、多版本与SASS/PTX兼容法则，以及锁页内存与异步Stream的底层加速机制。"
 toc_max_heading_level: 3
-date: "2026-11-27"
+date: "2026-06-17"
 last_update:
-  date: "2026-12-21"
+  date: "2026-06-17"
 ---
 
 ## PyTorch如何穿透五层栈驱动GPU

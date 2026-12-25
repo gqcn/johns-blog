@@ -23,9 +23,9 @@ keywords:
   - fio基准测试
 description: "高性能存储上架后，客户端默认限流、GDS静默回退与跨网重复拉取热数据仍会严重拖慢千卡I/O效率。基于Ubuntu 26.04实操本地NVMe条带化、MeshFS与Lustre挂载调优、GDS验收及分布式缓存加速。"
 toc_max_heading_level: 3
-date: "2026-12-01"
+date: "2026-07-06"
 last_update:
-  date: "2026-12-11"
+  date: "2026-07-06"
 ---
 
 ## 计算侧存储加速四阶段落地全景

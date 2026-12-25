@@ -22,9 +22,9 @@ keywords:
   - Ubuntu 26.04实战
 description: "强化学习后训练交织在线采样、判分与梯度更新，单同构脚本难以承载，缺成组调度更易引发算力死锁。循序拆解四大角色与混合及分离双范式，权衡VolcanoJob与KubeRay三类编排路线，落地无卡Head成组护栏、转译代码与实操。"
 toc_max_heading_level: 3
-date: "2026-12-15"
+date: "2026-10-03"
 last_update:
-  date: "2026-12-21"
+  date: "2026-10-03"
 ---
 
 ## 强化学习后训练入门与角色分工

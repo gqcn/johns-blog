@@ -20,9 +20,9 @@ keywords:
   - GPU Operator
 description: "宿主机装满Toolkit沦为依赖泥潭、凌晨内核自动更新导致整机丢卡、多团队容器CUDA版本打架，是智算节点交付最高频的运维深坑。以Ubuntu 26.04 LTS八卡裸金属服务器为例，完整落地极简开源驱动基线、持久化与五信号巡检、声明式CDI容器注入及GPU Operator选型实践。"
 toc_max_heading_level: 3
-date: "2026-11-30"
+date: "2026-06-19"
 last_update:
-  date: "2026-12-18"
+  date: "2026-06-25"
 ---
 
 ## 节点交付：从依赖泥潭到极简基线

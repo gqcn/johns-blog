@@ -25,9 +25,9 @@ keywords:
   - Ubuntu 26.04 LTS
 description: "多机分布式训练若散落于不同可扩展单元，跨脊多跳绕行与哈希冲突将严重拉低集合通信带宽。剖析HyperNode性能域与LCA打分，详解IB与RoCE管理差异、商业及开源拓扑自动发现方案与自研原理，落地最小跳数聚拢实战。"
 toc_max_heading_level: 3
-date: "2026-12-03"
+date: "2026-08-17"
 last_update:
-  date: "2026-12-15"
+  date: "2026-08-20"
 ---
 
 ## 跨机随机散落对叶脊无损网的伤害

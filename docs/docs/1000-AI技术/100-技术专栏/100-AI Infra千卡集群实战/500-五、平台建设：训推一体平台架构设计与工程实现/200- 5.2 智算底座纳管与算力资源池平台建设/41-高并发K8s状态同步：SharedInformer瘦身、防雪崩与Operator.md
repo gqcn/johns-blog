@@ -21,9 +21,9 @@ keywords:
   - 自研Operator参考
 description: "平台直连轮询千卡集群易打垮APIServer，而起步一刀切自研Operator又会陷入高昂维护泥潭。结合规模与复杂度确立三阶段演进路线，以高性价比控制面裁剪版Informer与防抖限流同步为核心实现，并附Operator下沉参考。"
 toc_max_heading_level: 3
-date: "2026-12-04"
+date: "2026-09-08"
 last_update:
-  date: "2026-12-17"
+  date: "2026-09-08"
 ---
 
 ## 高并发状态同步痛点与架构选型

@@ -23,9 +23,9 @@ keywords:
   - Checkpoint落盘
 description: "千卡训推面临亿级小文件元数据风暴、TB级检查点突发写阻塞与百GB权重并发拉取难题，传统NAS与通用存储难以招架。量化拆解四类I/O画像，对比Lustre与3FS开源架构，并深入解析XSKY星飞等商业全栈存储架构与选型边界。"
 toc_max_heading_level: 3
-date: "2026-12-01"
+date: "2026-07-04"
 last_update:
-  date: "2026-12-15"
+  date: "2026-07-13"
 ---
 
 ## 千卡训推四类核心存储I/O画像
