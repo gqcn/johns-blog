@@ -241,6 +241,15 @@ function getChapterShortTitle(title: string): string {
   return title;
 }
 
+/** 拆分文章编号前缀（如「01 | 标题」→ {index: '01', text: '标题'}） */
+function splitLeafTitle(title: string): {index?: string; text: string} {
+  const match = title.match(/^(\d+)\s*[|｜]\s*(.+)$/);
+  if (match) {
+    return {index: match[1], text: match[2]};
+  }
+  return {text: title};
+}
+
 type HoverPreviewState = {
   node: MindMapNode;
   linked: boolean;
@@ -576,6 +585,291 @@ function MindMapBranch({
   );
 }
 
+function MobileOutlineLeaf({
+  node,
+  showSummary,
+  pinnedSummaryIds,
+  onToggleLeafSummary,
+}: {
+  node: MindMapNode;
+  showSummary: boolean;
+  pinnedSummaryIds: ReadonlySet<string>;
+  onToggleLeafSummary: (id: string) => void;
+}): JSX.Element {
+  const rawHref = node.href?.trim();
+  const targetHref = useSidebarAwareHref(rawHref);
+  const isFeatured = Boolean(node.featured);
+  const hasSummary = Boolean(node.summary && node.summary.trim().length > 0);
+  const isSummaryInline =
+    hasSummary && (showSummary || pinnedSummaryIds.has(node.id));
+  const {index, text} = splitLeafTitle(node.title);
+
+  if (targetHref) {
+    return (
+      <Link
+        to={targetHref}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={clsx(
+          styles.mobileLeafCard,
+          styles.mobileLeafLinked,
+          isFeatured && styles.mobileLeafFeatured,
+        )}>
+        <div className={styles.mobileLeafRow}>
+          {index && <span className={styles.mobileLeafIndex}>{index}</span>}
+          <span className={styles.mobileLeafTitle}>
+            <span className={styles.mobileLeafTitleText}>{text}</span>
+            {isFeatured && (
+              <span
+                className={styles.featuredBadge}
+                title="核心重点"
+                aria-label="核心重点">
+                <Star
+                  className={styles.featuredStarIcon}
+                  aria-hidden="true"
+                />
+              </span>
+            )}
+          </span>
+          <ArrowUpRight
+            className={styles.mobileLeafArrow}
+            aria-hidden="true"
+          />
+        </div>
+        {isSummaryInline && (
+          <div className={styles.mobileLeafSummary}>{node.summary}</div>
+        )}
+      </Link>
+    );
+  }
+
+  const canClickExpand = hasSummary && !showSummary;
+
+  return (
+    <div
+      role={canClickExpand ? 'button' : undefined}
+      tabIndex={canClickExpand ? 0 : undefined}
+      aria-expanded={canClickExpand ? isSummaryInline : undefined}
+      className={clsx(
+        styles.mobileLeafCard,
+        styles.mobileLeafUnlinked,
+        isFeatured && styles.mobileLeafFeaturedUnlinked,
+        canClickExpand && styles.leafInteractive,
+      )}
+      onClick={
+        canClickExpand ? () => onToggleLeafSummary(node.id) : undefined
+      }
+      onKeyDown={
+        canClickExpand
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onToggleLeafSummary(node.id);
+              }
+            }
+          : undefined
+      }>
+      <div className={styles.mobileLeafRow}>
+        {index && (
+          <span
+            className={clsx(
+              styles.mobileLeafIndex,
+              styles.mobileLeafIndexUnlinked,
+            )}>
+            {index}
+          </span>
+        )}
+        <span className={styles.mobileLeafTitle}>
+          <span className={styles.mobileLeafTitleText}>{text}</span>
+          {isFeatured && (
+            <span
+              className={clsx(
+                styles.featuredBadge,
+                styles.featuredBadgeUnlinked,
+              )}
+              title="核心重点（规划中）"
+              aria-label="核心重点">
+              <Star className={styles.featuredStarIcon} aria-hidden="true" />
+            </span>
+          )}
+        </span>
+        <span className={styles.leafMeta}>
+          <span className={styles.unlinkedTag}>待补充</span>
+          {canClickExpand &&
+            (isSummaryInline ? (
+              <ChevronUp
+                className={styles.expandHintIcon}
+                aria-hidden="true"
+              />
+            ) : (
+              <ChevronDown
+                className={styles.expandHintIcon}
+                aria-hidden="true"
+              />
+            ))}
+        </span>
+      </div>
+      {isSummaryInline && (
+        <div className={styles.mobileLeafSummary}>{node.summary}</div>
+      )}
+    </div>
+  );
+}
+
+function MobileOutlineModule({
+  node,
+  expandedIds,
+  showSummary,
+  pinnedSummaryIds,
+  onToggle,
+  onToggleLeafSummary,
+}: {
+  node: MindMapNode;
+  expandedIds: ReadonlySet<string>;
+  showSummary: boolean;
+  pinnedSummaryIds: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+  onToggleLeafSummary: (id: string) => void;
+}): JSX.Element {
+  const isExpanded = expandedIds.has(node.id);
+  const leafCount = countSubtreeLeaves(node);
+  const linkedCount = countSubtreeLinked(node);
+
+  return (
+    <div className={styles.mobileModule}>
+      <button
+        type="button"
+        aria-expanded={isExpanded}
+        className={styles.mobileModuleHeader}
+        onClick={() => onToggle(node.id)}>
+        <ChevronDown
+          className={clsx(
+            styles.mobileChevron,
+            !isExpanded && styles.mobileChevronCollapsed,
+          )}
+          aria-hidden="true"
+        />
+        <span className={styles.mobileModuleTitle}>{node.title}</span>
+        <span className={styles.mobileModuleCount}>
+          {linkedCount === leafCount
+            ? `${leafCount} 篇`
+            : `${linkedCount}/${leafCount}`}
+        </span>
+      </button>
+      {node.summary && (
+        <div className={styles.mobileModuleSummary}>{node.summary}</div>
+      )}
+      {isExpanded && node.children && node.children.length > 0 && (
+        <div className={styles.mobileLeafList}>
+          {node.children.map((leaf) => (
+            <MobileOutlineLeaf
+              key={leaf.id}
+              node={leaf}
+              showSummary={showSummary}
+              pinnedSummaryIds={pinnedSummaryIds}
+              onToggleLeafSummary={onToggleLeafSummary}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MobileOutlineView({
+  chapters,
+  chapterPaletteMap,
+  expandedIds,
+  showSummary,
+  pinnedSummaryIds,
+  onToggle,
+  onToggleLeafSummary,
+}: {
+  chapters: MindMapNode[];
+  chapterPaletteMap: ReadonlyMap<string, string>;
+  expandedIds: ReadonlySet<string>;
+  showSummary: boolean;
+  pinnedSummaryIds: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+  onToggleLeafSummary: (id: string) => void;
+}): JSX.Element {
+  return (
+    <div className={styles.mobileOutline}>
+      {chapters.map((chapter, idx) => {
+        const paletteClass =
+          chapterPaletteMap.get(chapter.id) ??
+          PALETTE_CLASSES[idx % PALETTE_CLASSES.length];
+        const isExpanded = expandedIds.has(chapter.id);
+        const leafCount = countSubtreeLeaves(chapter);
+        const linkedCount = countSubtreeLinked(chapter);
+
+        return (
+          <section
+            key={chapter.id}
+            className={clsx(styles.mobileChapterCard, paletteClass)}>
+            <button
+              type="button"
+              aria-expanded={isExpanded}
+              className={styles.mobileChapterHeader}
+              onClick={() => onToggle(chapter.id)}>
+              <div className={styles.mobileChapterTop}>
+                <span className={styles.mobileChapterTitle}>
+                  {chapter.title}
+                  {chapter.draft && <DraftBadge tone="onLight" />}
+                </span>
+                <span className={styles.mobileChapterMeta}>
+                  <span className={styles.mobileChapterCount}>
+                    {linkedCount}/{leafCount}
+                  </span>
+                  <ChevronDown
+                    className={clsx(
+                      styles.mobileChevron,
+                      styles.mobileChapterChevron,
+                      !isExpanded && styles.mobileChevronCollapsed,
+                    )}
+                    aria-hidden="true"
+                  />
+                </span>
+              </div>
+              {chapter.summary && (
+                <div className={styles.mobileChapterSummary}>
+                  {chapter.summary}
+                </div>
+              )}
+            </button>
+
+            {isExpanded && chapter.children && chapter.children.length > 0 && (
+              <div className={styles.mobileModuleList}>
+                {chapter.children.map((child) =>
+                  child.children && child.children.length > 0 ? (
+                    <MobileOutlineModule
+                      key={child.id}
+                      node={child}
+                      expandedIds={expandedIds}
+                      showSummary={showSummary}
+                      pinnedSummaryIds={pinnedSummaryIds}
+                      onToggle={onToggle}
+                      onToggleLeafSummary={onToggleLeafSummary}
+                    />
+                  ) : (
+                    <MobileOutlineLeaf
+                      key={child.id}
+                      node={child}
+                      showSummary={showSummary}
+                      pinnedSummaryIds={pinnedSummaryIds}
+                      onToggleLeafSummary={onToggleLeafSummary}
+                    />
+                  ),
+                )}
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 function SummaryHoverPopover({
   preview,
   portalTarget,
@@ -877,6 +1171,9 @@ function FullscreenViewer({
     };
   }, [onDialogReady]);
 
+  const initialScale =
+    typeof window !== 'undefined' && window.innerWidth <= 768 ? 0.45 : 0.85;
+
   return createPortal(
     <dialog
       ref={dialogRef}
@@ -887,7 +1184,7 @@ function FullscreenViewer({
         onClose();
       }}>
       <TransformWrapper
-        initialScale={0.85}
+        initialScale={initialScale}
         minScale={0.25}
         maxScale={3}
         limitToBounds={false}
@@ -897,7 +1194,45 @@ function FullscreenViewer({
         {({zoomIn, zoomOut, resetTransform}) => (
           <div className={styles.viewerLayout}>
             <div className={styles.viewerToolbar}>
-              <span className={styles.viewerTitle}>{title}</span>
+              <div className={styles.viewerTitleRow}>
+                <span className={styles.viewerTitle}>{title}</span>
+                <div className={styles.viewerZoomGroup}>
+                  <button
+                    type="button"
+                    className={styles.iconBtn}
+                    aria-label="放大"
+                    title="放大"
+                    onClick={() => zoomIn()}>
+                    <ZoomIn aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.iconBtn}
+                    aria-label="缩小"
+                    title="缩小"
+                    onClick={() => zoomOut()}>
+                    <ZoomOut aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.iconBtn}
+                    aria-label="复位视图"
+                    title="复位视图"
+                    onClick={() => resetTransform()}>
+                    <RotateCcw aria-hidden="true" />
+                  </button>
+                  <span className={styles.divider} aria-hidden="true" />
+                  <button
+                    ref={closeBtnRef}
+                    type="button"
+                    className={styles.iconBtn}
+                    aria-label="关闭全屏"
+                    title="关闭（Esc）"
+                    onClick={onClose}>
+                    <X aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
               <div className={styles.viewerControls}>
                 <button
                   type="button"
@@ -911,7 +1246,8 @@ function FullscreenViewer({
                   className={styles.actionBtn}
                   onClick={onExpandModules}>
                   <Layers aria-hidden="true" />
-                  折叠至模块
+                  <span className={styles.labelDesktop}>折叠至模块</span>
+                  <span className={styles.labelMobile}>折叠模块</span>
                 </button>
                 <button
                   type="button"
@@ -945,47 +1281,17 @@ function FullscreenViewer({
                       )}
                       aria-hidden="true"
                     />
-                    仅看重点
+                    <span className={styles.labelDesktop}>仅看重点</span>
+                    <span className={styles.labelMobile}>重点</span>
                     <span className={styles.actionBtnCount}>
                       {featuredCount}
                     </span>
                   </button>
                 )}
-                <span className={styles.divider} aria-hidden="true" />
-                <button
-                  type="button"
-                  className={styles.iconBtn}
-                  aria-label="放大"
-                  title="放大"
-                  onClick={() => zoomIn()}>
-                  <ZoomIn aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  className={styles.iconBtn}
-                  aria-label="缩小"
-                  title="缩小"
-                  onClick={() => zoomOut()}>
-                  <ZoomOut aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  className={styles.iconBtn}
-                  aria-label="复位视图"
-                  title="复位视图"
-                  onClick={() => resetTransform()}>
-                  <RotateCcw aria-hidden="true" />
-                </button>
-                <span className={styles.divider} aria-hidden="true" />
-                <button
-                  ref={closeBtnRef}
-                  type="button"
-                  className={styles.iconBtn}
-                  aria-label="关闭全屏"
-                  title="关闭（Esc）"
-                  onClick={onClose}>
-                  <X aria-hidden="true" />
-                </button>
+                <span
+                  className={clsx(styles.divider, styles.viewerDesktopDivider)}
+                  aria-hidden="true"
+                />
               </div>
             </div>
             <div className={styles.viewerCanvas}>
@@ -1398,7 +1704,8 @@ export default function MindMap({
             )}
             onClick={handleCollapseToModules}>
             <Layers aria-hidden="true" />
-            折叠至模块
+            <span className={styles.labelDesktop}>折叠至模块</span>
+            <span className={styles.labelMobile}>折叠模块</span>
           </button>
           <span className={styles.toolbarDivider} aria-hidden="true" />
           <button
@@ -1438,7 +1745,8 @@ export default function MindMap({
                 )}
                 aria-hidden="true"
               />
-              仅看重点
+              <span className={styles.labelDesktop}>仅看重点</span>
+              <span className={styles.labelMobile}>重点</span>
               <span className={styles.actionBtnCount}>{stats.featured}</span>
             </button>
           )}
@@ -1448,8 +1756,11 @@ export default function MindMap({
           <span className={styles.statsText}>
             {featuredOnly ? '重点筛选：' : ''}
             {activeStats.chapters} 篇章 · {activeStats.modules} 模块 ·{' '}
-            {activeStats.leaves} 篇（已关联 {activeStats.linked} / 待补充{' '}
-            {activeStats.leaves - activeStats.linked}）
+            {activeStats.leaves} 篇
+            <span className={styles.statsDetail}>
+              （已关联 {activeStats.linked} / 待补充{' '}
+              {activeStats.leaves - activeStats.linked}）
+            </span>
           </span>
           <div className={styles.legend} aria-label="节点状态图例">
             <span className={styles.legendItem}>
@@ -1471,14 +1782,15 @@ export default function MindMap({
           </div>
           <button
             type="button"
-            className={styles.actionBtn}
+            className={clsx(styles.actionBtn, styles.fullscreenBtn)}
             onClick={() => {
               clearHoverPreview();
               setFullscreen(true);
             }}
             title="全屏拖拽与缩放浏览">
             <Maximize2 aria-hidden="true" />
-            全屏浏览
+            <span className={styles.fullscreenLabelDesktop}>全屏浏览</span>
+            <span className={styles.fullscreenLabelMobile}>全屏导图</span>
           </button>
         </div>
       </div>
@@ -1557,6 +1869,18 @@ export default function MindMap({
         onClickCapture={onInlineClickCapture}>
         {treeElement}
       </div>
+
+      <MobileOutlineView
+        chapters={
+          focusedBranchNode ? [focusedBranchNode] : (activeData.children ?? [])
+        }
+        chapterPaletteMap={chapterPaletteMap}
+        expandedIds={activeExpandedIds}
+        showSummary={showSummary}
+        pinnedSummaryIds={pinnedSummaryIds}
+        onToggle={toggleNode}
+        onToggleLeafSummary={toggleLeafSummary}
+      />
 
       {fullscreen && (
         <FullscreenViewer

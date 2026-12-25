@@ -268,10 +268,291 @@
   overscroll-behavior-x: contain;
   padding: 18px 16px 22px;
   cursor: grab;
-  touch-action: pan-y;
+  touch-action: pan-x pan-y;
   background-color: #ffffff;
   background-image: radial-gradient(circle, #e5e7eb 1px, transparent 1px);
   background-size: 20px 20px;
+}
+
+.fullscreenLabelMobile,
+.labelMobile {
+  display: none;
+}
+
+/* ==================== 移动端纵向知识图谱大纲视图 ==================== */
+
+.mobileOutline {
+  display: none;
+}
+
+.mobileChapterCard {
+  background: #ffffff;
+  border: 1px solid var(--mm-accent-border);
+  border-left: 4px solid var(--mm-accent);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgb(15 23 42 / 4%);
+}
+
+.mobileChapterHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  padding: 11px 12px;
+  text-align: left;
+  background: var(--mm-accent-bg);
+  border: 0;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.mobileChapterHeader:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: -2px;
+}
+
+.mobileChapterTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.mobileChapterTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.42;
+  color: var(--mm-accent-text);
+  overflow-wrap: anywhere;
+}
+
+.mobileChapterMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding-top: 1px;
+}
+
+.mobileChapterCount {
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  color: var(--mm-accent-text);
+  background: rgb(255 255 255 / 82%);
+  border: 1px solid var(--mm-accent-border);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.mobileChapterSummary {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #475569;
+}
+
+.mobileChevron {
+  width: 15px;
+  height: 15px;
+  color: #64748b;
+  flex-shrink: 0;
+  transition: transform 160ms ease;
+}
+
+.mobileChapterChevron {
+  color: var(--mm-accent-text);
+}
+
+.mobileChevronCollapsed {
+  transform: rotate(-90deg);
+}
+
+.mobileModuleList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 10px 12px;
+  background: #ffffff;
+  border-top: 1px solid #eef2f7;
+}
+
+.mobileModule {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mobileModuleHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  text-align: left;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 3px solid var(--mm-accent);
+  border-radius: 7px;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.mobileModuleHeader:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: -2px;
+}
+
+.mobileModuleTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #1e293b;
+}
+
+.mobileModuleCount {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #64748b;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.mobileModuleSummary {
+  padding: 0 8px 0 12px;
+  font-size: 11.5px;
+  line-height: 1.48;
+  color: #64748b;
+}
+
+.mobileLeafList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-left: 8px;
+  padding-left: 10px;
+  border-left: 2px solid var(--mm-line-color);
+}
+
+.mobileLeafCard {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 8px;
+  text-decoration: none !important;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.mobileLeafLinked {
+  background: #ffffff;
+  border: 1px solid #dbeafe;
+  border-left: 3px solid #2f80ed;
+}
+
+.mobileLeafLinked:active {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.mobileLeafFeatured {
+  background: linear-gradient(90deg, #fffdf4 0%, #ffffff 45%);
+  border-color: #fde68a;
+  border-left-color: #2f80ed;
+}
+
+.mobileLeafUnlinked {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 3px solid #cbd5e1;
+}
+
+.mobileLeafFeaturedUnlinked {
+  background: linear-gradient(90deg, #faf8f2 0%, #f8fafc 45%);
+}
+
+.mobileLeafRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+}
+
+.mobileLeafIndex {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 24px;
+  height: 20px;
+  margin-top: 1px;
+  padding: 0 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #1d4ed8;
+  background: #eff6ff;
+  border: 1px solid #dbeafe;
+  border-radius: 5px;
+}
+
+.mobileLeafIndexUnlinked {
+  color: #64748b;
+  background: #eef2f6;
+  border-color: #e2e8f0;
+}
+
+.mobileLeafTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.48;
+  color: #1366d6;
+  overflow-wrap: anywhere;
+}
+
+.mobileLeafUnlinked .mobileLeafTitle {
+  color: #4b5563;
+}
+
+.mobileLeafTitleText {
+  word-break: break-word;
+}
+
+.mobileLeafArrow {
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  color: #60a5fa;
+  flex-shrink: 0;
+}
+
+.mobileLeafSummary {
+  padding-top: 4px;
+  border-top: 1px dashed #e2e8f0;
+  font-size: 12px;
+  line-height: 1.56;
+  color: #475569;
 }
 
 .inlineViewportDragging,
@@ -990,7 +1271,7 @@
 
 .viewerLayout {
   display: grid;
-  grid-template-rows: 54px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   width: 100%;
   height: 100%;
 }
@@ -999,23 +1280,46 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 12px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 54px;
   padding: 8px 16px;
   background: #f8fafc;
   border-bottom: 1px solid #e2e8f0;
   z-index: 2;
 }
 
+.viewerTitleRow {
+  display: contents;
+}
+
 .viewerTitle {
+  order: 1;
   font-size: 14px;
   font-weight: 600;
   color: #1e293b;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .viewerControls {
+  order: 2;
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
+}
+
+.viewerZoomGroup {
+  order: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .iconBtn {
@@ -1078,18 +1382,203 @@
 }
 
 @media (max-width: 768px) {
-  .inlineViewport {
-    padding: 14px 12px 18px;
+  .wrapper {
+    border-radius: 10px;
+  }
+
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .toolbarRight {
+    order: -1;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .toolbarLeft {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .toolbarLeft::-webkit-scrollbar {
+    display: none;
+  }
+
+  .actionBtn {
+    height: 30px;
+    padding: 0 8px;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  .statsText {
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: #475569;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fullscreenLabelDesktop {
+    display: none;
+  }
+
+  .fullscreenLabelMobile {
+    display: inline;
   }
 
   .chapterBar {
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    padding: 8px 12px;
+  }
+
+  .chapterBar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .chapterTab {
+    height: 28px;
+    padding: 0 9px;
+    font-size: 12px;
+    flex-shrink: 0;
   }
 
   .legend,
   .toolbarDivider {
     display: none;
+  }
+
+  .inlineViewport {
+    display: none;
+  }
+
+  .mobileOutline {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    background: #f8fafc;
+  }
+
+  /* 全屏 2D 导图查看器在移动端分两行展示工具栏，避免溢出裁剪 */
+  .viewerToolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .viewerTitleRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .viewerTitle {
+    order: 0;
+    flex: 1 1 auto;
+    font-size: 13px;
+  }
+
+  .viewerZoomGroup {
+    order: 0;
+    gap: 5px;
+  }
+
+  .viewerControls {
+    order: 0;
+    margin-left: 0;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+  }
+
+  .viewerControls::-webkit-scrollbar {
+    display: none;
+  }
+
+  .viewerDesktopDivider {
+    display: none;
+  }
+
+  .iconBtn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .iconBtn > svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .transformContent {
+    padding: 20px;
+  }
+}
+
+@media (max-width: 520px) {
+  .statsDetail,
+  .labelDesktop {
+    display: none;
+  }
+
+  .labelMobile {
+    display: inline;
+  }
+
+  .toolbar {
+    padding: 10px;
+  }
+
+  .chapterBar {
+    padding: 8px 10px;
+  }
+
+  .mobileOutline {
+    padding: 10px;
+  }
+
+  .toolbarLeft {
+    gap: 4px;
+  }
+
+  .toolbarLeft .actionBtn,
+  .viewerControls .actionBtn {
+    height: 29px;
+    padding: 0 6px;
+    gap: 3px;
+    font-size: 11.5px;
+  }
+
+  .toolbarLeft .actionBtn > svg,
+  .viewerControls .actionBtn > svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .toolbarLeft .actionBtnCount {
+    padding: 0 4px;
+    font-size: 10.5px;
   }
 }

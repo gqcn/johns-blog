@@ -73,7 +73,7 @@ function BreadcrumbsItemLink({
   );
   if (isLast) {
     return (
-      <span className={className} title={title}>
+      <span className={clsx(className, styles.link)} title={title}>
         {label}
       </span>
     );
@@ -92,7 +92,7 @@ function BreadcrumbsItemLink({
     // insist to infer one, even if it's invalid. Removing `itemProp="item
     // name"` for now, since I don't know how to properly fix it.
     // See https://github.com/facebook/docusaurus/issues/7241
-    <span className={className} title={title}>
+    <span className={clsx(className, styles.link)} title={title}>
       {label}
     </span>
   );
