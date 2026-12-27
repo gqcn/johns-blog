@@ -199,7 +199,8 @@
     ["slash commands", "斜杠命令"],
     ["supervised learning", "监督学习"],
     ["unsupervised learning", "无监督学习"],
-    ["crd", "自定义资源"]
+    ["crd", "自定义资源"],
+    ["rx power", "接收光功率"]
   ],
   "ignoredSynonymPairs": [
     ["opensandbox", "阿里巴巴"],

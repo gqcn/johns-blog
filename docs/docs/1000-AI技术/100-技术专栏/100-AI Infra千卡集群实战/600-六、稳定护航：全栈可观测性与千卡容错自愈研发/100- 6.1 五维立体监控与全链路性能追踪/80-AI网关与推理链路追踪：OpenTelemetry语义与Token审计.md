@@ -22,7 +22,7 @@ description: "线上流式推理跨越AI网关、智能路由器与PD分离引�
 toc_max_heading_level: 3
 date: "2026-12-13"
 last_update:
-  date: "2026-12-22"
+  date: "2026-12-25"
 ---
 
 ## 多跳流式推理延迟黑盒与审计痛点
@@ -120,6 +120,12 @@ sequenceDiagram
     DC--)OC: 异步上报 KV 拉取与 Decode 迭代 Span
     Note over OC: 轨 1：100% 抽取根 Span Token 流水落 ClickHouse 审计<br/>轨 2：慢请求/报错 100% 留存、常态 2% 抽样入 Tempo
 ```
+
+当线上触发一次`TTFT = 4.52 s`的长尾慢请求时，尾部采样器（`keep-slow-ttft`）会自动完整保留该条链路并落入`Grafana Tempo`，同时审计轨将其`Token`实结流水`100%`脱敏写入`ClickHouse`。值班工程师在`Grafana Explore`中按`Trace ID`打开火焰瀑布流即可一秒定界：
+
+![AI网关与PD分离推理链路追踪Grafana Tempo瀑布流视图：完整还原跨网关脱敏、EPP路由、Prefill排队阻塞、NIXL跨机KV传输与Decode吐词耗时，并联动展示OpenTelemetry GenAI语义属性与ClickHouse全量审计流水](<assets/AI网关与推理链路追踪：OpenTelemetry语义与Token审计/grafana-tempo-genai-trace-waterfall.webp>)
+
+从瀑布流与右侧`Span Attributes`抽屉可以清晰看到证据链：网关脱敏与`EPP`语义路由合计仅耗时`42 ms`，但由于`platform.routing.kv_affinity_hit=false`落入了冷实例（`cache_read_input_tokens`仅命中`512 / 4096`），请求在`vllm-deepseek-prefill-pool`内部调度队列足足等待了`3.85 s`（占整条`TTFT`的`85%`），而`Prefill`计算（`550 ms`）与`NIXL RDMA KV`传输（`76 ms`）均正常。由此可直接将排障动作聚焦到`EPP`前缀亲和策略与`Prefill`池扩缩容，避免跨团队盲目扯皮。
 
 ## Ubuntu 26.04全链路追踪与审计实践
 
@@ -259,4 +265,5 @@ clickhouse-client --host clickhouse.observability.svc --query \
 - [Envoy AI Gateway: Open-Source GenAI Traffic Management & OTel Observability](https://github.com/envoyproxy/ai-gateway)
 - [vLLM Documentation: Production Metrics & OpenTelemetry Tracing](https://docs.vllm.ai/en/latest/)
 - [SGLang: Fast Serving Framework for Large Language Models & Tracing Guide](https://github.com/sgl-project/sglang)
+- [Grafana Tempo: High-Scale Distributed Tracing Backend](https://github.com/grafana/tempo)
 - [W3C Trace Context Specification (`traceparent` & `tracestate`)](https://www.w3.org/TR/trace-context/)

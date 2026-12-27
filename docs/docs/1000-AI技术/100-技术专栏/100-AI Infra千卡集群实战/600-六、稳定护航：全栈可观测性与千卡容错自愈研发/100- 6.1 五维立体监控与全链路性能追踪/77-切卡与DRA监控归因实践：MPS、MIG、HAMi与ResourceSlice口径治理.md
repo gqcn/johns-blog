@@ -23,7 +23,7 @@ description: "共享切卡与动态资源分配混跑时，Time-Slicing序列镜
 toc_max_heading_level: 3
 date: "2026-12-06"
 last_update:
-  date: "2026-12-06"
+  date: "2026-12-25"
 ---
 
 ## 异构分卡下的监控归因失真痛点
@@ -280,6 +280,10 @@ groups:
 
 落地上述`Recording Rules`后，下游所有业务视图、告警规则与成本分摊任务只需直接消费`platform:*`前缀的标准化指标，即便底层某个节点池后续从`Time-Slicing`升级到`HAMi`或从`Device Plugin`演进至`Kubernetes DRA`，上层大盘与账本查询语句也无需同步改动。
 
+下方的[`Grafana`](https://github.com/grafana/grafana)统一归因核验大盘直观展示了口径治理前后的反差与五类形态并存时的监控视图：左侧折线对比了原始`sum()`因`Time-Slicing`副本镜像导致集群功耗虚报`142.8 kW`与按`(node, UUID)`去重后的真实`52.4 kW`，右侧与中下段则分别按`DRA ResourceClaim`、`HAMi`容器配额占比与`MIG GI/CI`直达口径精确呈现业务用量：
+
+![切卡与DRA统一监控归因Grafana大盘：对比未去重原始功耗虚高与物理去重真实功耗，分栏展示DRA声明级算力归因、HAMi容器显存配额水位、MIG实例直达及五类形态核验表](<assets/切卡与DRA监控归因实践：MPS、MIG、HAMi与ResourceSlice口径治理/grafana-gpu-slicing-dra-attribution.webp>)
+
 ## 总结
 
 面对多形态池化切卡与动态资源分配并存的现代智算集群，监控归因治理的核心不在于堆砌更多原始指标，而在于**尊重每一类技术的硬件隔离边界并在时序层收口统一口径**：
@@ -297,3 +301,4 @@ groups:
 - [Project HAMi Official Documentation: Monitoring & Metrics](https://project-hami.io/)
 - [Kubernetes Dynamic Resource Allocation (DRA) Official Documentation](https://kubernetes.io/docs/concepts/scheduling-eviction/dynamic-resource-allocation/)
 - [VictoriaMetrics vmalert: Recording & Alerting Rules Documentation](https://docs.victoriametrics.com/victoriametrics/vmalert/)
+- [Grafana: Open Source Observability & Visualization Platform](https://github.com/grafana/grafana)

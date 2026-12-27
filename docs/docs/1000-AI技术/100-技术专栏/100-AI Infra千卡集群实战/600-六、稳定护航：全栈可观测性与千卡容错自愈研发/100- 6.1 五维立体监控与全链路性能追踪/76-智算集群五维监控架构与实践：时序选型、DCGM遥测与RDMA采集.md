@@ -23,7 +23,7 @@ description: "千卡集群每分钟涌入数百万高基数序列，通用主机
 toc_max_heading_level: 3
 date: "2026-12-03"
 last_update:
-  date: "2026-12-06"
+  date: "2026-12-25"
 ---
 
 ## 通用主机监控盲区与高基数冲击
@@ -135,6 +135,12 @@ flowchart TB
 ![高密AI交换机端口上方带顶置一体式散热鳍片与蓝色拉环的OSFP高速光模块实物特写](<assets/智算集群五维监控架构与实践：时序选型、DCGM遥测与RDMA采集/hardware-osfp-transceiver.webp>)
 
 由于`PAM4`四电平调制对信噪比极其敏感，纤芯端面附着微米级灰尘、弯曲半径过小或模块激光器老化并不会立刻导致端口`Link Down`，而是先表现为**接收光功率（`Rx Power`）缓慢跌破`-6 dBm ~ -8 dBm`**、模块壳温逼近`70°C`红线以及纠错前误码率（`Pre-FEC BER`）指数级攀升。若不在监控层持续采集`DOM`光衰与`RoCEv2`无损队列暂停帧（如优先级`3`对应的`rx_prio3_pause`），单条劣化链路就会在千卡训练中引发周期性重传掉速。
+
+将上述五维遥测数据统一写入`VictoriaMetrics`后，即可在`Grafana`中串联起如下五维立体总览大盘，在同一时间轴上直接戳穿“表层利用率`98.2%`翠绿假忙、实则张量核心跌至`8.4%`”的通信/存储阻塞现场：
+
+![智算集群五维立体监控Grafana总览大盘：同屏对照表层GPU利用率与DCP张量核心真活跃率反差，联动宿主机内存与温控余量、RDMA光衰与PFC、并行存储元数据延迟及Volcano队列水位](<assets/智算集群五维监控架构与实践：时序选型、DCGM遥测与RDMA采集/grafana-five-dimensional-dashboard.webp>)
+
+从大盘`14:25`时刻的联动拐点可以直观看出五维观测的价值：`DCGM_FI_DEV_GPU_UTIL_RATIO`依旧停在`0.98`，但`DCGM_FI_PROF_TENSOR_UTIL_RATIO`与`DRAM`带宽同步腰斩，且`GPU`温控余量仍高达`16.4°C`（直接排除过温降频）；向下扫一眼第三行，同一秒恰好出现光模块收光跌至`-7.8 dBm`、`PFC`暂停帧激增至`1.42k/s`与存储元数据`P99`飙升，值班团队无需逐机登录即可迅速锁定阻塞域。
 
 ## 基于Ubuntu 26.04落地五维遥测采集实战
 
@@ -314,4 +320,5 @@ scrape_configs:
 - [Prometheus Node Exporter: InfiniBand, Ethtool & Textfile Collectors](https://github.com/prometheus/node_exporter)
 - [Thanos: Highly Available Prometheus Setup with Long-Term Storage](https://github.com/thanos-io/thanos)
 - [Grafana Mimir: Horizontally Scalable Long-Term Storage for Prometheus](https://github.com/grafana/mimir)
+- [Grafana: Open Source Observability & Visualization Platform](https://github.com/grafana/grafana)
 - [Volcano: Cloud Native Batch Scheduling System & Metrics Reference](https://github.com/volcano-sh/volcano)
