@@ -160,6 +160,60 @@ function normalizeMdxNowrapSpans(md) {
   });
 }
 
+// Strip 「参考资料」 sections (e.g. `## 参考资料`, `### 参考资料`, `## 参考资料：`,
+// `## 参考资料与延伸阅读`, `# 五、参考资料`) when generating WeChat HTML, while
+// leaving source Markdown files untouched. Respects fenced code blocks and
+// removes everything under the heading until the next heading of equal or
+// higher level (or EOF).
+const REFERENCE_HEADING_RE =
+  /^(?:[一二三四五六七八九十\d]+[、.．)\s]+)?参考资料(?:[：:]|与延伸阅读)?$/;
+
+function stripReferenceSections(md) {
+  const lines = String(md).replace(/\r\n/g, '\n').split('\n');
+  const out = [];
+  let inFence = false;
+  let fenceChar = '';
+  let fenceLen = 0;
+  let skipLevel = 0;
+
+  for (const line of lines) {
+    const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/);
+    if (fenceMatch) {
+      const marker = fenceMatch[1];
+      if (!inFence) {
+        inFence = true;
+        fenceChar = marker[0];
+        fenceLen = marker.length;
+      } else if (marker[0] === fenceChar && marker.length >= fenceLen && /^\s*(`{3,}|~{3,})\s*$/.test(line)) {
+        inFence = false;
+        fenceChar = '';
+        fenceLen = 0;
+      }
+      if (!skipLevel) out.push(line);
+      continue;
+    }
+
+    if (!inFence) {
+      const headingMatch = line.match(/^(#{1,6})\s+(.+?)\s*#*$/);
+      if (headingMatch) {
+        const level = headingMatch[1].length;
+        const title = headingMatch[2].trim();
+        if (skipLevel > 0 && level <= skipLevel) {
+          skipLevel = 0;
+        }
+        if (skipLevel === 0 && REFERENCE_HEADING_RE.test(title)) {
+          skipLevel = level;
+          continue;
+        }
+      }
+    }
+
+    if (!skipLevel) out.push(line);
+  }
+
+  return out.join('\n').replace(/\n+$/, '\n');
+}
+
 // Strip Docusaurus JSX scroll wrappers (<div className="table-scroll..."> or
 // <div style={{overflowX: 'auto'}}>) around tables so raw JSX never enters WeChat HTML.
 function stripMdxTableWrappers(md) {
@@ -296,6 +350,21 @@ const TOKEN_STYLES = [
 ];
 const TOKEN_COLOR = Object.fromEntries(TOKEN_STYLES);
 
+const TREE_BRANCH_RE = /^[ \t│├└─]*[├└]─+\s+\S/m;
+const BOX_DIAGRAM_RE = /[┌┐┤┘]/;
+const TREE_PRISM_GRAMMAR = {
+  comment: {
+    pattern: /(^|[ \t])#.*/,
+    lookbehind: true,
+  },
+};
+Prism.languages.tree = TREE_PRISM_GRAMMAR;
+Prism.languages.treeview = TREE_PRISM_GRAMMAR;
+
+function isTreeCodeBlock(code) {
+  return TREE_BRANCH_RE.test(code) && !BOX_DIAGRAM_RE.test(code);
+}
+
 const LANG_ALIAS = {
   yml: 'yaml',
   sh: 'bash',
@@ -310,6 +379,8 @@ const LANG_ALIAS = {
   xml: 'markup',
   dockerfile: 'docker',
   proto: 'protobuf',
+  tree: 'tree',
+  treeview: 'tree',
   text: '',
   txt: '',
   plaintext: '',
@@ -426,9 +497,10 @@ function highlightFormulaLine(line) {
 
 function highlightCodeLines(text, lang) {
   const raw = String(lang || '').trim().toLowerCase();
-  const id = Object.prototype.hasOwnProperty.call(LANG_ALIAS, raw) ? LANG_ALIAS[raw] : raw;
+  const baseId = Object.prototype.hasOwnProperty.call(LANG_ALIAS, raw) ? LANG_ALIAS[raw] : raw;
   const source = String(text).replace(/\n$/, '');
   const lines = source.split('\n');
+  const id = !baseId && isTreeCodeBlock(source) ? 'tree' : baseId;
   if (!id) return lines.map(highlightFormulaLine);
   try {
     const grammar = loadPrismLang(id);
@@ -1276,7 +1348,7 @@ async function main() {
   await mkdir(imgDir, { recursive: true });
 
   const mdDir = path.dirname(mdPath);
-  let body = stripMdxTableWrappers(normalizeMdxNowrapSpans(rawBody));
+  let body = stripMdxTableWrappers(normalizeMdxNowrapSpans(stripReferenceSections(rawBody)));
   const { body: withPlaceholders, blocks } = extractMermaid(body);
   body = extractAdmonitions(withPlaceholders);
 
@@ -1290,6 +1362,7 @@ async function main() {
     localImgs.push(href);
   }
 
+  const usedOutNames = new Set();
   for (const href of [...new Set(localImgs)]) {
     const abs = resolveAsset(mdDir, href);
     if (!existsSync(abs)) {
@@ -1298,17 +1371,20 @@ async function main() {
     }
     const base = path.basename(href, path.extname(href)).replace(/\s+/g, '-');
     const { isGif, isAnimated } = await inspectAnimated(abs);
-    let outName;
+    const ext = isGif || isAnimated ? 'gif' : 'jpg';
+    let outName = `${base}.${ext}`;
+    if (usedOutNames.has(outName)) {
+      const hash = createHash('sha1').update(href).digest('hex').slice(0, 6);
+      outName = `${base}-${hash}.${ext}`;
+    }
+    usedOutNames.add(outName);
     if (isGif) {
-      outName = `${base}.gif`;
       await copyFile(abs, path.join(imgDir, outName));
     } else if (isAnimated) {
-      outName = `${base}.gif`;
       await sharp(abs, { animated: true, limitInputPixels: false })
         .gif({ effort: 10, dither: 0 })
         .toFile(path.join(imgDir, outName));
     } else {
-      outName = `${base}.jpg`;
       await convertRaster(abs, path.join(imgDir, outName));
     }
     images.set(href, `images/${outName}`);

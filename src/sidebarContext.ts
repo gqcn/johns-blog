@@ -14,10 +14,7 @@ import {
   SIDEBAR_QUERY_KEY,
   mainSidebarId,
 } from './sidebarConstants';
-import {
-  thousandGpuDocIdPrefix,
-  thousandGpuSidebarId,
-} from './thousandGpuColumn';
+import {SITE_COLUMNS} from './columns';
 
 export {
   MAIN_SIDEBAR_QUERY_VALUE,
@@ -61,7 +58,9 @@ const SIDEBAR_ID_TO_QUERY_VALUE: Record<string, string> = {
 const QUERY_VALUE_TO_SIDEBAR_ID: Record<string, string> = {
   [MAIN_SIDEBAR_QUERY_VALUE]: mainSidebarId,
   [mainSidebarId]: mainSidebarId,
-  [thousandGpuSidebarId]: thousandGpuSidebarId,
+  ...Object.fromEntries(
+    SITE_COLUMNS.map((col) => [col.sidebarId, col.sidebarId]),
+  ),
 };
 
 export type SidebarTreeItem = {
@@ -128,11 +127,13 @@ export function docBelongsToSidebar(
   if (sidebarId === mainSidebarId && doc.id.startsWith('docs/')) {
     return true;
   }
-  if (
-    sidebarId === thousandGpuSidebarId &&
-    doc.id.startsWith(thousandGpuDocIdPrefix)
-  ) {
-    return true;
+  for (const col of SITE_COLUMNS) {
+    if (
+      sidebarId === col.sidebarId &&
+      doc.id.startsWith(col.docIdPrefix)
+    ) {
+      return true;
+    }
   }
   return false;
 }

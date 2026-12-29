@@ -77,6 +77,27 @@
     0 4px 14px rgba(15, 23, 42, 0.025);
 }
 
+.plannedEmptyBox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  border: 1px dashed #cbd5e1;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.plannedEmptyDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3b82f6;
+  flex-shrink: 0;
+}
+
 @media (max-width: 768px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);

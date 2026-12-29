@@ -2,7 +2,7 @@ import React from 'react';
 import clsx from 'clsx';
 import {useLocation} from '@docusaurus/router';
 import DefaultNavbarItem from '@theme/NavbarItem/DefaultNavbarItem';
-import {thousandGpuSidebarId} from '@site/src/thousandGpuColumn';
+import {isColumnSidebarId} from '@site/src/columns';
 import {useEffectiveSidebarName} from '@site/src/sidebarContext';
 import {SectionLabel, sectionIconForPath} from './sectionLabel';
 
@@ -20,7 +20,7 @@ function isAiSectionPath(pathname: string): boolean {
 
 /**
  * Prefix-matches `/ai` like a plain nav link, except when the active page is
- * rendered inside the 千卡专栏 sidebar (which highlights the column item).
+ * rendered inside a dedicated column sidebar (which highlights the column menu).
  */
 export default function AiNavbarItem({
   mobile,
@@ -28,7 +28,7 @@ export default function AiNavbarItem({
   className,
 }: Props): JSX.Element {
   const {pathname} = useLocation();
-  const inColumn = useEffectiveSidebarName() === thousandGpuSidebarId;
+  const inColumn = isColumnSidebarId(useEffectiveSidebarName());
 
   return (
     <DefaultNavbarItem

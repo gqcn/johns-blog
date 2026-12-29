@@ -380,6 +380,81 @@
   min-width: 0;
 }
 
+.columnTopBar {
+  grid-column: 1 / -1;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 16px;
+  margin-bottom: -12px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.columnTopBar .columnBadge {
+  margin-bottom: 0;
+}
+
+.columnSwitcher {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 11px;
+  background: rgba(7, 14, 30, 0.5);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.columnSwitchTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.columnSwitchTab:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.columnSwitchTabActive {
+  background: rgba(59, 130, 246, 0.24);
+  border-color: rgba(147, 197, 253, 0.38);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
+}
+
+.columnSwitchTabActive:hover {
+  background: rgba(59, 130, 246, 0.3);
+}
+
+.columnSwitchCount {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  color: #93c5fd;
+  font-family: var(--hp-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.columnSwitchTabActive .columnSwitchCount {
+  background: rgba(96, 165, 250, 0.26);
+  color: #e0f2fe;
+}
+
 .columnBadge {
   display: inline-flex;
   align-items: center;

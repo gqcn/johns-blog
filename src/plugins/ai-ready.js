@@ -22,8 +22,50 @@ const THOUSAND_GPU_COLUMN_NAME = '专栏：AI Infra 千卡集群实战';
 const THOUSAND_GPU_KG_ENDPOINT =
   '/api/knowledge-graph/thousand-gpu-cluster.json';
 
+const COLUMN_DEFS = [
+  {
+    id: 'thousand-gpu-cluster',
+    shortId: 'thousand-gpu',
+    dirMarker: THOUSAND_GPU_DIR_MARKER,
+    columnName: THOUSAND_GPU_COLUMN_NAME,
+    shortLabel: '千卡集群实战',
+    navLabel: 'AI Infra千卡集群实战',
+    homePath: '/ai/infra',
+    defaultTitle: 'AI Infra千卡集群实战：从底层智算集群到云原生训推平台建设',
+    kgJsonRelPath: 'src/data/thousandGpuKnowledgeGraph.json',
+    kgEndpoint: THOUSAND_GPU_KG_ENDPOINT,
+    kgTitle: '千卡集群实战知识图谱 (JSON)',
+    bundleId: 'thousand-gpu-cluster',
+    mdxComponent: 'MindMap',
+  },
+  {
+    id: 'ai-engineering',
+    shortId: 'ai-engineering',
+    dirMarker: '200-AI工程化设计与实践',
+    columnName: '专栏：AI工程化设计与实践',
+    shortLabel: 'AI工程化设计与实践',
+    navLabel: 'AI工程化设计与实践',
+    homePath: '/ai/engineering',
+    defaultTitle: 'AI工程化设计与实践：从自然语言编程到生产级软件长效演进',
+    kgJsonRelPath: 'src/data/aiEngineeringKnowledgeGraph.json',
+    kgEndpoint: '/api/knowledge-graph/ai-engineering.json',
+    kgTitle: 'AI工程化设计与实践知识图谱 (JSON)',
+    bundleId: 'ai-engineering',
+    mdxComponent: 'EngineeringBlueprint',
+  },
+];
+
+const COLUMN_DEF_BY_HOME = new Map(COLUMN_DEFS.map((c) => [c.homePath, c]));
+
+function matchColumnDefByRelSource(relSource) {
+  if (!relSource) {
+    return null;
+  }
+  return COLUMN_DEFS.find((c) => relSource.includes(c.dirMarker)) || null;
+}
+
 /**
- * 8 个语义内聚的主题分片定义（固定顺序）。
+ * 9 个语义内聚的主题分片定义（固定顺序）。
  * 每篇公开文章按 match 规则精确归入唯一分片，避免生成超大单文件被 Agent 截断。
  */
 const TOPIC_BUNDLES = [
@@ -32,7 +74,14 @@ const TOPIC_BUNDLES = [
     title: '专栏：AI Infra 千卡集群实战',
     description:
       '系统化千卡智算集群与云原生 AI 平台建设全栈专栏（引言、单机基石、高速组网与并行存储等）',
-    match: (doc) => doc.isThousandGpu,
+    match: (doc) => doc.columnId === 'thousand-gpu-cluster',
+  },
+  {
+    id: 'ai-engineering',
+    title: '专栏：AI工程化设计与实践',
+    description:
+      '系统化 AI 工程设计与实践全栈专栏（Harness 底座、规格驱动开发、渐进式规范、双契约代码生成、多维审查与全链路持续交付）',
+    match: (doc) => doc.columnId === 'ai-engineering',
   },
   {
     id: 'ai-app-dev',
@@ -523,7 +572,12 @@ function serializeKnowledgeGraphMarkdown(node, depth = 0) {
   return lines.join('\n');
 }
 
-function enrichKnowledgeGraphJson(rootNode, docsByPermalink, generatedAt) {
+function enrichKnowledgeGraphJson(
+  rootNode,
+  colDef,
+  docsByPermalink,
+  generatedAt,
+) {
   let order = 0;
   let chapters = 0;
   let modules = 0;
@@ -539,10 +593,22 @@ function enrichKnowledgeGraphJson(rootNode, docsByPermalink, generatedAt) {
       } else if (depth === 2) {
         modules += 1;
       }
+      const guideSlugRaw = node.chapterHref || node.moduleHref || null;
+      const guideSlug = guideSlugRaw ? normalizePermalink(guideSlugRaw) : null;
       return {
         id: node.id,
         title: node.title,
+        ...(node.stageCode ? {stageCode: node.stageCode} : {}),
+        ...(node.stageTag ? {stageTag: node.stageTag} : {}),
         ...(node.summary ? {summary: node.summary} : {}),
+        ...(Array.isArray(node.artifacts) ? {artifacts: node.artifacts} : {}),
+        ...(node.templateRepo ? {templateRepo: node.templateRepo} : {}),
+        ...(guideSlug
+          ? {
+              guideUrl: `${SITE_URL}${guideSlug}`,
+              guideMarkdownUrl: `${SITE_URL}${guideSlug}.md`,
+            }
+          : {}),
         children: node.children.map((child) => transform(child, depth + 1)),
       };
     }
@@ -564,6 +630,7 @@ function enrichKnowledgeGraphJson(rootNode, docsByPermalink, generatedAt) {
       order,
       title: node.title,
       ...(node.summary ? {summary: node.summary} : {}),
+      ...(node.deliverable ? {deliverable: node.deliverable} : {}),
       featured: Boolean(node.featured),
       status: cleanHref ? 'published' : 'planned',
       ...(cleanHref
@@ -586,10 +653,10 @@ function enrichKnowledgeGraphJson(rootNode, docsByPermalink, generatedAt) {
   const graph = transform(rootNode, 0);
   return {
     schemaVersion: SCHEMA_VERSION,
-    column: THOUSAND_GPU_COLUMN_NAME,
-    homeUrl: `${SITE_URL}/ai/infra`,
-    homeMarkdownUrl: `${SITE_URL}/ai/infra.md`,
-    bundleUrl: `${SITE_URL}/llms/thousand-gpu-cluster.txt`,
+    column: colDef.columnName,
+    homeUrl: `${SITE_URL}${colDef.homePath}`,
+    homeMarkdownUrl: `${SITE_URL}${colDef.homePath}.md`,
+    bundleUrl: `${SITE_URL}/llms/${colDef.bundleId}.txt`,
     generatedAt,
     stats: {
       chapters,
@@ -614,7 +681,9 @@ function expandDocCardList(doc, allDocs) {
     (other) => other.relSource !== doc.relSource && other.relSource.startsWith(prefix),
   );
   if (descendants.length === 0) {
-    return '';
+    return doc.isDedicatedColumn
+      ? '> 本栏目收录文章正按专栏知识图谱排期连载撰写中，可先阅读上方核心脉络与规划对照表。'
+      : '';
   }
 
   // Group direct children vs immediate subdirectories
@@ -811,7 +880,7 @@ function cleanMarkdownBody({
   absPathToDoc,
   htmlRelativeImages,
   assetImageIndex,
-  knowledgeGraph,
+  knowledgeGraphs,
   outDir,
 }) {
   const lines = rawBody.split(/\r?\n/);
@@ -947,9 +1016,19 @@ function cleanMarkdownBody({
       continue;
     }
 
-    // Expand <MindMap ... />
+    // Expand <MindMap ... /> or <EngineeringBlueprint ... />
     if (/^\s*<MindMap\b[^>]*\/>\s*$/.test(line)) {
-      outputLines.push(serializeKnowledgeGraphMarkdown(knowledgeGraph, 0));
+      const kg = knowledgeGraphs.get('thousand-gpu-cluster');
+      if (kg) {
+        outputLines.push(serializeKnowledgeGraphMarkdown(kg, 0));
+      }
+      continue;
+    }
+    if (/^\s*<EngineeringBlueprint\b[^>]*\/>\s*$/.test(line)) {
+      const kg = knowledgeGraphs.get('ai-engineering');
+      if (kg) {
+        outputLines.push(serializeKnowledgeGraphMarkdown(kg, 0));
+      }
       continue;
     }
 
@@ -1062,6 +1141,10 @@ function buildBundleText(bundle, docs) {
 }
 
 function buildLlmsTxt({allDocs, bundleSummaries}) {
+  const kgEndpointLines = COLUMN_DEFS.map(
+    (col) =>
+      `- [${col.kgTitle}](${SITE_URL}${col.kgEndpoint}): 专栏章节依赖关系、已发布/规划状态与核心重点结构化图谱`,
+  );
   const lines = [
     `# ${SITE_TITLE} (johng.cn)`,
     '',
@@ -1070,13 +1153,13 @@ function buildLlmsTxt({allDocs, bundleSummaries}) {
     '## 机器可读入口 (Machine-Readable Endpoints)',
     '',
     `- [全站搜索索引 (JSON)](${SITE_URL}/search-index.json): 包含全部 ${allDocs.length} 篇公开内容的 URL、Markdown 链接、分类、H2/H3 章节大纲、关键词、估算 Token 与更新时间（schemaVersion: ${SCHEMA_VERSION}）`,
-    `- [千卡集群实战知识图谱 (JSON)](${SITE_URL}${THOUSAND_GPU_KG_ENDPOINT}): 专栏章节依赖关系、已发布/规划状态与核心重点结构化图谱`,
+    ...kgEndpointLines,
     `- [全站更新订阅 (Atom XML)](${SITE_URL}/feed.xml) / [JSON Feed](${SITE_URL}/feed.json): 覆盖全部公开技术文档与博客随笔`,
     `- 约定：任意公开文章页面 URL 追加 \`.md\` 即可直接获取对应的纯净 Markdown 原文（例如 \`${SITE_URL}/ai/agents-deep-dive-from-llm-to-autonomous-agents.md\`）。`,
     '',
     '## 按主题打包的全文上下文 (Topic Bundles)',
     '',
-    '> 为避免单文件过大超过上下文限制，全站公开正文按主题拆分为 8 个可直接载入的聚合文本：',
+    `> 为避免单文件过大超过上下文限制，全站公开正文按主题拆分为 ${TOPIC_BUNDLES.length} 个可直接载入的聚合文本：`,
     '',
   ];
 
@@ -1092,17 +1175,21 @@ function buildLlmsTxt({allDocs, bundleSummaries}) {
     return `- [${doc.title}](${doc.markdownUrl})${desc}`;
   };
 
-  // 1. 专栏：AI Infra 千卡集群实战
-  const thousandGpuDocs = allDocs.filter((d) => d.isThousandGpu && !d.isCategoryIndex);
-  if (thousandGpuDocs.length > 0) {
-    lines.push(`## ${THOUSAND_GPU_COLUMN_NAME}`, '');
-    for (const doc of thousandGpuDocs) {
-      lines.push(formatDocLine(doc));
+  // 1. 独立技术专栏
+  for (const colDef of COLUMN_DEFS) {
+    const colDocs = allDocs.filter(
+      (d) => d.columnId === colDef.id && !d.isCategoryIndex,
+    );
+    if (colDocs.length > 0) {
+      lines.push(`## ${colDef.columnName}`, '');
+      for (const doc of colDocs) {
+        lines.push(formatDocLine(doc));
+      }
+      lines.push('');
     }
-    lines.push('');
   }
 
-  // 2. 技术主栏目（除千卡专栏、生活笔记、个人博客外）
+  // 2. 技术主栏目（除独立技术专栏、生活笔记、个人博客外）
   const technicalSections = [
     'AI技术',
     '云原生',
@@ -1119,7 +1206,7 @@ function buildLlmsTxt({allDocs, bundleSummaries}) {
     const sectionDocs = allDocs.filter(
       (d) =>
         d.type === 'doc' &&
-        !d.isThousandGpu &&
+        !d.isDedicatedColumn &&
         !d.isCategoryIndex &&
         d.section === sectionName,
     );
@@ -1176,7 +1263,7 @@ function isColumnLandingDoc(doc) {
   if (doc.isCategoryIndex) {
     return true;
   }
-  if (/<DocCardList\b|<MindMap\b/.test(doc.rawBody || '')) {
+  if (/<DocCardList\b|<MindMap\b|<EngineeringBlueprint\b/.test(doc.rawBody || '')) {
     return true;
   }
   const dirBase = path.posix.basename(path.posix.dirname(doc.relSource));
@@ -1207,13 +1294,14 @@ function collectColumnGeoEntries(docsList) {
     const dirBase = path.posix.basename(dirRel);
     const shortLabel = stripNumberPrefix(dirBase) || doc.title;
     const slug = normalizePermalink(doc.permalink);
+    const homeColDef = COLUMN_DEF_BY_HOME.get(slug);
+    const matchedColDef = matchColumnDefByRelSource(dirRel);
     byDir.set(dirRel, {
       id: slug,
       slug,
       dirRel,
       title: doc.title,
-      shortLabel:
-        slug === HOMEPAGE_COLUMN_HOME ? '专栏：AI Infra 千卡集群实战' : shortLabel,
+      shortLabel: homeColDef ? homeColDef.columnName : shortLabel,
       description: doc.description || '',
       llmsPath: `${slug}.llms.txt`,
       llmsUrl: `${SITE_URL}${slug}.llms.txt`,
@@ -1222,6 +1310,8 @@ function collectColumnGeoEntries(docsList) {
       hasOwnPage: true,
       isPureCategoryIndex: doc.isCategoryIndex,
       isThousandGpu: Boolean(doc.isThousandGpu),
+      isDedicatedColumn: Boolean(matchedColDef),
+      columnHomeId: matchedColDef ? matchedColDef.homePath : null,
     });
   }
 
@@ -1237,6 +1327,7 @@ function collectColumnGeoEntries(docsList) {
       continue;
     }
     const slug = normalizePermalink(def.slug);
+    const matchedColDef = matchColumnDefByRelSource(dirRel);
     byDir.set(dirRel, {
       id: slug,
       slug,
@@ -1251,6 +1342,8 @@ function collectColumnGeoEntries(docsList) {
       hasOwnPage: false,
       isPureCategoryIndex: false,
       isThousandGpu: dirRel.includes(THOUSAND_GPU_DIR_MARKER),
+      isDedicatedColumn: Boolean(matchedColDef),
+      columnHomeId: matchedColDef ? matchedColDef.homePath : null,
     });
   }
 
@@ -1345,6 +1438,8 @@ function buildColumnGeoGlobalData(columnGeoState) {
       docCount: col.docCount,
       hasOwnPage: col.hasOwnPage,
       isThousandGpu: col.isThousandGpu,
+      isDedicatedColumn: col.isDedicatedColumn,
+      columnHomeId: col.columnHomeId,
       dirRel: col.dirRel,
     };
     dirToColumnId[col.dirRel] = col.id;
@@ -1635,8 +1730,11 @@ const HOMEPAGE_RECENT_LIMIT = 8;
 const HOMEPAGE_RECENT_POOL = 24;
 
 function homepageFilterColumn(doc) {
-  if (doc.isThousandGpu) {
-    return {id: 'thousand-gpu', label: '千卡集群实战'};
+  if (doc.isDedicatedColumn && doc.columnId) {
+    const colDef = COLUMN_DEFS.find((c) => c.id === doc.columnId);
+    if (colDef) {
+      return {id: colDef.shortId, label: colDef.shortLabel};
+    }
   }
   const section = doc.section || '技术文档';
   // AI技术 is one navbar item but several large sibling columns. The pill
@@ -1655,7 +1753,9 @@ function isHomepageFeedIndexPage(doc) {
   if (doc.isCategoryIndex) {
     return true;
   }
-  return /<DocCardList\b|<MindMap\b/.test(doc.rawBody || '');
+  return /<DocCardList\b|<MindMap\b|<EngineeringBlueprint\b/.test(
+    doc.rawBody || '',
+  );
 }
 
 function extractPlainExcerpt(doc, maxLen = 110) {
@@ -1696,9 +1796,10 @@ function resolveHomepageEffectiveDate(doc) {
 }
 
 function classifyHomepageDoc(doc) {
-  if (doc.isThousandGpu) {
+  if (doc.isDedicatedColumn && doc.columnId) {
+    const colDef = COLUMN_DEFS.find((c) => c.id === doc.columnId);
     return {
-      category: '千卡集群实战',
+      category: colDef ? colDef.shortLabel : '技术专栏',
       subCategory: doc.categoryPath[doc.categoryPath.length - 1] || '专栏文章',
       tone: 'cluster',
     };
@@ -1730,16 +1831,16 @@ function classifyHomepageDoc(doc) {
   };
 }
 
-function buildHomepageColumn(knowledgeGraph, docsList) {
+function buildHomepageColumn(colDef, knowledgeGraph, docsList) {
   const publishedPermalinks = new Set(docsList.map((d) => d.permalink));
-  const thousandGpuByTitle = new Map();
+  const columnDocsByTitle = new Map();
   let columnHomeDoc = null;
   for (const doc of docsList) {
-    if (doc.permalink === HOMEPAGE_COLUMN_HOME) {
+    if (doc.permalink === colDef.homePath) {
       columnHomeDoc = doc;
     }
-    if (doc.isThousandGpu) {
-      thousandGpuByTitle.set(doc.title.trim(), doc);
+    if (doc.columnId === colDef.id) {
+      columnDocsByTitle.set(doc.title.trim(), doc);
     }
   }
 
@@ -1779,11 +1880,16 @@ function buildHomepageColumn(knowledgeGraph, docsList) {
     totalLive += stats.liveCount;
     totalPlanned += stats.totalCount;
 
-    const landingDoc = thousandGpuByTitle.get(String(chapter.title || '').trim());
+    const explicitHref = chapter.chapterHref
+      ? normalizePermalink(chapter.chapterHref)
+      : null;
+    const landingDoc = columnDocsByTitle.get(String(chapter.title || '').trim());
     const href =
+      (explicitHref && publishedPermalinks.has(explicitHref) && explicitHref) ||
       (landingDoc && landingDoc.permalink) ||
+      explicitHref ||
       stats.firstLiveHref ||
-      HOMEPAGE_COLUMN_HOME;
+      colDef.homePath;
 
     let status = 'plan';
     if (stats.totalCount > 0 && stats.liveCount >= stats.totalCount) {
@@ -1811,13 +1917,13 @@ function buildHomepageColumn(knowledgeGraph, docsList) {
   });
 
   return {
-    title:
-      columnHomeDoc?.title ||
-      'AI Infra千卡集群实战：从底层智算集群到云原生训推平台建设',
+    id: colDef.shortId,
+    navLabel: colDef.navLabel,
+    title: columnHomeDoc?.title || colDef.defaultTitle,
     subtitle:
       columnHomeDoc?.description ||
       String(knowledgeGraph?.summary || '').trim(),
-    href: HOMEPAGE_COLUMN_HOME,
+    href: colDef.homePath,
     liveCount: totalLive,
     totalCount: totalPlanned,
     chapters,
@@ -1922,7 +2028,7 @@ function buildUpdatesPageData(feedDocs) {
   };
 }
 
-function buildHomepageData({knowledgeGraph, docsList, blogList, feedDocs}) {
+function buildHomepageData({knowledgeGraphs, docsList, blogList, feedDocs}) {
   const resolvedFeedDocs = feedDocs || collectFeedDocs(docsList);
 
   const toArticleItem = ({doc, effectiveDate}) => {
@@ -2008,6 +2114,9 @@ function buildHomepageData({knowledgeGraph, docsList, blogList, feedDocs}) {
   }));
 
   const sectionCount = new Set(resolvedFeedDocs.map((entry) => entry.doc.section)).size;
+  const columns = COLUMN_DEFS.map((colDef) =>
+    buildHomepageColumn(colDef, knowledgeGraphs.get(colDef.id), docsList),
+  );
 
   return {
     stats: {
@@ -2015,7 +2124,8 @@ function buildHomepageData({knowledgeGraph, docsList, blogList, feedDocs}) {
       blogCount: blogList.length,
       sectionCount,
     },
-    column: buildHomepageColumn(knowledgeGraph, docsList),
+    column: columns[0],
+    columns,
     recentTabs,
     recentBlogs,
   };
@@ -2049,16 +2159,19 @@ function aiReadyPlugin(context) {
     return devSearchCache;
   }
 
-  function loadKnowledgeGraph() {
-    const knowledgeGraphPath = path.join(
-      siteDir,
-      'src/data/thousandGpuKnowledgeGraph.json',
-    );
-    return JSON.parse(fs.readFileSync(knowledgeGraphPath, 'utf8'));
+  function loadKnowledgeGraphs() {
+    const map = new Map();
+    for (const colDef of COLUMN_DEFS) {
+      const kgPath = path.join(siteDir, colDef.kgJsonRelPath);
+      if (fs.existsSync(kgPath)) {
+        map.set(colDef.id, JSON.parse(fs.readFileSync(kgPath, 'utf8')));
+      }
+    }
+    return map;
   }
 
   function renderDevDocumentMarkdown(doc) {
-    const knowledgeGraph = loadKnowledgeGraph();
+    const knowledgeGraphs = loadKnowledgeGraphs();
     const absPathToDoc = new Map(collectedDocs.map((d) => [d.absSource, d]));
     const buildDir = path.join(siteDir, 'build');
     const assetImageIndex = buildAssetImageIndex(buildDir);
@@ -2080,7 +2193,7 @@ function aiReadyPlugin(context) {
       absPathToDoc,
       htmlRelativeImages,
       assetImageIndex,
-      knowledgeGraph,
+      knowledgeGraphs,
       outDir: buildDir,
     });
     return buildStandaloneMarkdown(doc, cleanBody);
@@ -2256,7 +2369,9 @@ function aiReadyPlugin(context) {
                   '/search-index.json': 'application/json',
                   '/feed.xml': 'application/atom+xml',
                   '/feed.json': 'application/feed+json',
-                  [THOUSAND_GPU_KG_ENDPOINT]: 'application/json',
+                  ...Object.fromEntries(
+                    COLUMN_DEFS.map((c) => [c.kgEndpoint, 'application/json']),
+                  ),
                 };
                 if (buildBacked[decodedPath]) {
                   const diskPath = path.join(
@@ -2305,7 +2420,7 @@ function aiReadyPlugin(context) {
         path.join(siteDir, 'src/plugins/ai-ready.js'),
         path.join(siteDir, 'src/plugins/search-lexicon.js'),
         path.join(siteDir, 'src/plugins/site-search-builder.js'),
-        path.join(siteDir, 'src/data/thousandGpuKnowledgeGraph.json'),
+        ...COLUMN_DEFS.map((c) => path.join(siteDir, c.kgJsonRelPath)),
         path.join(siteDir, 'src/data/search-lexicon.json'),
       ];
     },
@@ -2343,7 +2458,8 @@ function aiReadyPlugin(context) {
             .filter(Boolean);
           const categoryPath = rawDirSegments.map(stripNumberPrefix);
           const section = categoryPath[0] || '文档';
-          const isThousandGpu = relSource.includes(THOUSAND_GPU_DIR_MARKER);
+          const matchedCol = matchColumnDefByRelSource(relSource);
+          const isThousandGpu = matchedCol?.id === 'thousand-gpu-cluster';
 
           const rec = {
             id: permalink.replace(/^\/+/, ''),
@@ -2359,7 +2475,9 @@ function aiReadyPlugin(context) {
             section,
             categoryPath,
             rawDirSegments,
-            column: isThousandGpu ? THOUSAND_GPU_COLUMN_NAME : null,
+            column: matchedCol ? matchedCol.columnName : null,
+            columnId: matchedCol ? matchedCol.id : null,
+            isDedicatedColumn: Boolean(matchedCol),
             isThousandGpu,
             keywords: normalizeKeywords(fm.keywords),
             publishedAt: resolvedDates.published || null,
@@ -2411,6 +2529,8 @@ function aiReadyPlugin(context) {
             section: '博客',
             categoryPath: ['博客'],
             column: null,
+            columnId: null,
+            isDedicatedColumn: false,
             isThousandGpu: false,
             keywords: normalizeKeywords(fm.keywords),
             publishedAt: resolvedDates.published || blogFileDate || null,
@@ -2476,7 +2596,7 @@ function aiReadyPlugin(context) {
       columnGeoState = collectColumnGeoEntries(docsList);
       const columnGeo = buildColumnGeoGlobalData(columnGeoState);
       const homepage = buildHomepageData({
-        knowledgeGraph: loadKnowledgeGraph(),
+        knowledgeGraphs: loadKnowledgeGraphs(),
         docsList,
         blogList,
         feedDocs,
@@ -2538,13 +2658,7 @@ function aiReadyPlugin(context) {
       }
 
       const generatedAt = new Date().toISOString();
-      const knowledgeGraphPath = path.join(
-        siteDir,
-        'src/data/thousandGpuKnowledgeGraph.json',
-      );
-      const knowledgeGraph = JSON.parse(
-        fs.readFileSync(knowledgeGraphPath, 'utf8'),
-      );
+      const knowledgeGraphs = loadKnowledgeGraphs();
       const assetImageIndex = buildAssetImageIndex(outDir);
 
       const absPathToDoc = new Map();
@@ -2573,7 +2687,7 @@ function aiReadyPlugin(context) {
           absPathToDoc,
           htmlRelativeImages,
           assetImageIndex,
-          knowledgeGraph,
+          knowledgeGraphs,
           outDir,
         });
 
@@ -2665,9 +2779,9 @@ function aiReadyPlugin(context) {
             atom: `${SITE_URL}/feed.xml`,
             json: `${SITE_URL}/feed.json`,
           },
-          knowledgeGraphs: {
-            'thousand-gpu-cluster': `${SITE_URL}${THOUSAND_GPU_KG_ENDPOINT}`,
-          },
+          knowledgeGraphs: Object.fromEntries(
+            COLUMN_DEFS.map((c) => [c.id, `${SITE_URL}${c.kgEndpoint}`]),
+          ),
           topicBundles: bundleSummaries,
           columnIndexes: columnIndexSummaries,
           generatedAt,
@@ -2736,16 +2850,23 @@ function aiReadyPlugin(context) {
         `${JSON.stringify(buildJsonFeed(sortedArticles), null, 2)}\n`,
       );
 
-      // 6. Emit `/api/knowledge-graph/thousand-gpu-cluster.json`
-      const kgPayload = enrichKnowledgeGraphJson(
-        knowledgeGraph,
-        docsByPermalink,
-        generatedAt,
-      );
-      ensureWriteFile(
-        path.join(outDir, THOUSAND_GPU_KG_ENDPOINT.replace(/^\/+/, '')),
-        `${JSON.stringify(kgPayload, null, 2)}\n`,
-      );
+      // 6. Emit knowledge graph JSON endpoints for all registered columns
+      for (const colDef of COLUMN_DEFS) {
+        const kg = knowledgeGraphs.get(colDef.id);
+        if (!kg) {
+          continue;
+        }
+        const kgPayload = enrichKnowledgeGraphJson(
+          kg,
+          colDef,
+          docsByPermalink,
+          generatedAt,
+        );
+        ensureWriteFile(
+          path.join(outDir, colDef.kgEndpoint.replace(/^\/+/, '')),
+          `${JSON.stringify(kgPayload, null, 2)}\n`,
+        );
+      }
 
       // 7. Emit sharded BM25F search engine artifacts under `/search-data/`
       const searchPayload = buildSearchPayload({

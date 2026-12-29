@@ -20,10 +20,7 @@ import {
   resolveDocDates,
   useIsCategoryListPage,
 } from '@site/src/components/ArticleDate';
-import {
-  thousandGpuDocIdPrefix,
-  thousandGpuHomePath,
-} from '@site/src/thousandGpuColumn';
+import {findColumnForDoc} from '@site/src/columns';
 import {
   DesktopTOCPanel,
   DesktopTOCReopenButton,
@@ -91,10 +88,7 @@ function DocSeoHead(): JSX.Element {
   const dates = resolveDocDates(frontMatter);
   const section = extractArticleSection(metadata.source);
   const keywords = normalizeKeywords(frontMatter.keywords);
-  const isThousandGpu =
-    metadata.id.startsWith(thousandGpuDocIdPrefix) ||
-    permalink === thousandGpuHomePath ||
-    permalink.startsWith('/ai/infra/');
+  const matchedColumn = findColumnForDoc(metadata.id, permalink);
 
   if (isCategoryList) {
     return (
@@ -142,11 +136,11 @@ function DocSeoHead(): JSX.Element {
   if (keywords.length > 0) {
     structuredData.keywords = keywords;
   }
-  if (isThousandGpu) {
+  if (matchedColumn) {
     structuredData.isPartOf = {
       '@type': 'CreativeWorkSeries',
-      name: '专栏：AI Infra 千卡集群实战',
-      url: `${SITE_URL}${thousandGpuHomePath}`,
+      name: matchedColumn.seriesName,
+      url: `${SITE_URL}${matchedColumn.homePath}`,
     };
   }
 

@@ -46,20 +46,25 @@ interface HomepageBlogItem {
   date: string;
 }
 
+interface HomepageColumn {
+  id: string;
+  navLabel: string;
+  title: string;
+  subtitle: string;
+  href: string;
+  liveCount: number;
+  totalCount: number;
+  chapters: HomepageColumnChapter[];
+}
+
 interface HomepageData {
   stats: {
     docCount: number;
     blogCount: number;
     sectionCount: number;
   };
-  column: {
-    title: string;
-    subtitle: string;
-    href: string;
-    liveCount: number;
-    totalCount: number;
-    chapters: HomepageColumnChapter[];
-  };
+  column: HomepageColumn;
+  columns?: HomepageColumn[];
   recentTabs: HomepageTab[];
   recentBlogs: HomepageBlogItem[];
 }
@@ -87,6 +92,8 @@ const structuredData = {
 const EMPTY_HOMEPAGE: HomepageData = {
   stats: {docCount: 0, blogCount: 0, sectionCount: 0},
   column: {
+    id: 'thousand-gpu',
+    navLabel: 'AI Infra千卡集群实战',
     title: 'AI Infra千卡集群实战：从底层智算集群到云原生训推平台建设',
     subtitle: '',
     href: thousandGpuHomePath,
@@ -94,6 +101,7 @@ const EMPTY_HOMEPAGE: HomepageData = {
     totalCount: 0,
     chapters: [],
   },
+  columns: [],
   recentTabs: [{id: 'all', label: '全部', articles: []}],
   recentBlogs: [],
 };
@@ -218,7 +226,17 @@ function splitColonTitle(raw: string): {lead: string; rest?: string} {
 export default function Home(): JSX.Element {
   const pluginData = usePluginData('ai-ready') as AiReadyGlobalData | undefined;
   const homepage = pluginData?.homepage ?? EMPTY_HOMEPAGE;
-  const {stats, column, recentTabs, recentBlogs} = homepage;
+  const {stats, column: fallbackColumn, columns, recentTabs, recentBlogs} = homepage;
+  const availableColumns =
+    columns && columns.length > 0 ? columns : [fallbackColumn];
+
+  const [activeColumnId, setActiveColumnId] = useState<string>(
+    availableColumns[0]?.id ?? 'thousand-gpu',
+  );
+  const column =
+    availableColumns.find((c) => c.id === activeColumnId) ??
+    availableColumns[0] ??
+    fallbackColumn;
 
   const [activeTabId, setActiveTabId] = useState<string>(
     recentTabs[0]?.id ?? 'all',
@@ -423,16 +441,52 @@ export default function Home(): JSX.Element {
           </div>
         </section>
 
-        {/* 2. Featured Column Spotlight (Auto-driven by thousandGpuKnowledgeGraph.json) */}
+        {/* 2. Featured Column Spotlight (Multi-column driven by knowledge graph JSONs) */}
         <section className={styles.columnSection}>
           <div className={styles.inner}>
             <div className={styles.columnSpotlight}>
-              <div className={styles.columnOverview}>
-                <div className={styles.columnOverviewHead}>
+              {availableColumns.length > 1 && (
+                <div className={styles.columnTopBar}>
                   <div className={styles.columnBadge}>
                     <span className={styles.columnBadgeDot} />
                     体系化长篇技术专栏 · 附交互式知识图谱
                   </div>
+                  <div
+                    className={styles.columnSwitcher}
+                    role="tablist"
+                    aria-label="技术专栏切换">
+                    {availableColumns.map((colItem) => {
+                      const isSelected = colItem.id === column.id;
+                      return (
+                        <button
+                          key={colItem.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={isSelected}
+                          onClick={() => setActiveColumnId(colItem.id)}
+                          className={clsx(
+                            styles.columnSwitchTab,
+                            isSelected && styles.columnSwitchTabActive,
+                          )}>
+                          <span>{colItem.navLabel}</span>
+                          <span className={styles.columnSwitchCount}>
+                            {colItem.liveCount}/{colItem.totalCount}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className={styles.columnOverview}>
+                <div className={styles.columnOverviewHead}>
+                  {availableColumns.length <= 1 && (
+                    <div className={styles.columnBadge}>
+                      <span className={styles.columnBadgeDot} />
+                      体系化长篇技术专栏 · 附交互式知识图谱
+                    </div>
+                  )}
                   <h2 className={styles.columnTitle}>
                     《{columnHeading.lead}》
                   </h2>

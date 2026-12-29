@@ -58,11 +58,37 @@ function ArticleList({items}: {items: PropSidebarItem[]}): JSX.Element {
   );
 }
 
+function EmptyPlannedNotice({className}: {className?: string}): JSX.Element {
+  return (
+    <section
+      className={clsx(
+        'disable_numbered_headings',
+        styles.wrapper,
+        className,
+      )}>
+      <div className={styles.plannedEmptyBox}>
+        <span className={styles.plannedEmptyDot} aria-hidden="true" />
+        <span>
+          本栏目收录文章正按专栏知识图谱排期连载撰写中，可先阅读上方核心脉络与规划对照表。
+        </span>
+      </div>
+    </section>
+  );
+}
+
 function DocCardListForCurrentSidebarCategory({
   className,
   layout,
 }: DocCardListProps): JSX.Element {
-  const category = useCurrentSidebarCategory();
+  let category: ReturnType<typeof useCurrentSidebarCategory> | null = null;
+  try {
+    category = useCurrentSidebarCategory();
+  } catch {
+    category = null;
+  }
+  if (!category || category.items.length === 0) {
+    return <EmptyPlannedNotice className={className} />;
+  }
   return (
     <DocCardList
       items={category.items}

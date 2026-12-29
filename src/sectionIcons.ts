@@ -1,5 +1,6 @@
 import {
   Activity,
+  Blocks,
   Bot,
   Box,
   Code,
@@ -22,6 +23,7 @@ const icons = {
   ai: Bot,
   box: Box,
   cluster: Network,
+  blueprint: Blocks,
   notes: Notebook,
   programming: Code,
   architecture: Layers,
@@ -41,6 +43,8 @@ export type SectionIconName = keyof typeof icons;
 
 const iconByPath: Record<string, SectionIconName> = {
   '/ai': 'ai',
+  '/ai/infra': 'cluster',
+  '/ai/engineering': 'blueprint',
   '/cloud-native': 'box',
   '/notes': 'notes',
   '/programming': 'programming',

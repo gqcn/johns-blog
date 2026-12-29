@@ -11,6 +11,11 @@ import useIsomorphicLayoutEffect from '@docusaurus/useIsomorphicLayoutEffect';
 import {ChevronDown} from 'lucide-react';
 import CodeBlock from '@theme-original/CodeBlock';
 import {EXPAND_CODEBLOCK_EVENT} from '@site/src/components/SearchPage/constants';
+import {
+  extractExplicitLanguage,
+  replaceLanguageClassName,
+  shouldAutoHighlightAsTree,
+} from '@site/src/utils/treeCodeBlock';
 
 import styles from './styles.module.css';
 
@@ -96,7 +101,20 @@ export default function CodeBlockWrapper(
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const collapseScrollRef = useRef(false);
+  const rawText = nodeToText(props.children);
   const lineCount = countCodeLines(props.children);
+  const explicitLanguage = extractExplicitLanguage(
+    props.language,
+    props.className,
+  );
+  const resolvedProps =
+    rawText != null && shouldAutoHighlightAsTree(explicitLanguage, rawText)
+      ? {
+          ...props,
+          language: 'tree',
+          className: replaceLanguageClassName(props.className, 'tree'),
+        }
+      : props;
   const [collapsible, setCollapsible] = useState(
     lineCount != null && lineCount > COLLAPSE_AFTER_LINES,
   );
@@ -184,7 +202,7 @@ export default function CodeBlockWrapper(
         className={styles.clip}
         data-collapsed={collapsed ? 'true' : undefined}
         style={previewStyle}>
-        <CodeBlock {...props} />
+        <CodeBlock {...resolvedProps} />
         {collapsed && <div className={styles.fade} aria-hidden="true" />}
       </div>
       {collapsible && (

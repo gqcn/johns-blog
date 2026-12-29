@@ -199,7 +199,9 @@ const config: Config = {
                 lastmod = latestSiteDate;
               } else if (
                 normalized === '/ai/infra' ||
-                normalized.startsWith('/ai/infra/')
+                normalized.startsWith('/ai/infra/') ||
+                normalized === '/ai/engineering' ||
+                normalized.startsWith('/ai/engineering/')
               ) {
                 priority = 0.8;
               } else if (dates) {
@@ -282,16 +284,16 @@ const config: Config = {
           label: 'AI技术',
         },
         {
-          type: 'custom-sectionLink',
+          type: 'custom-columnLink',
           position: 'left',
-          label: '云原生',
-          to: '/cloud-native',
-          activeBasePath: '/cloud-native',
+          columnId: 'thousand-gpu',
+          label: 'AI Infra千卡集群实战',
         },
         {
-          type: 'custom-thousandGpuColumn',
+          type: 'custom-columnLink',
           position: 'left',
-          label: '专栏：AI Infra千卡集群实战',
+          columnId: 'ai-engineering',
+          label: 'AI工程化设计与实践',
         },
         {
           type: 'custom-moreDropdown',
@@ -299,6 +301,12 @@ const config: Config = {
           position: 'left',
           className: 'navbar-more-dropdown',
           items: [
+            {
+              type: 'custom-sectionLink',
+              label: '云原生',
+              to: '/cloud-native',
+              activeBasePath: '/cloud-native',
+            },
             {
               type: 'custom-sectionLink',
               label: '日常笔记',

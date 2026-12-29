@@ -1,0 +1,332 @@
+{
+  "id": "root",
+  "title": "AI工程化设计与实践",
+  "summary": "从自然语言编程走向生产级软件长效演进的 Harness 工程架构与落地实践",
+  "children": [
+    {
+      "id": "c1",
+      "stageCode": "STAGE 01",
+      "stageShort": "体系总览",
+      "stageTag": "问题边界与组件全景",
+      "title": "一、从自然语言编程到AI工程化体系",
+      "chapterHref": "/ai/engineering/paradigm-shift",
+      "summary": "厘清为什么自然语言能极速生成MVP却难长期维护生产系统，确立Harness驾驭工程范式与六大核心组件协同模型",
+      "artifacts": [
+        "AGENTS.md",
+        "Rules / Skills",
+        "Specs / Gates"
+      ],
+      "children": [
+        {
+          "id": "a1-1",
+          "title": "01 | 自然语言编程的蜜月期与拐点：为什么AI能极速生成MVP却难长期维护生产系统",
+          "summary": "复盘自然语言加AI快速交付MVP的效率红利，深度揭示项目步入生产级规模后，因碎片化Agent记忆失效、上下文腐化、奖励偏置、缺乏运行态反馈与认知债务五大根因引发的架构腐化及“修一坏三”熵增机制。",
+          "href": "/ai/engineering/vibe-coding-mvp-vs-production-entropy",
+          "deliverable": "熵增拐点模型"
+        },
+        {
+          "id": "a1-2",
+          "title": "02 | 什么是AI工程设计：从提示词技巧走向Harness驾驭工程的核心范式与工程价值",
+          "summary": "界定AI工程设计要解决的本质工程矛盾与业务价值，阐明研发重心如何从“人手写业务代码”跃迁为“设计高信噪比上下文供给、确定性物理护栏与自动化验证闭环”。",
+          "href": "/ai/engineering/what-is-ai-engineering-and-harness-paradigm",
+          "deliverable": "Harness方法论"
+        },
+        {
+          "id": "a1-3",
+          "title": "03 | AI工程六大核心组件与协同链路：路由总纲、领域规则、行动技能、规格与门禁",
+          "summary": "厘清路由总纲（AGENTS.md）、领域规则（Rules）、行动技能（Skills）、规格记忆库（Specs）、契约代码生成（Codegen）与静态门禁（Gates）六大核心组件的定位边界、四阶段协同闭环与资产分流决策树。",
+          "href": "/ai/engineering/six-core-components-and-synergy-pipeline",
+          "deliverable": "六大组件沙盘"
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "stageCode": "STAGE 02",
+      "stageShort": "编码前基建",
+      "stageTag": "Harness底座与规格先行",
+      "title": "二、编码前的Harness底座与规格驱动开发",
+      "chapterHref": "/ai/engineering/harness-and-sdd",
+      "summary": "在写第一行业务代码前先筑牢标准目录拓扑与四级读写权限、语义化指令集与本地仿真沙盒，以及防失忆防膨胀的规格驱动开发流程",
+      "artifacts": [
+        "Monorepo拓扑",
+        "Makefile",
+        "hack/deploy/",
+        "openspec/"
+      ],
+      "children": [
+        {
+          "id": "s2-1",
+          "title": "2.1 编码前的Harness工程基础设施搭建",
+          "moduleHref": "/ai/engineering/harness-and-sdd/day0-harness-infrastructure",
+          "summary": "落地全栈单仓目录拓扑与四级读写边界，封装语义化Make工具链与隔离卫生，并搭建一键本地仿真沙盒",
+          "children": [
+            {
+              "id": "a2-1-1",
+              "title": "04 | 生产级AI工程标准目录拓扑与四级读写权限边界：五大功能域、代码分层与防越界红线",
+              "summary": "以企业级全栈单仓工程为样本，逐层拆解五大功能域目录布局、.agents/与openspec/目录分工、apps/三明治代码分层、hack/底座分区及L1-L4四级读写权限与运行态隔离边界。",
+              "href": "/ai/engineering/production-ai-engineering-directory-topology",
+              "deliverable": "目录拓扑与权限红线"
+            },
+            {
+              "id": "a2-1-2",
+              "title": "05 | 编码前的Day-0工具链与工作区卫生：语义化Make指令集、配置模板与运行态隔离",
+              "summary": "实战拆分编写模块化Makefile目标集与仓库级CLI工具以屏蔽复杂底层参数，落地包最小导出面约束，并打通config.template.yaml引导与temp/防误提交双保险脚本。",
+              "deliverable": "Day-0工具链基建"
+            },
+            {
+              "id": "a2-1-3",
+              "title": "06 | 构建AI可自主闭环的本地仿真沙盒：容器化依赖模拟、集群仿真与幂等数据底座",
+              "summary": "解决外部环境缺失导致AI“盲写代码无法自证”的核心痛点，实战基于 Docker Compose、kind 与轻量 Mock 服务在本地一键拉起数据库、身份目录、监控与容器调度的完整验证沙盒。",
+              "deliverable": "本地仿真沙盒"
+            }
+          ]
+        },
+        {
+          "id": "s2-2",
+          "title": "2.2 规格驱动开发（SDD）与工程长期记忆演进",
+          "moduleHref": "/ai/engineering/harness-and-sdd/spec-driven-development",
+          "summary": "用探索、提案、设计与增量规格归档及定期高价值压缩机制替代即兴对话，构建跨百次迭代不失忆不膨胀的架构记忆",
+          "children": [
+            {
+              "id": "a2-2-1",
+              "title": "07 | 告别一句话需求直接写代码：基于OpenSpec的探索、提案、设计与原子任务拆解",
+              "summary": "对比即兴自然语言编码与规格驱动开发（SDD）的工程选型，落地 Explore -> Propose -> Design -> Tasks 编码前工作流，在写代码前显式锁定模块边界、性能容量与异常降级策略。",
+              "deliverable": "SDD编码前流程"
+            },
+            {
+              "id": "a2-2-2",
+              "title": "08 | 软件长期演进防失忆机制：全局基线规格库、迭代归档与定期高价值压缩治理",
+              "summary": "针对多轮迭代后上下文失忆与文档膨胀并存的难题，设计活跃增量规格归档合流回全局specs/基线的双层记忆架构，并落地应对长期膨胀的定期高价值压缩（Spec Compaction）治理机制。",
+              "deliverable": "规格基线与压缩治理"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c3",
+      "stageCode": "STAGE 03",
+      "stageShort": "规范与门禁",
+      "stageTag": "渐进式规范与静态工具",
+      "title": "三、渐进式AI规范体系与静态工具协同治理",
+      "chapterHref": "/ai/engineering/rules-and-static-gates",
+      "summary": "划清概率性Rules与确定性静态工具的选型边界，落地空间按需披露与时间持续进化的渐进式规范体系",
+      "artifacts": [
+        ".agents/rules/",
+        ".golangci.yml",
+        "hack/scripts/"
+      ],
+      "children": [
+        {
+          "id": "s3-1",
+          "title": "3.1 AI规范（Rules）与静态工具的决策边界",
+          "moduleHref": "/ai/engineering/rules-and-static-gates/rules-vs-static-tools",
+          "summary": "明确哪些约束必须交给静态工具刚性阻断，哪些架构与语义判断交给领域Rules",
+          "children": [
+            {
+              "id": "a3-1-1",
+              "title": "09 | 概率性规范与确定性门禁如何选型：Rules与静态分析工具的职责划分矩阵",
+              "summary": "剖析大模型指令遵循的概率性特征与静态工具100%确定性阻断的本质差异，建立“语义权衡、架构意图与业务契约入 Rules；格式语法、复杂度、资源泄漏与机械约束入静态工具”的选型矩阵。",
+              "deliverable": "规范选型矩阵"
+            },
+            {
+              "id": "a3-1-2",
+              "title": "10 | 面向AI调优静态门禁与自愈报错设计：Linter噪声分诊与可执行修复提示注入",
+              "summary": "实战后端 golangci-lint 与前端类型门禁的噪声分诊调优，并以“迭代 SQL 单文件与序号顺延检查脚本”为例，讲解如何在静态报错文本中直接注入修复指令引导 Agent 自主纠偏。",
+              "deliverable": "自愈型静态门禁"
+            }
+          ]
+        },
+        {
+          "id": "s3-2",
+          "title": "3.2 渐进式规范（Progressive Disclosure）架构与演进",
+          "moduleHref": "/ai/engineering/rules-and-static-gates/progressive-rules-architecture",
+          "summary": "从空间上下文分级路由与时间维度缺陷下沉两个切面，打造高遵循率、可持续生长的规范底座",
+          "children": [
+            {
+              "id": "a3-2-1",
+              "title": "11 | 空间维度的渐进式规范：顶层轻量路由表、领域唯一事实源与按需触发门禁",
+              "summary": "破解“万字 AGENTS.md 撑爆上下文且模型遵循率骤降”的悖论，落地“顶层触发场景路由表 + 分领域唯一事实源（SSOT）规则库 + 每次强制现读与无影响显式记录”的高信噪比架构。",
+              "deliverable": "三级渐进披露"
+            },
+            {
+              "id": "a3-2-2",
+              "title": "12 | 时间维度的渐进式规范生长：从反过度设计基线到缺陷复盘驱动的规则下沉闭环",
+              "summary": "引入简约优先与手术刀式修改原则遏制AI过度抽象与无关重构，阐述工程规范如何从极简核心骨架出发，随每次缺陷复盘将经验沉淀为领域规则并逐步硬化为确定性校验脚本。",
+              "deliverable": "规范演进飞轮"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c4",
+      "stageCode": "STAGE 04",
+      "stageShort": "生成与技能",
+      "stageTag": "双契约生成与工程Skill",
+      "title": "四、契约先行、静态代码生成与行动技能封装",
+      "chapterHref": "/ai/engineering/codegen-and-skills",
+      "summary": "重构AI时代的Codegen核心价值，用双契约生成、脚本化Skills与领域红线编码锁定软件架构质量",
+      "artifacts": [
+        "manifest/sql/",
+        "api/*/v1/",
+        ".agents/skills/"
+      ],
+      "children": [
+        {
+          "id": "s4-1",
+          "title": "4.1 AI时代的静态代码生成（Codegen）新定位",
+          "moduleHref": "/ai/engineering/codegen-and-skills/deterministic-codegen-in-ai-era",
+          "summary": "解答AI会写代码为何更依赖Codegen，确立源契约、只读生成层与业务逻辑层的黄金边界",
+          "children": [
+            {
+              "id": "a4-1-1",
+              "title": "13 | AI会写代码为何更需要静态代码生成：零幻觉契约映射、Token压缩与只读禁区",
+              "summary": "深入对比AI手写机械样板代码与确定性Codegen在类型一致性、Token开销与出错表面积上的巨大差异，确立“AI维护高密度源契约 -> 工具派生只读映射层 -> AI聚焦核心业务层”的架构铁律。",
+              "deliverable": "三层生成边界"
+            },
+            {
+              "id": "a4-1-2",
+              "title": "14 | 数据与接口双契约驱动生成实战：幂等SQL演进、数据层生成与OpenAPI骨架",
+              "summary": "落地以主干分支为客观基线的幂等 SQL 演进与 DAO/DO/Entity 自动生成（彻底根除裸Map操作与软删除误用），以及基于富标签 DTO 自动派生控制器骨架、权限元数据与标准接口文档。",
+              "deliverable": "双契约生成管线"
+            }
+          ]
+        },
+        {
+          "id": "s4-2",
+          "title": "4.2 可复用工程技能（Skills）与领域约束编码",
+          "moduleHref": "/ai/engineering/codegen-and-skills/engineering-skills-and-domain-constraints",
+          "summary": "将复杂多步作业封装为脚本化Skill，并将项目特有的性能、缓存与横向联动红线编码入工程护栏",
+          "children": [
+            {
+              "id": "a4-2-1",
+              "title": "15 | 从提示词片段到确定性工程Skill：标准作业编排、内置脚本封装与反模式设计",
+              "summary": "厘清 Rules 与 Skills 的职责边界，实战把易出错的多步工程动作（如带指数退避与结构化错误码的异步任务轮询、语义化版本计算）封装为带确定性脚本的 Skill，并配套高频反模式速查表。",
+              "deliverable": "脚本化Skill范式"
+            },
+            {
+              "id": "a4-2-2",
+              "title": "16 | 领域特异约束的工程化编码：性能边界、有界缓存、模块降级与横向联动门禁",
+              "summary": "探讨如何将企业特有的业务与非功能性红线可靠输入给AI：实战列表防N+1批量装配契约、进程内有界LRU与过期上限治理、模块动态启停前端隐藏降级，以及跨模块能力变更的横向联动核查门禁。",
+              "deliverable": "领域红线编码"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c5",
+      "stageCode": "STAGE 05",
+      "stageShort": "验证与审查",
+      "stageTag": "自动化测试与代码审查",
+      "title": "五、多维自动化验证与人机协同代码审查",
+      "chapterHref": "/ai/engineering/verification-and-review",
+      "summary": "构建从真实编译、自包含单测、多模态截图E2E到双层AI审查与精准人工介入的纵深质量防线",
+      "artifacts": [
+        "hack/tests/",
+        "auto-reviewer",
+        "pr-review"
+      ],
+      "children": [
+        {
+          "id": "s5-1",
+          "title": "5.1 自动化测试防线与多模态视觉验收",
+          "moduleHref": "/ai/engineering/verification-and-review/automated-testing-and-multimodal-e2e",
+          "summary": "要求AI用真实构建与测试自证正确性，并引入基准视口截图与多模态视觉巡检消灭UI盲区",
+          "children": [
+            {
+              "id": "a5-1-1",
+              "title": "17 | 让AI自己证明代码正确：真实编译门禁、自包含单元测试与缺陷复现回归机制",
+              "summary": "建立拒绝“仅凭静态文本推断可运行”的编译硬门禁，落地零全局状态污染、顺序无关的自包含单元测试规范，以及缺陷修复“先报告根因假设、再写复现用例、最后改代码”的闭环铁律。",
+              "deliverable": "测试自证门禁"
+            },
+            {
+              "id": "a5-1-2",
+              "title": "18 | 跨越文本断言盲区的端到端验证：Playwright场景编排与多模态截图视觉审查",
+              "summary": "剖析纯DOM文本断言无法发现布局挤压、按钮折行与异常弹窗遗漏的局限，实战标准化编号管理的 Playwright 套件，并结合 1920×1080 基准视口关键节点截图与多模态视觉审查闭环。",
+              "deliverable": "多模态E2E巡检"
+            }
+          ]
+        },
+        {
+          "id": "s5-2",
+          "title": "5.2 双层AI自动审查与精准人工Review协同",
+          "moduleHref": "/ai/engineering/verification-and-review/ai-and-human-code-review",
+          "summary": "重构人工Code Review的职责重心，落地本地自审门禁、远端隔离防投毒审查与维护者升级路由",
+          "children": [
+            {
+              "id": "a5-2-1",
+              "title": "19 | 人工Code Review依然必要吗：从语法纠错转向架构意图把关的人机职责重构",
+              "summary": "直面海量AI代码带来的人类审查疲劳与橡皮图章风险，构建“静态工具拦截机械错误 -> AI审查器核验领域规范与契约 -> 人类专家聚焦架构演进与高风险业务决策”的三级漏斗审查模型。",
+              "deliverable": "三级审查漏斗"
+            },
+            {
+              "id": "a5-2-2",
+              "title": "20 | 双层AI审查器与人工升级实战：完成前本地自审、PR隔离防投毒与维护者路由",
+              "summary": "落地开发结束强制阻断的本地 auto-reviewer，以及远端合并请求审查的安全架构：从目标基线分支加载可信规则防篡改、禁跑不可信代码、隐藏标记幂等跳过，并在高风险变更时按Git历史自动路由维护者介入。",
+              "deliverable": "双层AI审查器"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c6",
+      "stageCode": "STAGE 06",
+      "stageShort": "持续交付",
+      "stageTag": "分支治理与CI/CD部署",
+      "title": "六、AI工程持续交付与全链路闭环实战",
+      "chapterHref": "/ai/engineering/continuous-delivery-lifecycle",
+      "summary": "贯通端到端功能迭代、代码仓分支与合并请求治理、持续集成质量门禁及分级环境审批部署（以GitHub演示，通用适配GitLab等平台）",
+      "artifacts": [
+        ".githooks/",
+        "CI/CD Pipelines",
+        "Environment Gates"
+      ],
+      "children": [
+        {
+          "id": "s6-1",
+          "title": "6.1 端到端迭代研发与代码仓协作闭环",
+          "moduleHref": "/ai/engineering/continuous-delivery-lifecycle/end-to-end-iteration-and-repo-workflow",
+          "summary": "通过一个完整业务需求串联全流程八大步骤，并落地零污染的代码仓分支与合并请求自动化",
+          "children": [
+            {
+              "id": "a6-1-1",
+              "title": "21 | 完整功能迭代全流程沙盘推演：从规格提案、契约生成、受控编码到本地自审",
+              "summary": "通过一个完整企业级业务需求迭代，手把手走通从 OpenSpec 探索立项、SQL与API双契约代码生成、受控业务实现、多模态E2E验收直到本地自动审查绿灯放行的完整工序。",
+              "deliverable": "全流程实战沙盘"
+            },
+            {
+              "id": "a6-1-2",
+              "title": "22 | 代码仓分支治理与合并请求自动化：排除清单过滤、基线对齐与结构化提单",
+              "summary": "结合代码托管平台分支保护与本地 .githooks 拦截，以 GitHub 为例（同样适用于 GitLab 等平台）落地标准化合并请求创建技能：自动剥离临时与敏感配置路径、安全变基对齐主干并生成含验证证据的结构化提单。",
+              "deliverable": "标准化提单管线"
+            }
+          ]
+        },
+        {
+          "id": "s6-2",
+          "title": "6.2 持续集成质量门禁与分级自动化部署",
+          "moduleHref": "/ai/engineering/continuous-delivery-lifecycle/ci-quality-gates-and-staged-cd",
+          "summary": "打造面向AI高吞吐提交的持续集成质量守卫，以及带环境审批保护的语义化发版与分级CD流水线",
+          "children": [
+            {
+              "id": "a6-2-1",
+              "title": "23 | 面向AI协作的持续集成质量门禁：增量校验、编译测试流水线与审查准入联动",
+              "summary": "设计本地与云端同源的持续集成门禁体系（以 GitHub Actions 为实操演示，可平滑映射至 GitLab CI 等平台），串联迭代 SQL 单文件与顺延守卫、前后端编译与静态分析、自动化测试套件及审查标签准入。",
+              "deliverable": "CI质量门禁流水线"
+            },
+            {
+              "id": "a6-2-2",
+              "title": "24 | 自动化版本发布与分级环境部署：语义化发版、环境审批保护与安全触发机制",
+              "summary": "落地主干合入后的规格归档、隔离工作树语义化版本递增与自动化 Release 发布，结合环境审批保护规则与带二次确认锁的脚本化部署技能，实现测试环境自动交付与预发/生产二次确认安全部署。",
+              "deliverable": "分级CD与发版闭环"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

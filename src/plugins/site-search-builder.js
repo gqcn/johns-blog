@@ -436,11 +436,11 @@ function extractSearchSections(rawBody, stripNowrapWrappersInLine) {
   return sections;
 }
 
-function resolveColumnTone(pathLabels, isThousandGpu, isBlog) {
+function resolveColumnTone(pathLabels, isDedicatedColumn, isBlog) {
   if (isBlog) {
     return 'blog';
   }
-  if (isThousandGpu) {
+  if (isDedicatedColumn) {
     return 'cluster';
   }
   if (pathLabels[0] === 'AI技术') {
@@ -509,9 +509,12 @@ function buildColumnsAndTree({
       if (!flatById.has(id)) {
         const subPath = pathLabels.slice(0, i + 1);
         const geo = geoByCatId.get(id);
-        const isThousandGpu =
-          Boolean(geo?.isThousandGpu) ||
-          subPath.some((seg) => seg.includes('千卡集群实战'));
+        const isDedicatedColumn =
+          Boolean(geo?.isDedicatedColumn || geo?.isThousandGpu) ||
+          subPath.some(
+            (seg) =>
+              seg.includes('千卡集群实战') || seg.includes('AI工程化设计与实践'),
+          );
 
         let title = label;
         let shortLabel = label;
@@ -540,7 +543,7 @@ function buildColumnsAndTree({
           path: subPath,
           href,
           docCount: 0,
-          tone: resolveColumnTone(subPath, isThousandGpu, isBlog),
+          tone: resolveColumnTone(subPath, isDedicatedColumn, isBlog),
           sortKey: isBlog
             ? '9999-博客'
             : rawSegments.slice(0, i + 1).join('/') || id,
@@ -580,6 +583,7 @@ function buildFeaturedColumns(columns) {
   const byId = new Map(columns.map((c) => [c.id, c]));
   const preferredIds = [
     'AI技术/技术专栏/AI Infra千卡集群实战',
+    'AI技术/技术专栏/AI工程化设计与实践',
     'AI技术/应用开发',
     'AI技术/基础架构',
     'AI技术/训练微调',

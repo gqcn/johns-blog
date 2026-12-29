@@ -8,7 +8,7 @@ import {
 } from '@docusaurus/plugin-content-docs/client';
 import DocSidebarItems from '@theme/DocSidebarItems';
 import type {Props} from '@theme/DocSidebar/Mobile';
-import {thousandGpuSidebarId} from '@site/src/thousandGpuColumn';
+import {isColumnSidebarId} from '@site/src/columns';
 import styles from '../../ColumnSidebar/styles.module.css';
 
 type SidebarItem = {
@@ -22,7 +22,7 @@ function DocSidebarMobileSecondaryMenu({
   sidebarName,
 }: Props & {sidebarName?: string}): JSX.Element {
   const mobileSidebar = useNavbarMobileSidebar();
-  const isColumn = sidebarName === thousandGpuSidebarId;
+  const isColumn = isColumnSidebarId(sidebarName);
   const list = (
     <DocsSidebarProvider name={sidebarName} items={sidebar}>
       <ul className={clsx(ThemeClassNames.docs.docSidebarMenu, 'menu__list')}>

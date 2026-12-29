@@ -133,6 +133,7 @@ function main() {
     'feed.xml',
     'feed.json',
     'api/knowledge-graph/thousand-gpu-cluster.json',
+    'api/knowledge-graph/ai-engineering.json',
     'robots.txt',
     'sitemap.xml',
   ];
@@ -154,14 +155,20 @@ function main() {
       'utf8',
     ),
   );
+  const aiEngKgJson = JSON.parse(
+    fs.readFileSync(
+      path.join(BUILD_DIR, 'api/knowledge-graph/ai-engineering.json'),
+      'utf8',
+    ),
+  );
   const robotsTxt = fs.readFileSync(path.join(BUILD_DIR, 'robots.txt'), 'utf8');
   const sitemapXml = fs.readFileSync(path.join(BUILD_DIR, 'sitemap.xml'), 'utf8');
 
   // 2. Contract checks on search-index.json, feed, knowledge graph
   assert(searchIndex.schemaVersion === '1.0', 'search-index.json missing schemaVersion "1.0"');
   assert(
-    Array.isArray(searchIndex.site?.topicBundles) && searchIndex.site.topicBundles.length === 8,
-    `Expected 8 topic bundles, got ${searchIndex.site?.topicBundles?.length}`,
+    Array.isArray(searchIndex.site?.topicBundles) && searchIndex.site.topicBundles.length === 9,
+    `Expected 9 topic bundles, got ${searchIndex.site?.topicBundles?.length}`,
   );
   assert(
     Array.isArray(searchIndex.documents) && searchIndex.documents.length >= 300,
@@ -178,6 +185,13 @@ function main() {
   assert(
     kgJson.schemaVersion === '1.0' && kgJson.stats?.publishedArticles > 0 && kgJson.graph?.children?.length > 0,
     'thousand-gpu-cluster.json knowledge graph payload is incomplete',
+  );
+  assert(
+    aiEngKgJson.schemaVersion === '1.0' &&
+      typeof aiEngKgJson.stats?.publishedArticles === 'number' &&
+      aiEngKgJson.stats?.totalArticles > 0 &&
+      aiEngKgJson.graph?.children?.length > 0,
+    'ai-engineering.json knowledge graph payload is incomplete',
   );
 
   // Verify all 8 topic bundles exist
@@ -321,7 +335,7 @@ function main() {
       if (/^\s*import\s+.+from\s+['"](?:@theme\/|@site\/)/.test(line)) {
         fail(`Unstripped MDX import in ${doc.slug}.md:${lineNo}`);
       }
-      if (/<DocCardList\b|<MindMap\b/.test(line)) {
+      if (/<DocCardList\b|<MindMap\b|<EngineeringBlueprint\b/.test(line)) {
         fail(`Unexpanded MDX component in ${doc.slug}.md:${lineNo}`);
       }
       const lineOutsideInlineCode = line.replace(/(`+)(?!`)[^\n]*?\1/g, '');

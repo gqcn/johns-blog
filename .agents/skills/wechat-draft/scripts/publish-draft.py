@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Upsert a WeChat MP draft from a skill preview directory.
+"""Upsert a single- or multi-article WeChat MP draft from skill preview directories.
 
 Uses the already-logged-in Chrome session for mp.weixin.qq.com.
-Declares the article as original, turns on 赞赏, and sets 创作来源 to
-个人观点，仅供参考. Puts the article in an existing 合集 when the source
+Declares every article as original, turns on 赞赏, and sets 创作来源 to
+个人观点，仅供参考. Puts each article in an existing 合集 when the source
 path matches. Does not publish / mass-send.
 """
 from __future__ import annotations
@@ -63,10 +63,12 @@ TITLE_MAX = 64
 DIGEST_MAX = 120
 AUTHOR_MAX = 16
 APPMSG_TYPE = 77
+MAX_MULTI_ARTICLES = 8
 # Editor claim_source_list: 4 is 「个人观点，仅供参考」.
 CLAIM_SOURCE_PERSONAL = 4
 # Longer prefixes first. Titles must already exist on the account.
 ALBUM_BY_PREFIX = (
+    ("docs/docs/1000-AI技术/100-技术专栏/100-AI Infra千卡集群实战/", "AI Infra千卡集群实战"),
     ("docs/docs/1000-AI技术/200-应用开发/200-开发工具与插件/", "AI技术-开发工具"),
     ("docs/docs/1000-AI技术/200-应用开发/", "AI技术-应用开发"),
     ("docs/docs/1000-AI技术/600-训练微调/", "AI技术-训练微调"),
@@ -239,9 +241,14 @@ def crop_cover(sess, token, fileid: str, cdn: str) -> tuple[str, str]:
 
 def _normalize_draft(item: dict) -> dict:
     app_id = item.get("app_id") or item.get("appmsgid") or item.get("appMsgId")
+    multi = item.get("multi_item") or []
+    multi_titles = [
+        (m.get("title") or "").strip() for m in multi if isinstance(m, dict) and m.get("title")
+    ]
     return {
         "appmsgid": app_id,
-        "title": (item.get("title") or "").strip(),
+        "title": (item.get("title") or (multi_titles[0] if multi_titles else "")).strip(),
+        "multi_titles": multi_titles,
         "data_seq": item.get("data_seq") or 0,
         "copyright_type": item.get("copyright_type"),
     }
@@ -366,7 +373,9 @@ def list_albums(sess, token) -> list[dict]:
     return items
 
 
-def resolve_album(sess, token, source_markdown: str) -> dict | None:
+def resolve_album(
+    sess, token, source_markdown: str, albums: list[dict] | None = None
+) -> dict | None:
     """Return the account album for this article, or None when no rule matches.
 
     A matched title that is missing from the account is an error. Omitting the
@@ -376,7 +385,8 @@ def resolve_album(sess, token, source_markdown: str) -> dict | None:
     title = album_title_for_source(source_markdown)
     if not title:
         return None
-    for album in list_albums(sess, token):
+    pool = albums if albums is not None else list_albums(sess, token)
+    for album in pool:
         if (album.get("title") or "").strip() == title and album.get("id"):
             return album
     raise RuntimeError(f"合集「{title}」不在公众号里，请先在后台建好同名合集")
@@ -424,88 +434,94 @@ def save_draft(
     *,
     app_msg_id: str | None,
     data_seq: str | int,
-    title: str,
-    author: str,
-    digest: str,
-    content: str,
-    fileid: str,
-    cdn: str,
-    cdn_235: str,
-    cdn_11: str,
-    source_url: str,
-    article_type: int,
-    writer_id: str,
-    album: dict | None,
+    articles: list[dict],
 ) -> dict:
-    if fileid:
-        boxes = crop_boxes(fileid)
-        crop_payload = json.dumps({"crop_list": boxes, "crop_list_percent": boxes}, ensure_ascii=False)
-    else:
-        crop_payload = ""
+    if not articles:
+        raise ValueError("articles must not be empty")
+    if len(articles) > MAX_MULTI_ARTICLES:
+        raise ValueError(f"WeChat MP supports at most {MAX_MULTI_ARTICLES} articles per draft")
     updating = bool(app_msg_id)
-    data = {
+    data: dict[str, object] = {
         "token": token,
         "lang": "zh_CN",
         "f": "json",
         "ajax": 1,
         "random": random.random(),
         "AppMsgId": app_msg_id or "",
-        "count": 1,
+        "count": len(articles),
+        "articlenum": len(articles),
         "data_seq": data_seq or 0,
         "operate_from": "Chrome",
         "isnew": 0 if updating else 1,
-        "title0": title,
-        "digest0": digest,
-        "author0": author,
-        "content0": content,
-        "fileid0": fileid,
-        "cdn_url0": cdn,
-        "cdn_url_1_10": cdn_11,
-        "cdn_url_235_10": cdn_235,
-        "cdn_1_1_url0": cdn_11,
-        "cdn_235_1_url0": cdn_235,
-        "crop_list0": crop_payload,
-        "music_id0": "",
-        "video_id0": "",
-        "show_cover_pic0": 0,
-        "copyright_type0": 1,
-        "is_original0": 1,
-        "need_open_comment0": 1,
-        "only_fans_can_comment0": 0,
-        "sourceurl0": source_url,
-        "fee0": 0,
-        "is_cartoon_copyright0": 0,
-        "can_reward0": 1,
-        "writerid0": writer_id,
-        "pay_gifts_count0": 0,
-        "auto_elect_comment0": 0,
-        "auto_elect_reply0": 0,
-        "insert_ad_mode0": 0,
-        "categories_list0[]": 0,
-        "applyori0": 1,
-        "source_item0": 0,
-        "reprint_permission_flag0": 0,
-        "free_content0": "",
-        "platform0": "",
-        "reprint_confirm0": 1,
-        "original_article_type0": article_type,
-        "ori_white_list0": "",
-        "video_desc0": "",
-        "multi_item_list0": "",
-        "guide_words0": "",
-        "is_share_copyright0": 0,
-        "share_copyright_url0": "",
-        "claim_source_type0": CLAIM_SOURCE_PERSONAL,
-        "is_user_no_claim_source0": 0,
     }
-    if album:
-        data["appmsg_album_info0"] = album_form_value(album)
+    for idx, item in enumerate(articles):
+        s = str(idx)
+        fileid = item["fileid"]
+        if fileid:
+            boxes = crop_boxes(fileid)
+            crop_payload = json.dumps(
+                {"crop_list": boxes, "crop_list_percent": boxes}, ensure_ascii=False
+            )
+        else:
+            crop_payload = ""
+        # Headline (idx == 0) displays 2.35:1; sub-articles (idx >= 1) display 1:1 in push cards.
+        primary_cdn = item["cdn"] if idx == 0 else (item["cdn_11"] or item["cdn"])
+        data.update(
+            {
+                f"title{s}": item["title"],
+                f"digest{s}": item["digest"],
+                f"author{s}": item["author"],
+                f"content{s}": item["content"],
+                f"fileid{s}": fileid,
+                f"cdn_url{s}": primary_cdn,
+                f"cdn_url_back{s}": item["cdn"],
+                f"cdn_url_1_1{s}": item["cdn_11"],
+                f"cdn_url_235_1{s}": item["cdn_235"],
+                f"cdn_1_1_url{s}": item["cdn_11"],
+                f"cdn_235_1_url{s}": item["cdn_235"],
+                f"crop_list{s}": crop_payload,
+                f"music_id{s}": "",
+                f"video_id{s}": "",
+                f"show_cover_pic{s}": 0,
+                f"copyright_type{s}": 1,
+                f"is_original{s}": 1,
+                f"need_open_comment{s}": 1,
+                f"only_fans_can_comment{s}": 0,
+                f"sourceurl{s}": item["source_url"],
+                f"fee{s}": 0,
+                f"is_cartoon_copyright{s}": 0,
+                f"can_reward{s}": 1,
+                f"writerid{s}": item["writer_id"],
+                f"pay_gifts_count{s}": 0,
+                f"auto_elect_comment{s}": 0,
+                f"auto_elect_reply{s}": 0,
+                f"insert_ad_mode{s}": 0,
+                f"categories_list{s}[]": 0,
+                f"applyori{s}": 1,
+                f"source_item{s}": 0,
+                f"reprint_permission_flag{s}": 0,
+                f"free_content{s}": "",
+                f"platform{s}": "",
+                f"reprint_confirm{s}": 1,
+                f"original_article_type{s}": item["article_type"],
+                f"ori_white_list{s}": "",
+                f"video_desc{s}": "",
+                f"multi_item_list{s}": "",
+                f"guide_words{s}": "",
+                f"is_share_copyright{s}": 0,
+                f"share_copyright_url{s}": "",
+                f"claim_source_type{s}": CLAIM_SOURCE_PERSONAL,
+                f"is_user_no_claim_source{s}": 0,
+            }
+        )
+        if item["album"]:
+            data[f"appmsg_album_info{s}"] = album_form_value(item["album"])
     sub = "update" if updating else "create"
     url = (
         "https://mp.weixin.qq.com/cgi-bin/operate_appmsg"
         f"?t=ajax-response&sub={sub}&type={APPMSG_TYPE}&token={token}&lang=zh_CN"
     )
-    r = sess.post(url, data=data, timeout=120)
+    r = sess.post(url, data=data, timeout=180)
     r.raise_for_status()
     return r.json()
 
@@ -579,11 +595,16 @@ def cmd_list(sess, token) -> None:
     print(f"DRAFTS {len(drafts)}")
     for item in drafts:
         item_id = item.get("app_id") or item.get("appmsgid") or item.get("appMsgId")
-        title = (item.get("title") or "").replace("\n", " ")
-        print(f"{item_id}\t{title}")
+        multi_titles = item.get("multi_titles") or []
+        if len(multi_titles) > 1:
+            joined = " | ".join(t.replace("\n", " ") for t in multi_titles)
+            print(f"{item_id}\t[{len(multi_titles)}篇] {joined}")
+        else:
+            title = (item.get("title") or "").replace("\n", " ")
+            print(f"{item_id}\t{title}")
 
 
-def publish(preview: Path, *, cover: Path | None, no_cover: bool, dry_run: bool) -> None:
+def _load_preview(preview: Path, *, cover: Path | None, no_cover: bool) -> dict:
     meta_path = preview / "meta.json"
     html_path = preview / "wechat-body.html"
     img_dir = preview / "images"
@@ -603,33 +624,40 @@ def publish(preview: Path, *, cover: Path | None, no_cover: bool, dry_run: bool)
             cover_path = candidate
     if not no_cover and (cover_path is None or not cover_path.exists()):
         raise RuntimeError(
-            "cover image missing: pass --cover or place images/cover-235.jpg in the preview dir"
+            f"cover image missing in {preview}: pass --cover or place images/cover-235.jpg in the preview dir"
         )
     if cover_path is not None and cover_path.resolve() != (img_dir / "cover-235.jpg").resolve():
         compose_cover(cover_path, img_dir / "cover-235.jpg")
         cover_path = img_dir / "cover-235.jpg"
 
-    sess, token, ticket, slave_user = session_with_token()
-    print("logged in as", slave_user, "token", token)
+    return {
+        "preview": preview,
+        "meta_path": meta_path,
+        "img_dir": img_dir,
+        "meta": meta,
+        "html": html,
+        "title": title,
+        "digest": digest,
+        "author": author,
+        "source_url": source_url,
+        "source_md": source_md,
+        "article_type": article_type,
+        "cover_path": cover_path,
+    }
 
-    existing, data_seq = find_existing(
-        sess, token, title, (meta.get("draft") or {}).get("appMsgId")
-    )
-    print("existing draft", existing or "(none)", "data_seq", data_seq)
-    album = resolve_album(sess, token, source_md)
-    writer_id = reward_writer_id(sess, token)
-    print("reward 1 writer", writer_id)
-    print("claim_source", CLAIM_SOURCE_PERSONAL, "个人观点，仅供参考")
-    if album:
-        print("album", album.get("title"), album.get("id"))
-    else:
-        print("album (none)")
-    if dry_run:
-        print("DRY_RUN title", title)
-        print("DRY_RUN cover", cover_path or "(none)")
-        print("DRY_RUN original", 1, "article_type", article_type)
-        return
 
+def _upload_article_assets(
+    sess,
+    token: str,
+    ticket: str,
+    slave_user: str,
+    entry: dict,
+    *,
+    prefix: str = "",
+) -> dict:
+    img_dir: Path = entry["img_dir"]
+    html: str = entry["html"]
+    cover_path: Path | None = entry["cover_path"]
     if cover_path is not None:
         cover_id, cover_cdn = upload_image(sess, token, ticket, slave_user, cover_path, scene=1)
         cdn_235, cdn_11 = crop_cover(sess, token, cover_id, cover_cdn)
@@ -638,11 +666,11 @@ def publish(preview: Path, *, cover: Path | None, no_cover: bool, dry_run: bool)
         # frame letterboxes. Upload the local center square when that happens.
         if square.exists() and (cdn_11 == cover_cdn or cdn_11 == cdn_235):
             _square_id, cdn_11 = upload_image(sess, token, ticket, slave_user, square, scene=1)
-            print("cover-11", _square_id)
-        print("cover", cover_id)
+            print(f"{prefix}cover-11", _square_id)
+        print(f"{prefix}cover", cover_id)
     else:
         cover_id, cover_cdn, cdn_235, cdn_11 = "", "", "", ""
-        print("cover (none)")
+        print(f"{prefix}cover (none)")
 
     names = sorted(
         p.name
@@ -659,31 +687,93 @@ def publish(preview: Path, *, cover: Path | None, no_cover: bool, dry_run: bool)
     for i, name in enumerate(names, 1):
         _fid, cdn = upload_image(sess, token, ticket, slave_user, img_dir / name, scene=8)
         mapping[name] = cdn
-        print(f"img {i}/{len(names)} {name}")
+        print(f"{prefix}img {i}/{len(names)} {name}")
         time.sleep(0.15)
     html = replace_local_images(html, mapping)
     missing = re.findall(r'src="images/[^"]+"', html)
     if missing:
-        raise RuntimeError(f"unreplaced images: {missing}")
+        raise RuntimeError(f"unreplaced images in {entry['preview'].name}: {missing}")
+    print(f"{prefix}content bytes", len(html.encode("utf-8")))
+    return {
+        "title": entry["title"],
+        "author": entry["author"],
+        "digest": entry["digest"],
+        "content": html,
+        "fileid": cover_id,
+        "cdn": cover_cdn,
+        "cdn_235": cdn_235,
+        "cdn_11": cdn_11,
+        "source_url": entry["source_url"],
+        "article_type": entry["article_type"],
+        "writer_id": entry["writer_id"],
+        "album": entry["album"],
+    }
 
-    print("content bytes", len(html.encode("utf-8")))
+
+def publish(
+    previews: list[Path], *, cover: Path | None, no_cover: bool, dry_run: bool
+) -> None:
+    if not previews:
+        raise RuntimeError("at least one preview directory is required")
+    if len(previews) > MAX_MULTI_ARTICLES:
+        raise RuntimeError(
+            f"WeChat MP supports at most {MAX_MULTI_ARTICLES} articles in one draft (got {len(previews)})"
+        )
+    if len(previews) > 1 and cover is not None:
+        raise RuntimeError("--cover can only be used with a single article")
+
+    entries = [
+        _load_preview(p, cover=(cover if len(previews) == 1 else None), no_cover=no_cover)
+        for p in previews
+    ]
+
+    sess, token, ticket, slave_user = session_with_token()
+    print("logged in as", slave_user, "token", token)
+
+    head = entries[0]
+    existing, data_seq = find_existing(
+        sess, token, head["title"], (head["meta"].get("draft") or {}).get("appMsgId")
+    )
+    print("existing draft", existing or "(none)", "data_seq", data_seq, "count", len(entries))
+
+    writer_id = reward_writer_id(sess, token)
+    print("reward 1 writer", writer_id)
+    print("claim_source", CLAIM_SOURCE_PERSONAL, "个人观点，仅供参考")
+
+    albums_cache: list[dict] | None = None
+    for idx, entry in enumerate(entries):
+        entry["writer_id"] = writer_id
+        if album_title_for_source(entry["source_md"]) and albums_cache is None:
+            albums_cache = list_albums(sess, token)
+        entry["album"] = resolve_album(sess, token, entry["source_md"], albums=albums_cache)
+        tag = f"[{idx + 1}/{len(entries)}] " if len(entries) > 1 else ""
+        if entry["album"]:
+            print(f"{tag}album", entry["album"].get("title"), entry["album"].get("id"))
+        else:
+            print(f"{tag}album (none)")
+        if dry_run:
+            print(f"{tag}DRY_RUN title", entry["title"])
+            print(f"{tag}DRY_RUN cover", entry["cover_path"] or "(none)")
+            print(f"{tag}DRY_RUN original", 1, "article_type", entry["article_type"])
+
+    if dry_run:
+        return
+
+    payload_articles: list[dict] = []
+    for idx, entry in enumerate(entries):
+        prefix = f"[{idx + 1}/{len(entries)}] " if len(entries) > 1 else ""
+        if len(entries) > 1:
+            print(f"{prefix}uploading {entry['title']}")
+        payload_articles.append(
+            _upload_article_assets(sess, token, ticket, slave_user, entry, prefix=prefix)
+        )
+
     result = save_draft(
         sess,
         token,
         app_msg_id=existing,
         data_seq=data_seq,
-        title=title,
-        author=author,
-        digest=digest,
-        content=html,
-        fileid=cover_id,
-        cdn=cover_cdn,
-        cdn_235=cdn_235,
-        cdn_11=cdn_11,
-        source_url=source_url,
-        article_type=article_type,
-        writer_id=writer_id,
-        album=album,
+        articles=payload_articles,
     )
     err = save_error(result)
     if err and existing and "320002" in err:
@@ -694,21 +784,10 @@ def publish(preview: Path, *, cover: Path | None, no_cover: bool, dry_run: bool)
             token,
             app_msg_id=None,
             data_seq=0,
-            title=title,
-            author=author,
-            digest=digest,
-            content=html,
-            fileid=cover_id,
-            cdn=cover_cdn,
-            cdn_235=cdn_235,
-            cdn_11=cdn_11,
-            source_url=source_url,
-            article_type=article_type,
-            writer_id=writer_id,
-            album=album,
+            articles=payload_articles,
         )
         err = save_error(result)
-    (preview / "draft-result.json").write_text(
+    (head["preview"] / "draft-result.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2)[:8000],
         encoding="utf-8",
     )
@@ -717,19 +796,29 @@ def publish(preview: Path, *, cover: Path | None, no_cover: bool, dry_run: bool)
     if err:
         print("errmsg", err)
         raise SystemExit(1)
-    meta["cover"] = "images/cover-235.jpg" if cover_path is not None else ""
-    meta["draft"] = {
-        "appMsgId": int(app_msg_id) if str(app_msg_id).isdigit() else app_msg_id,
-        "status": "saved",
-        "account": slave_user,
-        "original": True,
-        "updated": bool(existing),
-        "reward": True,
-        "claimSourceType": CLAIM_SOURCE_PERSONAL,
-        "album": (album.get("title") if album else None),
-    }
-    meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print("DRAFT_OK", app_msg_id, "update" if existing else "create")
+
+    parsed_id = int(app_msg_id) if str(app_msg_id).isdigit() else app_msg_id
+    for idx, entry in enumerate(entries):
+        meta = entry["meta"]
+        meta["cover"] = "images/cover-235.jpg" if entry["cover_path"] is not None else ""
+        draft_info = {
+            "appMsgId": parsed_id,
+            "status": "saved",
+            "account": slave_user,
+            "original": True,
+            "updated": bool(existing),
+            "reward": True,
+            "claimSourceType": CLAIM_SOURCE_PERSONAL,
+            "album": (entry["album"].get("title") if entry["album"] else None),
+        }
+        if len(entries) > 1:
+            draft_info["multiCount"] = len(entries)
+            draft_info["multiIndex"] = idx
+        meta["draft"] = draft_info
+        entry["meta_path"].write_text(
+            json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+    print("DRAFT_OK", app_msg_id, "update" if existing else "create", f"count={len(entries)}")
     print(
         f"https://mp.weixin.qq.com/cgi-bin/appmsg?t=media/appmsg_edit&action=edit&type={APPMSG_TYPE}"
         f"&appmsgid={app_msg_id}&token={token}&lang=zh_CN"
@@ -737,11 +826,13 @@ def publish(preview: Path, *, cover: Path | None, no_cover: bool, dry_run: bool)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Upsert a WeChat MP original draft")
+    parser = argparse.ArgumentParser(
+        description="Upsert a single- or multi-article WeChat MP original draft"
+    )
     parser.add_argument(
-        "target",
-        nargs="?",
-        help="Markdown article or wechat-preview directory",
+        "targets",
+        nargs="*",
+        help="One or more Markdown articles or wechat-preview directories (2-8 targets create a multi-article draft)",
     )
     parser.add_argument("--cover", type=Path, help="Source illustration to compose into cover-235.jpg")
     parser.add_argument("--no-cover", action="store_true", help="Save draft without a cover image")
@@ -754,14 +845,16 @@ def main() -> None:
         print("logged in as", slave_user, "token", token)
         cmd_list(sess, token)
         return
-    if not args.target:
-        parser.error("target markdown or preview directory is required")
-    target = Path(args.target)
-    if not target.is_absolute():
-        target = (Path.cwd() / target).resolve()
-    preview = preview_dir_from_arg(target, no_cover=args.no_cover)
+    if not args.targets:
+        parser.error("at least one target markdown or preview directory is required")
+    previews: list[Path] = []
+    for raw in args.targets:
+        target = Path(raw)
+        if not target.is_absolute():
+            target = (Path.cwd() / target).resolve()
+        previews.append(preview_dir_from_arg(target, no_cover=args.no_cover))
     cover = args.cover.resolve() if args.cover else None
-    publish(preview, cover=cover, no_cover=args.no_cover, dry_run=args.dry_run)
+    publish(previews, cover=cover, no_cover=args.no_cover, dry_run=args.dry_run)
 
 
 if __name__ == "__main__":

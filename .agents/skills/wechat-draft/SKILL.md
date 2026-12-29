@@ -33,10 +33,16 @@ node .agents/skills/wechat-draft/scripts/generate.mjs <文章.md>
 
 跑这条命令之前，先按「封面」确认源图已经是 2.35:1。输出目录是 `.agents/skills/wechat-draft/preview/<slug>/`。生成结果必须符合下方「封面」和「排版与保存」，不要手改 `wechat-body.html` 绕过生成器。
 
-3. 写入草稿（脚本会读 Chrome 的 `mp.weixin.qq.com` Cookie，按标题查找草稿，声明原创、开启赞赏、标注创作来源，并按栏目放入已有合集后创建或更新）：
+3. 写入草稿（脚本会读 Chrome 的 `mp.weixin.qq.com` Cookie，按标题查找草稿，声明原创、开启赞赏、标注创作来源，并按栏目放入已有合集后创建或更新；需要一次通知推送多篇时，可依次传入 2~8 个预览目录打包为一条多图文草稿，首篇为头条、其余依次为次条）：
 
 ```bash
+# 单图文草稿
 .agents/skills/wechat-draft/scripts/publish.sh .agents/skills/wechat-draft/preview/<slug>
+
+# 多图文草稿（一次性推送包含多篇文章，首篇头条 + 其余次条，最多 8 篇）
+.agents/skills/wechat-draft/scripts/publish.sh \
+  .agents/skills/wechat-draft/preview/<slug-1> \
+  .agents/skills/wechat-draft/preview/<slug-2>
 ```
 
 4. 把终端里的 `DRAFT_OK`、`create`/`update` 和编辑链接发给用户。没有 `DRAFT_OK` 或进程不是成功退出时，不要说草稿已保存。不要调用群发接口。
@@ -66,6 +72,7 @@ node .agents/skills/wechat-draft/scripts/generate.mjs <文章.md>
 正文：
 
 - 文首不放目录，也不要「本页目录」。
+- 文末及正文中的「参考资料」栏目（如 `## 参考资料`、`### 参考资料`、`## 参考资料与延伸阅读` 等）在生成公众号 HTML 时一律自动整节移除（仅作用于公众号输出，源 Markdown 保持原样）。
 - 标签之间的换行在提交前去掉。Markdown 软换行收成一个空格，只有硬换行才写成 `<br>`。源码里的换行会被画成空行；出现在列表里就是只有序号、没有内容的空行。
 - 列表和标题用块级 `section` 或 `p`，序号与正文写在同一行。
 - 代码块的每一行是一个左对齐的 `section`（`text-align:left`，`text-indent:0`），行首空格写成 `&#160;`。高亮用行内 `color`：已知语言整段走 Prism，再按行拆开，配色与站点 okaidia 一致。和代码正文同色的 token 不包 `span`，避免外层颜色盖住关键字。纯文本公式区分数字、标识符和运算符。

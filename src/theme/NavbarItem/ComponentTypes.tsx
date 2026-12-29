@@ -7,6 +7,7 @@ import SectionNavbarItem from './SectionNavbarItem';
 export default {
   ...ComponentTypes,
   'custom-aiSection': AiNavbarItem,
+  'custom-columnLink': ColumnNavbarItem,
   'custom-moreDropdown': MoreNavbarItem,
   'custom-sectionLink': SectionNavbarItem,
   'custom-thousandGpuColumn': ColumnNavbarItem,

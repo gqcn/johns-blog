@@ -1,8 +1,11 @@
 import {useMemo} from 'react';
 import {usePluginData} from '@docusaurus/useGlobalData';
+import {SITE_COLUMNS} from '@site/src/columns';
 
 export const SITE_URL = 'https://johng.cn';
-const THOUSAND_GPU_HOME_ID = '/ai/infra';
+const COLUMN_HOME_IDS = new Set<string>(
+  SITE_COLUMNS.map((col) => col.homePath),
+);
 
 export interface ColumnGeoItem {
   id: string;
@@ -17,6 +20,8 @@ export interface ColumnGeoItem {
   docCount: number;
   hasOwnPage: boolean;
   isThousandGpu: boolean;
+  isDedicatedColumn?: boolean;
+  columnHomeId?: string | null;
   dirRel: string;
 }
 
@@ -106,15 +111,21 @@ export function resolveDocColumnGeo(
   );
 
   // Build ancestor chain from nearest up to the appropriate column root.
-  // Inside the 千卡集群实战 column, stop the ancestor chain at the column home
+  // Inside a dedicated column, stop the ancestor chain at the column home
   // so the menu stays laser-focused on [本节 -> 本章 -> 本专栏].
+  const inDedicatedColumn = Boolean(
+    nearest.isDedicatedColumn || nearest.isThousandGpu,
+  );
   const ancestors: ColumnGeoItem[] = [];
   let cursor: ColumnGeoItem | undefined = nearest;
   const visited = new Set<string>();
   while (cursor && !visited.has(cursor.id)) {
     visited.add(cursor.id);
     ancestors.push(cursor);
-    if (nearest.isThousandGpu && cursor.id === THOUSAND_GPU_HOME_ID) {
+    if (
+      inDedicatedColumn &&
+      (COLUMN_HOME_IDS.has(cursor.id) || cursor.id === nearest.columnHomeId)
+    ) {
       break;
     }
     cursor = cursor.parentId ? columnGeo.columnsById[cursor.parentId] : undefined;
@@ -153,10 +164,10 @@ export function formatColumnLevelTag(
   if (isCurrentLanding && index === 0) {
     return '当前栏目';
   }
-  if (col.id === THOUSAND_GPU_HOME_ID) {
+  if (COLUMN_HOME_IDS.has(col.id)) {
     return '整套专栏';
   }
-  if (col.isThousandGpu) {
+  if (col.isDedicatedColumn || col.isThousandGpu) {
     return col.childIds.length > 0 ? '所属章节' : '所属小节';
   }
   if (col.parentId === null) {
