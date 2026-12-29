@@ -43,7 +43,7 @@ last_update:
 | **激活与加载方式** | 按文件变更范围在设计、编码与审查前按需现读 | 平时仅暴露百字`description`摘要，显式调用或命中作业意图时**懒加载挂载** |
 | **与规范的引用关系** | 作为代码质量标准的**唯一事实源（`SSOT`）** | **单向引用`Rules`**：只编排步骤，涉及规范核验时显式指向现读对应`rules/*.md` |
 
-简言之：**跨任务恒定生效的“质量红线”归`Rules`；跨多步、含外部交互或状态流转的“专项动作”归`Skill`**。
+简言之：**跨任务恒定生效的“质量红线”归`Rules`；跨多步、含外部交互或状态流转的“专项动作”归`Skill`**。同时要厘清`Skill`内置脚本与前文仓库级`appctl` / `Makefile`的边界：**仓库通用工程原语（构建、测试、数据库探测、沙盒启停）统一收敛在`Makefile`与`appctl`中**；`Skill`的`scripts/`仅作面向`Agent`的薄协议适配层（如长任务退避轮询、参数白名单校验与终态`JSON`封装），避免为每个`Skill`重复造轮子导致工具链分裂。
 
 ### 生产级Skill的标准目录拓扑与懒加载触发契约
 
@@ -57,7 +57,7 @@ last_update:
 └── references/              # 可选：按需查阅的详细参数字典或输出模板
 ```
 
-其中，`SKILL.md`顶部的`description`字段承担着全自动意图路由的重任——必须直接写清**“做什么能力 + 在什么工程节点或用户诉求下必须触发 + 明确不负责什么边界”**，确保`Agent`平时仅凭百字摘要就能零误判按需唤醒，而在未调用时保持零正文`Token`开销。
+其中，`SKILL.md`顶部的`description`字段承担着意图路由的重任——必须直接写清**“做什么能力 + 在什么工程节点或用户诉求下必须触发 + 明确不负责什么边界”**，并配合正负触发样本集定期评测路由准确率，确保`Agent`平时仅凭百字摘要就能高准确率按需唤醒，而在未调用时保持零正文`Token`开销。
 
 ## 内置确定性脚本：收编异步轮询与状态计算
 
@@ -91,11 +91,47 @@ flowchart LR
     class AgentOut c3;
 ```
 
-编写`Skill`内置脚本时，统一遵循三项工程契约：
+编写`Skill`内置脚本时，必须将大模型传入参数视作**不可信输入**，严格落实五项工业级安全与工程契约：
 
+- **严防命令注入与参数注入**：禁止通过字符串拼接调用`Shell`（严禁`exec`或`shell=True`），一律使用参数数组调用子进程（如`Node.js`的`execFileSync`或`Python`的`subprocess.run(..., shell=False)`），在可变参数前显式传入`--`选项结束符，并对分支名、流水线`ID`等入参执行严格正则白名单校验；
 - **内置带抖动的指数退避与硬超时上限**：轮询间隔从`3s`渐进放大至`30s`封顶，并强制设定总超时预算（如`600s`），既避免高频请求触发平台限流，又杜绝后台无限挂起；
-- **隔离状态零污染**：凡需切分支或算版本号，脚本内部自动在系统临时目录创建并在`finally`块销毁独立`git worktree`，绝不触碰开发者当前所在分支；
-- **结构化`JSON`终态与枚举`errorCode`输出**：脚本结束时向标准输出打印唯一一行精简`JSON`（例如`{"ok":false,"errorCode":"JOB_LINT_FAILED","failedStep":"sql-check","logExcerpt":"..."}`），让`Agent`仅消耗极少`Token`即可百分之百准确进入对应的排障分支。
+- **隔离状态与信号安全清理**：凡需切分支或计算版本，脚本在系统临时目录创建独立`git worktree`，不仅在`finally`中销毁，还必须注册`SIGINT`/`SIGTERM`信号清理句柄并在启动前执行`git worktree prune`自愈回收，防止超时强杀导致工作树残留锁死分支；
+- **零外部依赖与流分离脱敏**：`scripts/`优先仅依赖运行时标准库（避免执行前临时安装依赖），将所有过程日志与子命令输出统一导向`stderr`，仅在结束时向`stdout`打印唯一一行精简`JSON`终态（配合明确的非零退出码）；其中的`logExcerpt`必须强制截断字节上限并经敏感模式脱敏，防止内网凭据随报错喂进大模型上下文；
+- **高危副作用默认支持`--dry-run`预览与可测性**：凡涉及发版、部署、覆盖推送等不可逆动作，先提供无副作用的`--dry-run`计划输出供人工二次确认再执行，并对状态机解析、版本号递增与错误码映射编写独立单元测试。
+
+下面是一段遵循上述安全契约的`scripts/watch-pipeline.mjs`精简骨架示例：
+
+```javascript
+import { execFileSync } from "node:child_process";
+
+const runId = process.argv[2] ?? "";
+if (!/^[0-9]+$/.test(runId)) {
+  process.stdout.write(JSON.stringify({ ok: false, errorCode: "INVALID_RUN_ID" }) + "\n");
+  process.exit(2);
+}
+
+const redact = (s) => s.replace(/(token|password|secret|key)\s*[:=]\s*\S+/gi, "$1=[REDACTED]").slice(-2000);
+try {
+  // 参数数组调用 + 仅 stdout 承载结构化结果，绝不拼接 Shell 字符串
+  const raw = execFileSync("gh", ["run", "view", "--", runId, "--json", "status,conclusion"], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    timeout: 15000,
+  });
+  const { status, conclusion } = JSON.parse(raw);
+  process.stdout.write(JSON.stringify({ ok: conclusion === "success", status, conclusion }) + "\n");
+  process.exit(conclusion === "success" ? 0 : 1);
+} catch (err) {
+  process.stdout.write(JSON.stringify({
+    ok: false,
+    errorCode: "CLI_EXEC_FAILED",
+    logExcerpt: redact(String(err.stderr || err.message)),
+  }) + "\n");
+  process.exit(1);
+}
+```
+
+借助这类确定性执行器，`Agent`只需消耗极少`Token`即可读取明确的`errorCode`与脱敏摘要，稳定进入对应的排障分支。
 
 ## 反模式对照表：提前封堵高频误判歧路
 
@@ -116,6 +152,7 @@ flowchart LR
 | **异步任务长耗时等待** | 在终端自行拼写`while true; do sleep 5 ...`或频繁单次拉取状态刷屏 | 统一单次调用内置`scripts/watch-pipeline.mjs`，交由脚本内部退避等待直至返回终态 |
 | **当前工作区存在未提交改动** | 为切换分支直接执行`git reset --hard`或无提示`git stash`弄丢用户本地草稿 | 调用内置只读检查或使用独立临时`git worktree`隔离执行，严禁破坏当前工作树状态 |
 | **遇到凭证缺失或审批门禁阻断** | 尝试猜测环境变量、降级跳过安全参数或反复盲目重试同一失败命令 | 读取脚本返回的`AUTH_REQUIRED`或`APPROVAL_PENDING`错误码，立即停止重试并向用户清晰汇报待办动作 |
+| **执行发版或线上部署等高危操作** | 跳过变更影响确认直接触发不可逆写入，或在脚本里用字符串拼接外部输入 | 先运行`--dry-run`输出待执行计划等待显式确认，全流程采用参数数组调用杜绝命令注入 |
 
 通过“精简正向`SOP`编排 + 确定性内置脚本收编复杂状态 + 反模式对照表封死投机歧路”三者合一，原本脆弱易碎的提示词片段便真正进化成了像标准库函数一样稳定可靠的工程基础设施。
 

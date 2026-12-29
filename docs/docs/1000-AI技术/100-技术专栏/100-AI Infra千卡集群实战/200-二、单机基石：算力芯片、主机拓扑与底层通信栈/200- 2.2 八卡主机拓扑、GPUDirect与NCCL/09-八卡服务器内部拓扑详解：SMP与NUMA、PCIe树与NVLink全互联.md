@@ -80,7 +80,7 @@ flowchart TD
             direction TB
             C0["CPU 0（32~64 物理核）<br/>内置内存控制器 IMC + PCIe RC"]
             M0["本地 DDR5 内存通道<br/>延迟 ~80–110ns · 高带宽"]
-            P0["本地 PCIe 根复合体<br/>挂接 GPU 0~3 · NIC 0~3"]
+            P0["本地 PCIe 根复合体<br/>挂接 GPU 0–3 · NIC 0–3"]
             C0 <==> M0
             C0 <==> P0
         end
@@ -89,7 +89,7 @@ flowchart TD
             direction TB
             C1["CPU 1（32~64 物理核）<br/>内置内存控制器 IMC + PCIe RC"]
             M1["本地 DDR5 内存通道<br/>延迟 ~80–110ns · 高带宽"]
-            P1["本地 PCIe 根复合体<br/>挂接 GPU 4~7 · NIC 4~7"]
+            P1["本地 PCIe 根复合体<br/>挂接 GPU 4–7 · NIC 4–7"]
             C1 <==> M1
             C1 <==> P1
         end

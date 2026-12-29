@@ -72,10 +72,15 @@ const C = {
   white: '#ffffff',
 };
 
+// Keep font-family names unquoted: WeChat escapes `'` inside style="..." to
+// `&#39;` on first save, and when a multi-article draft is later auto-saved or
+// published (re-submitting raw HTML for non-active tabs), WeChat's server
+// sanitizer rejects `&#39;` inside style="..." and wipes the entire attribute
+// to style="", destroying inline code highlights and text code-block styles.
 const FONT =
-  "-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif";
+  '-apple-system,BlinkMacSystemFont,PingFang SC,Hiragino Sans GB,Microsoft YaHei,sans-serif';
 const MONO =
-  "ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,'Liberation Mono','Courier New',monospace";
+  'ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace';
 
 function escapeHtml(s) {
   return String(s)
@@ -646,6 +651,9 @@ async function mermaidToPng(code, outPath) {
     '--virtual-time-budget=20000',
   ];
   const dom = runChrome([...common, '--window-size=800,600', '--dump-dom', page]);
+  if (/Unsupported markdown:/i.test(dom)) {
+    throw new Error('Mermaid 渲染出现 Unsupported markdown（常见于同一节点内出现两个 ~ 被误解析为删除线，请改用 –）');
+  }
   const size = dom.match(/data-size="(\d+)x(\d+)"/);
   if (!size) throw new Error('Mermaid 没有渲染出尺寸');
   const width = Number(size[1]);
@@ -1088,6 +1096,10 @@ function buildRenderer(ctx) {
       margin: '12px 0 20px',
       padding: '12px 14px',
       background: C.preBg,
+      color: C.preFg,
+      fontFamily: MONO,
+      fontSize: '13px',
+      lineHeight: '1.65',
       borderRadius: '8px',
       textAlign: 'left',
       textIndent: '0',

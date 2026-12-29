@@ -34,7 +34,7 @@
         {
           "id": "a1-3",
           "title": "03 | AI工程六大核心组件与协同链路：路由总纲、领域规则、行动技能、规格与门禁",
-          "summary": "厘清路由总纲（AGENTS.md）、领域规则（Rules）、行动技能（Skills）、规格记忆库（Specs）、契约代码生成（Codegen）与静态门禁（Gates）六大核心组件的定位边界、四阶段协同闭环与资产分流决策树。",
+          "summary": "厘清路由总纲（AGENTS.md）、领域规则（Rules）、行动技能（Skills）、规格记忆库（Specs）、契约代码生成（Codegen）与静态门禁与验证沙盒（Gates & Sandbox）六大核心组件的定位边界、四阶段协同闭环与资产分流决策树。",
           "href": "/ai/engineering/six-core-components-and-synergy-pipeline",
           "deliverable": "六大组件沙盘"
         }
@@ -65,14 +65,14 @@
         {
           "id": "a2-1-2",
           "title": "05 | 编码前的Day-0工具链与工作区卫生：语义化Make指令集、配置模板与运行态隔离",
-          "summary": "实战拆分编写模块化Makefile目标集与仓库级CLI工具以屏蔽复杂底层参数，落地包最小导出面约束，并打通config.template.yaml引导与temp/防误提交双保险脚本。",
+          "summary": "实战拆分编写七大正交模块化Makefile目标集（dev、sandbox、db、codegen、build、lint、test）、工具链版本锁定与独立模块强类型CLI，落地全栈包边界守卫、配置分层覆写与含云端CI及gitleaks的三道防污染防线。",
           "href": "/ai/engineering/day0-toolchain-makefile-and-workspace-hygiene",
           "deliverable": "Day-0工具链基建"
         },
         {
           "id": "a2-1-3",
           "title": "06 | 构建AI可自主闭环的本地仿真沙盒：容器化依赖模拟、集群仿真与幂等数据底座",
-          "summary": "解决外部环境缺失导致AI“盲写代码无法自证”的核心痛点，实战基于 Docker Compose、kind 与轻量 Mock 服务在本地一键拉起数据库、身份目录、监控与容器调度的完整验证沙盒。",
+          "summary": "解决外部环境缺失导致AI“盲写代码无法自证”的核心痛点，实战基于 Docker Compose、多架构轻量目录模拟与按需开启的 kind + KWOK 集群仿真搭建可隔离重置的本地验证沙盒。",
           "href": "/ai/engineering/local-simulation-sandbox-for-autonomous-verification",
           "deliverable": "本地仿真沙盒"
         },
@@ -109,14 +109,14 @@
         {
           "id": "a3-1-1",
           "title": "09 | 概率性规范与确定性门禁如何选型：Rules与静态分析工具的职责划分矩阵",
-          "summary": "剖析大模型指令遵循的概率性特征与静态工具100%确定性阻断的本质差异，建立“语义权衡、架构意图与业务契约入 Rules；格式语法、复杂度、资源泄漏与机械约束入静态工具”的选型矩阵。",
+          "summary": "剖析大模型指令遵循的概率性特征与编译器/静态工具确定性阻断的本质差异，建立覆盖编译器、格式化与诊断Linter、AST与自定义守卫及领域Rules的四层约束分流矩阵。",
           "href": "/ai/engineering/probabilistic-rules-vs-deterministic-static-gates",
           "deliverable": "规范选型矩阵"
         },
         {
           "id": "a3-1-2",
           "title": "10 | 面向AI调优静态门禁与自愈报错设计：Linter噪声分诊与可执行修复提示注入",
-          "summary": "实战后端 golangci-lint 与前端类型门禁的噪声分诊调优，并以“迭代 SQL 单文件与序号顺延检查脚本”为例，讲解如何在静态报错文本中直接注入修复指令引导 Agent 自主纠偏。",
+          "summary": "实战后端 golangci-lint v2 与前端 ESLint/TypeScript 防绕过与噪声分诊调优，并结合原生提示注入与迭代 SQL 守卫脚本演示三段式自愈报错设计。",
           "href": "/ai/engineering/ai-tuned-static-gates-and-self-healing-errors",
           "deliverable": "自愈型静态门禁"
         },
@@ -160,14 +160,14 @@
         {
           "id": "a4-1-2",
           "title": "14 | 数据契约驱动生成实战：幂等SQL演进、强类型数据层派生与软删除防呆",
-          "summary": "落地以主干分支为客观基线的单迭代唯一幂等 SQL 演进与 mock-data 物理隔离，经 make db.init 与 make dao 自动派生 DAO/DO/Entity 强类型只读层，彻底根除裸字典更新与手写软删除漏判。",
+          "summary": "对比版本化迁移引擎、声明式Schema迁移与轻量幂等SQL的选型边界及MySQL语法陷阱，实战经 make db.migrate 与 make dao 派生只读数据层并根除裸字典与软删除唯一索引隐患。",
           "href": "/ai/engineering/data-contract-codegen-and-idempotent-sql",
           "deliverable": "数据契约生成管线"
         },
         {
           "id": "a4-1-3",
           "title": "15 | 接口契约驱动生成实战：富标签DTO、权限元数据派生与控制器骨架约束",
-          "summary": "落地一接口一文件富标签 DTO 源契约建模、公开接口统一毫秒时间戳与声明式权限元数据标签，经 make ctrl 自动派生薄控制器骨架与标准 OpenAPI 文档驱动前后端零偏差对齐。",
+          "summary": "落地一接口一文件富标签 DTO 源契约建模、全仓唯一时间契约与声明式权限元数据（配套启动期路由扫描与对象级越权防线），经 make ctrl 与离线 OpenAPI 导出驱动前后端强类型对齐。",
           "href": "/ai/engineering/api-contract-codegen-dto-and-controller-skeleton",
           "deliverable": "接口契约生成管线"
         },
@@ -181,14 +181,14 @@
         {
           "id": "a4-2-2",
           "title": "17 | 后端性能与资源红线的工程化编码：显式依赖注入、批量防N+1与有界缓存",
-          "summary": "建立“明确封禁项 + 指定标准底座 + 量化硬阈值”的三要素编码公式，实战构造函数显式依赖注入、列表三步批量投影装配防 N+1 查询，以及进程内正数 LRU 容量上限与 24h 最大 TTL 缓存治理。",
+          "summary": "建立“明确封禁项 + 指定标准底座 + 量化硬阈值”的三要素编码公式，实战面向接口的构造函数注入、分块批量投影防 N+1，以及划清本地与分布式边界的有界缓存与并发防击穿治理。",
           "href": "/ai/engineering/encoding-backend-performance-and-cache-constraints",
           "deliverable": "性能与缓存红线"
         },
         {
           "id": "a4-2-3",
           "title": "18 | 模块动态降级与跨模块横向联动治理：优雅隐藏契约与关联能力同步门禁",
-          "summary": "破除大模型单点隧道视野，落地可选模块禁用时后端网关拦截加内部静默跳过、前端关联入口彻底隐藏而非置灰的一致性降级契约，并建立跨模块横向联动核查清单与首尾双向收口门禁。",
+          "summary": "破除大模型单点隧道视野，区分部署裁剪隐藏、权限受限与运行期故障降级三类契约并夯实后端与非HTTP入口防绕过底线，建立同源派生优先、测试校核与清单核销兜底的横向联动门禁。",
           "href": "/ai/engineering/module-degradation-and-cross-module-linkage-gates",
           "deliverable": "降级与横向联动"
         }
@@ -217,7 +217,7 @@
         {
           "id": "a5-1-2",
           "title": "20 | 跨越文本断言盲区的端到端验证：Playwright场景编排与多模态截图视觉审查",
-          "summary": "剖析纯DOM文本断言无法发现布局挤压、按钮折行与异常弹窗遗漏的局限，实战标准化编号管理的 Playwright 套件，并结合 1920×1080 基准视口关键节点截图与多模态视觉审查闭环。",
+          "summary": "剖析纯DOM文本断言无法发现布局挤压、按钮折行与异常弹窗遗漏的局限，实战标准化模块管理的 Playwright 套件，在多视口关键节点以多模态视觉审查补齐确定性DOM/ARIA断言的视觉盲区。",
           "deliverable": "多模态E2E巡检"
         },
         {
@@ -229,7 +229,7 @@
         {
           "id": "a5-2-2",
           "title": "22 | 双层AI审查器与人工升级实战：完成前本地自审、PR隔离防投毒与维护者路由",
-          "summary": "落地开发结束强制阻断的本地 auto-reviewer，以及远端合并请求审查的安全架构：从目标基线分支加载可信规则防篡改、禁跑不可信代码、隐藏标记幂等跳过，并在高风险变更时按Git历史自动路由维护者介入。",
+          "summary": "落地开发结束强制阻断的本地 auto-reviewer，以及远端合并请求审查的零信任安全架构：从目标基线分支加载可信规则、最小权限Token隔离，并结合CODEOWNERS与Git历史精准路由维护者介入。",
           "deliverable": "双层AI审查器"
         }
       ]
@@ -263,13 +263,13 @@
         {
           "id": "a6-2-1",
           "title": "25 | 面向AI协作的持续集成质量门禁：增量校验、编译测试流水线与审查准入联动",
-          "summary": "设计本地与云端同源的持续集成门禁体系（以 GitHub Actions 为实操演示，可平滑映射至 GitLab CI 等平台），串联迭代 SQL 单文件与顺延守卫、前后端编译与静态分析、自动化测试套件及审查标签准入。",
+          "summary": "设计本地与云端同源且不可绕过的持续集成门禁体系（以 GitHub Actions 演示，适配 GitLab CI 等平台），串联迁移守卫、工作区--tracked与gitleaks密钥扫描、代码生成漂移检测、编译测试及绑定SHA的Status Check准入。",
           "deliverable": "CI质量门禁流水线"
         },
         {
           "id": "a6-2-2",
           "title": "26 | 自动化版本发布与分级环境部署：语义化发版、环境审批保护与安全触发机制",
-          "summary": "落地主干合入后的规格归档、隔离工作树语义化版本递增与自动化 Release 发布，结合环境审批保护规则与带二次确认锁的脚本化部署技能，实现测试环境自动交付与预发/生产二次确认安全部署。",
+          "summary": "落地主干合入后的规格归档、Release PR 与受保护云端 Release Workflow 自动打标发版，结合环境审批保护规则与带 --dry-run 二次确认锁的脚本化部署技能，保障生产交付安全可控。",
           "deliverable": "分级CD与发版闭环"
         }
       ]

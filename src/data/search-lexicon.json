@@ -216,7 +216,8 @@
     ["context rot", "上下文腐化"],
     ["sycophancy", "顺从偏置"],
     ["comprehension debt", "认知债务"],
-    ["reward hacking", "目标投机"]
+    ["reward hacking", "目标投机"],
+    ["ssot", "唯一事实源"]
   ],
   "ignoredSynonymPairs": [
     ["opensandbox", "阿里巴巴"],

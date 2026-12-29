@@ -2,9 +2,10 @@
 """Upsert a single- or multi-article WeChat MP draft from skill preview directories.
 
 Uses the already-logged-in Chrome session for mp.weixin.qq.com.
-Declares every article as original, turns on 赞赏, and sets 创作来源 to
-个人观点，仅供参考. Puts each article in an existing 合集 when the source
-path matches. Does not publish / mass-send.
+Declares every article as original, turns on 赞赏, sets 创作来源 to
+个人观点，仅供参考, and sets 留言 to 已关注的人可以留言 + 自动精选留言.
+Puts each article in an existing 合集 when the source path matches.
+Does not publish / mass-send.
 """
 from __future__ import annotations
 
@@ -489,15 +490,17 @@ def save_draft(
                 f"copyright_type{s}": 1,
                 f"is_original{s}": 1,
                 f"need_open_comment{s}": 1,
-                f"only_fans_can_comment{s}": 0,
+                f"only_fans_can_comment{s}": 1,
+                f"only_fans_days_can_comment{s}": 0,
+                f"reply_flag{s}": 3,
                 f"sourceurl{s}": item["source_url"],
                 f"fee{s}": 0,
                 f"is_cartoon_copyright{s}": 0,
                 f"can_reward{s}": 1,
                 f"writerid{s}": item["writer_id"],
                 f"pay_gifts_count{s}": 0,
-                f"auto_elect_comment{s}": 0,
-                f"auto_elect_reply{s}": 0,
+                f"auto_elect_comment{s}": 1,
+                f"auto_elect_reply{s}": 1,
                 f"insert_ad_mode{s}": 0,
                 f"categories_list{s}[]": 0,
                 f"applyori{s}": 1,
@@ -593,6 +596,46 @@ def _validate_preview_captions(preview: Path, meta: dict, body_html: str) -> Non
         )
 
 
+def _validate_preview_styles(preview: Path, body_html: str) -> None:
+    quoted = re.findall(r'\bstyle="([^"]*(?:\'|&#39;|&#x27;|&apos;)[^"]*)"', body_html, re.I)
+    if quoted:
+        raise RuntimeError(
+            f"预览目录 {preview.name} 的 wechat-body.html 存在 {len(quoted)} 处含单引号/实体引号的 style 属性"
+            f"（微信多图文二次保存会整条清空为 style=\"\"，导致行内代码与代码块高亮丢失），"
+            f"请用最新 generate.mjs 重新生成。示例: {quoted[0][:80]}"
+        )
+    empty = re.findall(r'\bstyle=""', body_html, re.I)
+    if empty:
+        raise RuntimeError(
+            f"预览目录 {preview.name} 的 wechat-body.html 存在 {len(empty)} 处空的 style=\"\" 属性，请重新生成"
+        )
+
+
+def _check_server_filtered_styles(result: dict, entries: list[dict]) -> None:
+    filtered = result.get("filter_content_html") or []
+    problems: list[str] = []
+    for idx, item in enumerate(filtered):
+        if not isinstance(item, dict):
+            continue
+        content = item.get("content") or ""
+        if not content:
+            continue
+        label = entries[idx]["title"][:28] if idx < len(entries) else f"article[{idx}]"
+        empty_count = len(re.findall(r'\bstyle=""', content, re.I))
+        entity_quotes = len(
+            re.findall(r'\bstyle="[^"]*(?:&#39;|&#x27;|&apos;)[^"]*"', content, re.I)
+        )
+        if empty_count or entity_quotes:
+            problems.append(
+                f"[{idx + 1}] {label}: style=\"\"={empty_count}, &#39;-in-style={entity_quotes}"
+            )
+    if problems:
+        detail = "; ".join(problems)
+        raise RuntimeError(
+            f"微信服务端 filter_content_html 检测到 style 被清空或含实体引号（多图文二次保存将丢失代码高亮）: {detail}"
+        )
+
+
 def compose_cover(image: Path, dest: Path) -> None:
     cmd = [
         "node",
@@ -648,6 +691,7 @@ def _load_preview(preview: Path, *, cover: Path | None, no_cover: bool) -> dict:
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     html = html_path.read_text(encoding="utf-8")
     _validate_preview_captions(preview, meta, html)
+    _validate_preview_styles(preview, html)
     title = (meta.get("title") or preview.name)[:TITLE_MAX]
     digest = (meta.get("digest") or title)[:DIGEST_MAX]
     author = (meta.get("author") or "John Guo")[:AUTHOR_MAX]
@@ -777,6 +821,7 @@ def publish(
     writer_id = reward_writer_id(sess, token)
     print("reward 1 writer", writer_id)
     print("claim_source", CLAIM_SOURCE_PERSONAL, "个人观点，仅供参考")
+    print("comment open=1 only_fans=1 auto_elect=1")
 
     albums_cache: list[dict] | None = None
     for idx, entry in enumerate(entries):
@@ -834,6 +879,13 @@ def publish(
     if err:
         print("errmsg", err)
         raise SystemExit(1)
+    _check_server_filtered_styles(result, entries)
+    print(
+        "style_check OK",
+        f"articles={len(result.get('filter_content_html') or [])}",
+        "empty_style=0",
+        "quoted_style=0",
+    )
 
     parsed_id = int(app_msg_id) if str(app_msg_id).isdigit() else app_msg_id
     for idx, entry in enumerate(entries):
@@ -847,6 +899,8 @@ def publish(
             "updated": bool(existing),
             "reward": True,
             "claimSourceType": CLAIM_SOURCE_PERSONAL,
+            "onlyFansCanComment": True,
+            "autoElectComment": True,
             "album": (entry["album"].get("title") if entry["album"] else None),
         }
         if len(entries) > 1:

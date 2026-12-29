@@ -255,6 +255,16 @@ async function auditOne(previewDir) {
   if (badHrefs.length > 0) {
     errors.push(`存在非 http(s) 链接，微信将报 64562: ${badHrefs.slice(0, 3).join(', ')}`);
   }
+  const quotedStyles = [...html.matchAll(/\bstyle="([^"]*(?:'|&#39;|&#x27;|&apos;)[^"]*)"/gi)];
+  if (quotedStyles.length > 0) {
+    errors.push(
+      `存在含单引号或实体引号的 style 属性 (${quotedStyles.length} 处)，微信多图文二次保存会整条清空为 style=""（请移除 font-family 等处的单引号）: ${quotedStyles[0][1].slice(0, 80)}`,
+    );
+  }
+  const emptyStyles = html.match(/\bstyle=""/gi) || [];
+  if (emptyStyles.length > 0) {
+    errors.push(`正文存在被清空的 style="" 属性 (${emptyStyles.length} 处)`);
+  }
 
   // 2. Cover checks
   if (meta.cover) {
