@@ -39,6 +39,7 @@ import {
   type ColumnGeoItem,
 } from '@site/src/components/ColumnGeoButton/useColumnGeo';
 import {isThousandGpuFeaturedHref} from '@site/src/data/thousandGpuKnowledgeGraph';
+import {getColumnByHomePath} from '@site/src/columns';
 import {getSectionIcon, sectionIconForPath} from '@site/src/sectionIcons';
 import {useSidebarHrefDecorator} from '@site/src/sidebarContext';
 
@@ -247,6 +248,8 @@ interface CardRenderModel {
   isCategory: boolean;
   isExternal: boolean;
   isDraft: boolean;
+  draftLabel?: string;
+  draftTitle?: string;
   isFeatured: boolean;
   hasSubCategories: boolean;
 }
@@ -283,6 +286,13 @@ function useCategoryModel(
       ? undefined
       : buildCategoryPreview(item.items);
 
+    const matchedColumn = getColumnByHomePath(rawHref);
+    const columnStatus =
+      matchedColumn && item.label === matchedColumn.title
+        ? matchedColumn.writingStatus
+        : undefined;
+    const isExplicitDraft = item.customProps?.draft === true;
+
     return {
       href,
       rawHref,
@@ -293,7 +303,9 @@ function useCategoryModel(
       metaText,
       isCategory: true,
       isExternal: !isInternalUrl(rawHref),
-      isDraft: item.customProps?.draft === true,
+      isDraft: isExplicitDraft || Boolean(columnStatus),
+      draftLabel: isExplicitDraft ? undefined : columnStatus?.badge,
+      draftTitle: isExplicitDraft ? undefined : columnStatus?.summary,
       isFeatured: false,
       hasSubCategories: directSubCats > 0,
     };
@@ -425,7 +437,13 @@ function CardVisual({
           核心重点
         </span>
       )}
-      {model.isDraft && <DraftBadge className={styles.inlineDraftBadge} />}
+      {model.isDraft && (
+        <DraftBadge
+          label={model.draftLabel}
+          title={model.draftTitle}
+          className={styles.inlineDraftBadge}
+        />
+      )}
       {model.isExternal && (
         <ExternalLink
           size={13}

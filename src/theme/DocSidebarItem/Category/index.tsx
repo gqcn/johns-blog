@@ -20,6 +20,7 @@ import useIsBrowser from '@docusaurus/useIsBrowser';
 import DocSidebarItems from '@theme/DocSidebarItems';
 import type OriginalCategory from '@theme-original/DocSidebarItem/Category';
 import {getSectionIcon, sectionIconForPath} from '@site/src/sectionIcons';
+import {getColumnByHomePath} from '@site/src/columns';
 import {mainSidebarId, useSidebarAwareHref} from '@site/src/sidebarContext';
 import DraftBadge from '@site/src/components/DraftBadge';
 import styles from './styles.module.css';
@@ -108,6 +109,19 @@ export default function DocSidebarItemCategory({
   const {items, label, collapsible, className, href, customProps} = item;
   const isDraft = customProps?.draft === true;
   const sidebar = useDocsSidebar();
+  const columnStatus = useMemo(() => {
+    if (sidebar?.name !== mainSidebarId) {
+      return undefined;
+    }
+    const firstHref = href ?? findFirstSidebarItemLink(item);
+    const col = getColumnByHomePath(firstHref);
+    return col && col.title === label ? col.writingStatus : undefined;
+  }, [sidebar?.name, href, item, label]);
+  const badgeProps = isDraft
+    ? {}
+    : columnStatus
+      ? {label: columnStatus.badge, title: columnStatus.summary}
+      : undefined;
   const sectionIconName =
     level === 1 && sidebar?.name === mainSidebarId
       ? sectionIconForPath(href)
@@ -202,13 +216,13 @@ export default function DocSidebarItemCategory({
               />
               <span className={styles.categoryLabel}>
                 {label}
-                {isDraft && <DraftBadge />}
+                {badgeProps && <DraftBadge {...badgeProps} />}
               </span>
             </>
-          ) : isDraft ? (
+          ) : badgeProps ? (
             <span className={styles.categoryLabel}>
               {label}
-              <DraftBadge />
+              <DraftBadge {...badgeProps} />
             </span>
           ) : (
             label

@@ -6,6 +6,7 @@ import React, {
 } from 'react';
 import {createPortal} from 'react-dom';
 import Link from '@docusaurus/Link';
+import {useLocation} from '@docusaurus/router';
 import clsx from 'clsx';
 import {
   AlignLeft,
@@ -20,6 +21,10 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react';
+import {
+  findColumnForDoc,
+  type SiteColumnWritingStatus,
+} from '@site/src/columns';
 import {useSidebarAwareHref} from '@site/src/sidebarContext';
 import DraftBadge from '@site/src/components/DraftBadge';
 
@@ -73,6 +78,8 @@ export interface EngineeringBlueprintProps {
   data: BlueprintRootNode;
   /** 默认是否展开每篇文章的核心脉络简介（默认 true，方便直观纵览全套工程设计） */
   defaultShowSummary?: boolean;
+  /** 可显式传入专栏编写状态；省略时自动根据当前路由匹配 `columns.ts` 配置 */
+  writingStatus?: SiteColumnWritingStatus;
 }
 
 const STAGE_THEME_CLASSES = [
@@ -322,6 +329,7 @@ function StageBlueprintPod({
   showSummary,
   pinnedIds,
   onTogglePin,
+  writingStatus,
 }: {
   stage: BlueprintStageNode;
   stageIndex: number;
@@ -331,6 +339,7 @@ function StageBlueprintPod({
   showSummary: boolean;
   pinnedIds: ReadonlySet<string>;
   onTogglePin: (id: string) => void;
+  writingStatus?: SiteColumnWritingStatus;
 }): JSX.Element {
   const chapterHref = useSidebarAwareHref(stage.chapterHref);
   const stats = useMemo(() => countStageStats(stage), [stage]);
@@ -356,9 +365,20 @@ function StageBlueprintPod({
             {stage.stageTag && (
               <span className={styles.stageTagLabel}>{stage.stageTag}</span>
             )}
-            <span className={styles.stageCountChip}>
+            <span
+              className={clsx(
+                styles.stageCountChip,
+                writingStatus && stats.linked > 0 && styles.stageCountChipDraft,
+              )}
+              title={
+                writingStatus && stats.linked > 0
+                  ? '已产出初稿，仍在审查与修改中'
+                  : undefined
+              }>
               {stats.linked > 0
-                ? `已更 ${stats.linked}/${stats.total} 篇`
+                ? writingStatus
+                  ? `初稿 ${stats.linked}/${stats.total} 篇`
+                  : `已更 ${stats.linked}/${stats.total} 篇`
                 : `规划 ${stats.total} 篇`}
             </span>
             {stage.draft && <DraftBadge tone="onLight" />}
@@ -410,7 +430,13 @@ function StageBlueprintPod({
               className={styles.collapseStageBtn}
               aria-expanded={!isCollapsed}
               aria-label={isCollapsed ? `展开 ${stage.title}` : `收起 ${stage.title}`}
-              title={isCollapsed ? '展开本阶段模块与文章' : '收起本阶段'}
+              title={
+                isCollapsed
+                  ? stage.children.some(isModuleNode)
+                    ? '展开本阶段模块与文章'
+                    : '展开本阶段文章'
+                  : '收起本阶段'
+              }
               onClick={() => onToggleCollapse(stage.id)}>
               <ChevronDown
                 className={clsx(
@@ -467,7 +493,11 @@ function StageBlueprintPod({
 export default function EngineeringBlueprint({
   data,
   defaultShowSummary = true,
+  writingStatus: writingStatusProp,
 }: EngineeringBlueprintProps): JSX.Element {
+  const {pathname} = useLocation();
+  const writingStatus =
+    writingStatusProp ?? findColumnForDoc(undefined, pathname)?.writingStatus;
   const [selectedStageId, setSelectedStageId] = useState<string>('all');
   const [showSummary, setShowSummary] = useState<boolean>(defaultShowSummary);
   const [collapsedStageIds, setCollapsedStageIds] = useState<Set<string>>(
@@ -602,16 +632,32 @@ export default function EngineeringBlueprint({
       <div className={styles.controlDeck}>
         <div className={styles.deckIdentity}>
           <div className={styles.deckStatsRow}>
+            {writingStatus && (
+              <>
+                <DraftBadge
+                  tone="onLight"
+                  label={writingStatus.badge}
+                  title={writingStatus.summary}
+                  className={styles.deckWritingBadge}
+                />
+                <span className={styles.statDot} aria-hidden="true">·</span>
+              </>
+            )}
             <span className={styles.statItem}>
               <strong>{globalStats.stages}</strong> 大生命周期阶段
             </span>
+            {globalStats.modules > 0 && (
+              <>
+                <span className={styles.statDot} aria-hidden="true">·</span>
+                <span className={styles.statItem}>
+                  <strong>{globalStats.modules}</strong> 个工程模块
+                </span>
+              </>
+            )}
             <span className={styles.statDot} aria-hidden="true">·</span>
             <span className={styles.statItem}>
-              <strong>{globalStats.modules}</strong> 个工程模块
-            </span>
-            <span className={styles.statDot} aria-hidden="true">·</span>
-            <span className={styles.statItem}>
-              已发布 <strong>{globalStats.linked}</strong> / {globalStats.articles} 篇
+              {writingStatus ? '已产出初稿' : '已发布'}{' '}
+              <strong>{globalStats.linked}</strong> / {globalStats.articles} 篇
             </span>
           </div>
         </div>
@@ -756,6 +802,7 @@ export default function EngineeringBlueprint({
                 showSummary={showSummary}
                 pinnedIds={pinnedIds}
                 onTogglePin={handleTogglePin}
+                writingStatus={writingStatus}
               />
             );
           })

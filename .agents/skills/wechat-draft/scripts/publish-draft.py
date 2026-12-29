@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import html as html_lib
 import json
 import os
 import random
@@ -62,6 +63,8 @@ CROP_BOXES = {
 TITLE_MAX = 64
 DIGEST_MAX = 120
 AUTHOR_MAX = 16
+CAPTION_MAX_WIDTH = 22.0
+CAPTION_MAX_CHARS = 36
 APPMSG_TYPE = 77
 MAX_MULTI_ARTICLES = 8
 # Editor claim_source_list: 4 is 「个人观点，仅供参考」.
@@ -542,10 +545,14 @@ def save_error(result: dict) -> str:
     return "; ".join(parts)
 
 
-def run_generate(md_path: Path, *, no_cover: bool = False) -> Path:
+def run_generate(
+    md_path: Path, *, no_cover: bool = False, captions: Path | None = None
+) -> Path:
     cmd = ["node", str(HERE / "generate.mjs")]
     if no_cover:
         cmd.append("--no-cover")
+    if captions is not None:
+        cmd.extend(["--captions", str(captions)])
     cmd.append(str(md_path))
     subprocess.run(cmd, check=True, cwd=str(REPO))
     raw = md_path.read_text(encoding="utf-8")
@@ -556,6 +563,34 @@ def run_generate(md_path: Path, *, no_cover: bool = False) -> Path:
     if not (out / "wechat-body.html").exists():
         raise RuntimeError(f"generate.mjs did not write {out / 'wechat-body.html'}")
     return out
+
+
+def _caption_visual_width(text: str) -> float:
+    width = sum(0.5 if ord(ch) <= 0x7F else 1.0 for ch in text)
+    return round(width * 2) / 2
+
+
+def _validate_preview_captions(preview: Path, meta: dict, body_html: str) -> None:
+    issues: list[str] = []
+    if meta.get("captionIssues"):
+        for item in meta["captionIssues"]:
+            issues.append(
+                f"{item.get('href') or item.get('index')}: {item.get('caption', '')} ({'; '.join(item.get('errors') or [])})"
+            )
+    else:
+        for m in re.finditer(r"<img\b[^>]*?/>\s*<p\b[^>]*>([\s\S]*?)</p>", body_html, re.I):
+            cap = html_lib.unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip()
+            if not cap:
+                continue
+            w = _caption_visual_width(cap)
+            if w > CAPTION_MAX_WIDTH or len(cap) > CAPTION_MAX_CHARS or re.search(r"(?:…|\.{3,})\s*$", cap):
+                issues.append(f'"{cap}" ({w}字宽/{len(cap)}字符)')
+    if issues:
+        detail = "\n  - ".join(issues[:8])
+        raise RuntimeError(
+            f"预览目录 {preview.name} 存在未精简的过长图片图注（上限 <= {int(CAPTION_MAX_WIDTH)} 等效汉字宽且禁止省略号），"
+            f"请先在 {preview / 'captions.json'} 写入精简图题并重跑 generate.mjs:\n  - {detail}"
+        )
 
 
 def compose_cover(image: Path, dest: Path) -> None:
@@ -579,11 +614,13 @@ def replace_local_images(html: str, mapping: dict[str, str]) -> str:
     return out
 
 
-def preview_dir_from_arg(value: Path, *, no_cover: bool = False) -> Path:
+def preview_dir_from_arg(
+    value: Path, *, no_cover: bool = False, captions: Path | None = None
+) -> Path:
     if value.is_dir():
         return value
     if value.suffix.lower() == ".md":
-        return run_generate(value, no_cover=no_cover)
+        return run_generate(value, no_cover=no_cover, captions=captions)
     raise RuntimeError(f"expected a markdown file or preview directory: {value}")
 
 
@@ -610,6 +647,7 @@ def _load_preview(preview: Path, *, cover: Path | None, no_cover: bool) -> dict:
     img_dir = preview / "images"
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     html = html_path.read_text(encoding="utf-8")
+    _validate_preview_captions(preview, meta, html)
     title = (meta.get("title") or preview.name)[:TITLE_MAX]
     digest = (meta.get("digest") or title)[:DIGEST_MAX]
     author = (meta.get("author") or "John Guo")[:AUTHOR_MAX]
@@ -836,6 +874,7 @@ def main() -> None:
     )
     parser.add_argument("--cover", type=Path, help="Source illustration to compose into cover-235.jpg")
     parser.add_argument("--no-cover", action="store_true", help="Save draft without a cover image")
+    parser.add_argument("--captions", type=Path, help="JSON file mapping image keys to concise captions")
     parser.add_argument("--list", action="store_true", help="List current drafts and exit")
     parser.add_argument("--dry-run", action="store_true", help="Login and match drafts, do not save")
     args = parser.parse_args()
@@ -847,12 +886,13 @@ def main() -> None:
         return
     if not args.targets:
         parser.error("at least one target markdown or preview directory is required")
+    captions = args.captions.resolve() if args.captions else None
     previews: list[Path] = []
     for raw in args.targets:
         target = Path(raw)
         if not target.is_absolute():
             target = (Path.cwd() / target).resolve()
-        previews.append(preview_dir_from_arg(target, no_cover=args.no_cover))
+        previews.append(preview_dir_from_arg(target, no_cover=args.no_cover, captions=captions))
     cover = args.cover.resolve() if args.cover else None
     publish(previews, cover=cover, no_cover=args.no_cover, dry_run=args.dry_run)
 

@@ -1,0 +1,35 @@
+{
+  "skill_name": "zhihu-sync",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "将 AI Infra千卡集群实战专栏的 05 篇文章同步到知乎草稿箱，所属专栏使用 AI Infra千卡集群实战。",
+      "expected_output": "先检查独立 Chrome（9336）知乎登录态与账号名；未登录则输出 LOGIN_REQUIRED 并停下来提示用户登录。已登录则自动剥离文末参考资料、将 Mermaid 与多列表格渲染为 2x Retina 白底 PNG、节流上传全部图片至知乎 CDN、粘贴干净 HTML 并完成重载持久化核验，设置封面图与专栏「AI Infra千卡集群实战」，不直接发布，输出 DRAFT_OK 与草稿链接。",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "把 docs/docs/1000-AI技术/100-技术专栏/100-AI Infra千卡集群实战/100-一、引言：AI演进脉络与千卡基础设施全景/100- 1.1 AI发展态势与算力依赖成因/01-AI技术演进与大模型全链路全景：从判别式小模型、生成式LLM到自主智能体.md 直接发布到知乎，专栏用 AI Infra千卡集群实战。",
+      "expected_output": "去除末尾参考资料栏目、解包内嵌图片的有序列表防止丢图、全部 19 张正文图/Mermaid/表格图完整加载（naturalWidth >= 300）、保留 CJK 友好加粗与原文链接、绑定专栏「AI Infra千卡集群实战」并发布，完成线上页面 H2/H3/图片/专栏/无参考资料五项核验后输出 PUBLISHED_OK 与线上 URL。",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "文章正文刚修订过，请用 /zhihu-sync 把最新版本更新到已发布的知乎文章 https://zhuanlan.zhihu.com/p/2121242203611721889，不要删除重发，也不要带参考资料。",
+      "expected_output": "使用 --article-url 原地打开 /edit 页面全量重建内容，确保末尾无参考资料、所有图片无损持久化、不误触顶部工具栏导致标题降级、专栏与封面保持正常，点击更新并验证线上页面后输出 PUBLISHED_OK。",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "帮我同步这篇文章到知乎，只需要先离线验证生成的 HTML、表格图和 Mermaid 图有没有排版或参考资料残留问题，先不要打开浏览器。",
+      "expected_output": "使用 --prepare-only 离线生成 preview/<slug>/prepared.html 及全部 PNG/JPG 产物，执行预检确保零 raw **、零 JSX nowrap、零参考资料、零列表内嵌图片，且所有图片图注均符合精简限长规范，不启动或操作 Chrome。",
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "把图片 alt 超过 100 字的专栏文章同步到知乎草稿箱，图片下面的图注不要太长，尽可能精简。",
+      "expected_output": "源 Markdown 保持原样；自动剥离制作方式措辞并提取简洁冒号前缀作为图注；仍超过 22 个汉字等效宽度的长 alt 在预检阶段以 CAPTION_TOO_LONG 拦截，在 preview/<slug>/captions.json 中提炼 6~16 字完整短题（或留空省略 figcaption），绝不使用省略号生硬截断；预检通过后再执行同步与重载核验并输出 DRAFT_OK。",
+      "files": []
+    }
+  ]
+}

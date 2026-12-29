@@ -59,6 +59,10 @@
     padding-right: 5.75rem;
   }
 
+  .docItemColFull :global(.columnWritingBanner) {
+    margin-right: 5.75rem;
+  }
+
   .docTocCol {
     padding-left: max(
       0px,

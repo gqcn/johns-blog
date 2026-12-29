@@ -277,6 +277,7 @@ export async function composeCover(src, out) {
   const sh = meta.height || COVER_H;
   await sharp(input)
     .rotate()
+    .flatten({ background: '#ffffff' })
     .resize({
       width: COVER_W,
       height: COVER_H,

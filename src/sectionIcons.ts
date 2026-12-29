@@ -7,7 +7,6 @@ import {
   Cpu,
   Database,
   FileText,
-  GitBranch,
   History,
   Layers,
   LayoutGrid,
@@ -36,7 +35,6 @@ const icons = {
   about: User,
   blog: FileText,
   updates: History,
-  source: GitBranch,
 } satisfies Record<string, LucideIcon>;
 
 export type SectionIconName = keyof typeof icons;

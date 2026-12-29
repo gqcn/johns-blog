@@ -133,6 +133,12 @@
   color: #cbd5e1;
 }
 
+.deckWritingBadge {
+  margin-left: 0 !important;
+  font-size: 11px !important;
+  vertical-align: 0 !important;
+}
+
 .deckToolbar {
   display: flex;
   flex-wrap: wrap;
@@ -378,6 +384,12 @@
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.stageCountChipDraft {
+  background: rgba(251, 146, 60, 0.14);
+  border: 1px solid rgba(234, 88, 12, 0.28);
+  color: #9a3412;
 }
 
 .stageTitleRow {

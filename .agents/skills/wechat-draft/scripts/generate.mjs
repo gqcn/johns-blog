@@ -26,6 +26,13 @@ import {
 } from 'micromark-extension-cjk-friendly-util';
 import sharp from 'sharp';
 import { composeCover } from './compose-cover.mjs';
+import {
+  formatCaptionTodoReport,
+  loadCaptionOverrides,
+  normalizeImageHrefKey,
+  resolveImageCaption,
+} from './image-caption.mjs';
+import { classifyCodeBlock, renderCodeBlocksToPngs } from './render-code.mjs';
 import { renderTablesToPngs } from './render-table.mjs';
 
 const require = createRequire(import.meta.url);
@@ -76,19 +83,6 @@ function escapeHtml(s) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
-}
-
-// Alt text often names how the figure was produced. Readers need what it says.
-// 「四个核心问题的手绘思维导图：为何精细分工」→「四个核心问题：为何精细分工」
-function imageDescription(text) {
-  const processNote =
-    /(?:这张|一张)?\s*(?:的\s*)?(?:手绘(?:卡通)?(?:风格)?|卡通风格)\s*(?:思维导图|信息图|脑图|插图|配图)|(?:的\s*)?信息图标题\s*(?:是|为|:|：)\s*|hand[-\s]?drawn\s+(?:mind[-\s]?maps?|infographics?)(?:\s+of)?/gi;
-  let value = String(text || '').replace(processNote, '');
-  value = value.replace(/的\s*(?=：|:)/g, '');
-  value = value.replace(/\s+/g, ' ').trim();
-  value = value.replace(/^[：:，,、；;\s]+/, '').replace(/[：:，,、；;\s]+$/, '');
-  value = value.replace(/\s*：\s*/g, '：').replace(/：{2,}/g, '：');
-  return value.trim();
 }
 
 // WeChat rejects a non-http href with 64562. Keep real web links, and turn
@@ -552,8 +546,8 @@ function parseFrontmatter(raw) {
   return { meta, body };
 }
 
-// Bump when the renderer or theme changes so cached mermaid.ink PNGs are redrawn.
-const MERMAID_RENDERER = 'mermaid-11.5.0-chrome';
+// Bump when the renderer or theme changes so cached mermaid PNGs are redrawn.
+const MERMAID_RENDERER = 'mermaid-11.5.0-chrome-v2';
 
 function chromeBinary() {
   const candidates = [
@@ -590,7 +584,7 @@ function mermaidHtml(code) {
     clusterBorder: '#C5D4E8',
   };
   const script = path.join(ROOT, 'node_modules/mermaid/dist/mermaid.min.js');
-  return `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff}</style></head>
+  return `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#fff}#host{display:inline-block;padding:12px 14px;background:#fff}</style></head>
 <body><div id="host"></div>
 <script src="${pathToFileURL(script).href}"></script>
 <script>
@@ -607,7 +601,7 @@ mermaid.render("d1", ${JSON.stringify(code)}).then(({svg}) => {
   el.style.maxWidth = "none";
   el.style.width = w + "px";
   el.style.height = h + "px";
-  document.documentElement.setAttribute("data-size", w + "x" + h);
+  document.documentElement.setAttribute("data-size", (w + 28) + "x" + (h + 24));
 });
 </script></body></html>`;
 }
@@ -647,7 +641,7 @@ async function mermaidToPng(code, outPath) {
     '--no-sandbox',
     '--allow-file-access-from-files',
     '--hide-scrollbars',
-    '--force-device-scale-factor=1',
+    '--force-device-scale-factor=2',
     '--default-background-color=FFFFFFFF',
     '--virtual-time-budget=20000',
   ];
@@ -662,7 +656,10 @@ async function mermaidToPng(code, outPath) {
     `--screenshot=${shotPath}`,
     page,
   ]);
-  await sharp(shotPath).png().toFile(outPath);
+  await sharp(shotPath)
+    .flatten({ background: '#ffffff' })
+    .png({ compressionLevel: 9 })
+    .toFile(outPath);
   await rm(htmlPath, { force: true });
   await rm(shotPath, { force: true });
   cache[key] = hash;
@@ -685,14 +682,84 @@ async function inspectAnimated(srcPath) {
   }
 }
 
+const TRANSPARENT_LIGHT_BG = { r: 247, g: 249, b: 252 }; // #f7f9fc — soft light neutral card tint
+
+async function analyzeTransparency(srcPath) {
+  const { data, info } = await sharp(srcPath)
+    .rotate()
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const { width: w, height: h, channels: c } = info;
+  const total = w * h;
+  let transparent = 0;
+  let minX = w;
+  let maxX = -1;
+  let minY = h;
+  let maxY = -1;
+  for (let y = 0; y < h; y += 1) {
+    const row = y * w;
+    for (let x = 0; x < w; x += 1) {
+      const a = data[(row + x) * c + 3];
+      if (a < 250) {
+        transparent += 1;
+      }
+      if (a >= 16) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  const ratio = total > 0 ? transparent / total : 0;
+  const tightEdge =
+    maxX >= minX && maxY >= minY
+      ? Math.min(minX, w - 1 - maxX, minY, h - 1 - maxY) < Math.max(16, Math.round(Math.min(w, h) * 0.04))
+      : false;
+  return { ratio, tightEdge, width: w, height: h };
+}
+
 async function convertRaster(srcPath, outPath) {
-  const img = sharp(srcPath);
-  const meta = await img.metadata();
-  const width = Math.min(meta.width || 1280, 1080);
-  await img
+  const meta = await sharp(srcPath).metadata();
+  let pipeline = sharp(srcPath).rotate();
+  let flattened = '';
+
+  if (meta.hasAlpha) {
+    const alphaInfo = await analyzeTransparency(srcPath);
+    if (alphaInfo.ratio >= 0.03) {
+      // Transparent diagram/icon: composite onto a soft light solid background (#f7f9fc)
+      // instead of JPEG's default black, and add breathing room if content touches edges.
+      // Note: sharp runs flatten() before extend(), so extend() MUST use an opaque color.
+      pipeline = pipeline.flatten({ background: TRANSPARENT_LIGHT_BG });
+      if (alphaInfo.tightEdge) {
+        const pad = Math.max(24, Math.round(Math.min(alphaInfo.width, alphaInfo.height) * 0.06));
+        pipeline = pipeline.extend({
+          top: pad,
+          bottom: pad,
+          left: pad,
+          right: pad,
+          background: { ...TRANSPARENT_LIGHT_BG, alpha: 1 },
+        });
+      }
+      flattened = `light-bg(${(alphaInfo.ratio * 100).toFixed(0)}%)`;
+    } else {
+      // Tiny corner alpha (e.g., rounded screenshot corners): flatten cleanly onto white.
+      pipeline = pipeline.flatten({ background: '#ffffff' });
+      if (alphaInfo.ratio > 0) flattened = 'white-bg';
+    }
+  }
+
+  const width = Math.min((meta.width || 1280) + (flattened.startsWith('light-bg') ? 120 : 0), 1080);
+  await pipeline
     .resize({ width, withoutEnlargement: true })
-    .jpeg({ quality: 88, mozjpeg: true })
+    .jpeg(
+      flattened.startsWith('light-bg')
+        ? { quality: 92, chromaSubsampling: '4:4:4', mozjpeg: true }
+        : { quality: 88, mozjpeg: true },
+    )
     .toFile(outPath);
+  return { flattened };
 }
 
 function cleanHref(raw) {
@@ -974,6 +1041,29 @@ function buildRenderer(ctx) {
   };
 
   renderer.code = function ({ text, lang }) {
+    const highlightedLines = highlightCodeLines(text, lang);
+    const decision = classifyCodeBlock(text, lang);
+    if (decision.asImage) {
+      const index = ctx.codes.length;
+      const cleanLang = String(lang || '').trim();
+      const altPrefix =
+        decision.reason === 'ascii-table' || decision.reason === 'aligned-output'
+          ? '终端输出示例'
+          : decision.reason === 'wide-formula'
+            ? '计算公式'
+            : cleanLang
+              ? `代码示例（${cleanLang}）`
+              : '代码示例';
+      ctx.codes.push({
+        lang: cleanLang,
+        reason: decision.reason,
+        preserveNoWrap: decision.preserveNoWrap,
+        maxWidth: decision.maxWidth,
+        highlightedLines,
+        alt: altPrefix,
+      });
+      return `<!--WX_CODE:${index}-->`;
+    }
     const lineStyle = S({
       margin: '0',
       padding: '0',
@@ -988,7 +1078,7 @@ function buildRenderer(ctx) {
       wordBreak: 'normal',
       overflowWrap: 'break-word',
     });
-    const lines = highlightCodeLines(text, lang)
+    const lines = highlightedLines
       .map((line) => {
         const frozen = freezeCodeSpaces(line);
         return `<section style="${lineStyle}">${frozen || '&#160;'}</section>`;
@@ -1140,8 +1230,25 @@ function buildRenderer(ctx) {
     }
     const src = ctx.images.get(href) || href;
     const mermaid = href.startsWith('__MERMAID_');
-    const description = mermaid ? '示意图' : imageDescription(text);
-    const titleText = mermaid ? '' : imageDescription(title || text || '');
+    let description = '示意图';
+    let titleText = '';
+    if (!mermaid) {
+      ctx.contentImageCount += 1;
+      const resolved = resolveImageCaption({
+        href,
+        rawAlt: text,
+        rawTitle: title,
+        index: ctx.contentImageCount,
+        overrides: ctx.captionOverrides,
+        basenameCounts: ctx.basenameCounts,
+      });
+      description = resolved.caption;
+      titleText = resolved.caption;
+      ctx.captionLogs.push({ index: ctx.contentImageCount, ...resolved });
+      if (!resolved.validation.ok) {
+        ctx.captionIssues.push({ index: ctx.contentImageCount, ...resolved });
+      }
+    }
     const alt = escapeHtml(description);
     const cap =
       !mermaid && description
@@ -1324,13 +1431,36 @@ function clipDigest(text) {
 
 async function main() {
   const args = process.argv.slice(2);
-  const noCover = args.includes('--no-cover');
-  const mdArg = args.find((a) => !a.startsWith('--'));
+  let noCover = false;
+  let captionsArg = '';
+  let mdArg = '';
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    if (a === '--no-cover') {
+      noCover = true;
+    } else if (a === '--captions') {
+      if (i + 1 >= args.length) {
+        console.error('missing value for --captions');
+        process.exit(2);
+      }
+      captionsArg = path.resolve(args[++i]);
+    } else if (a.startsWith('--captions=')) {
+      captionsArg = path.resolve(a.slice('--captions='.length));
+    } else if (!a.startsWith('--') && !mdArg) {
+      mdArg = a;
+    } else {
+      console.error(`unknown argument: ${a}`);
+      process.exit(2);
+    }
+  }
   if (!mdArg) {
     console.error(
-      'usage: node .agents/skills/wechat-draft/scripts/generate.mjs [--no-cover] <markdown-path>',
+      'usage: node .agents/skills/wechat-draft/scripts/generate.mjs [--no-cover] [--captions <json>] <markdown-path>',
     );
     process.exit(2);
+  }
+  if (captionsArg && !existsSync(captionsArg)) {
+    throw new Error(`captions file not found: ${captionsArg}`);
   }
   const mdPath = path.resolve(mdArg);
   const raw = await readFile(mdPath, 'utf8');
@@ -1346,6 +1476,25 @@ async function main() {
   const outDir = path.join(SKILL_ROOT, 'preview', slug);
   const imgDir = path.join(outDir, 'images');
   await mkdir(imgDir, { recursive: true });
+
+  const localCaptionsFile = path.join(outDir, 'captions.json');
+  const siblingZhihuCaptionsFile = path.join(
+    ROOT,
+    '.agents/skills/zhihu-sync/preview',
+    slug,
+    'captions.json',
+  );
+  const { map: captionOverrides, loadedFrom: captionsLoadedFrom } = loadCaptionOverrides([
+    captionsArg,
+    localCaptionsFile,
+    siblingZhihuCaptionsFile,
+  ]);
+  if (captionsLoadedFrom.length > 0) {
+    console.log(
+      'captions',
+      captionsLoadedFrom.map((p) => path.relative(ROOT, p)).join(', '),
+    );
+  }
 
   const mdDir = path.dirname(mdPath);
   let body = stripMdxTableWrappers(normalizeMdxNowrapSpans(stripReferenceSections(rawBody)));
@@ -1363,6 +1512,7 @@ async function main() {
   }
 
   const usedOutNames = new Set();
+  const flattenedImages = [];
   for (const href of [...new Set(localImgs)]) {
     const abs = resolveAsset(mdDir, href);
     if (!existsSync(abs)) {
@@ -1380,15 +1530,18 @@ async function main() {
     usedOutNames.add(outName);
     if (isGif) {
       await copyFile(abs, path.join(imgDir, outName));
+      console.log('image', href, '->', outName);
     } else if (isAnimated) {
       await sharp(abs, { animated: true, limitInputPixels: false })
         .gif({ effort: 10, dither: 0 })
         .toFile(path.join(imgDir, outName));
+      console.log('image', href, '->', outName);
     } else {
-      await convertRaster(abs, path.join(imgDir, outName));
+      const { flattened } = await convertRaster(abs, path.join(imgDir, outName));
+      if (flattened) flattenedImages.push({ file: outName, mode: flattened });
+      console.log('image', href, '->', outName, flattened ? `[${flattened}]` : '');
     }
     images.set(href, `images/${outName}`);
-    console.log('image', href, '->', outName);
   }
 
   for (let i = 0; i < blocks.length; i++) {
@@ -1438,7 +1591,24 @@ async function main() {
     coverFile = 'images/cover-235.jpg';
   }
 
-  const ctx = { images, mdDir, tables: [], inTable: false };
+  const basenameCounts = new Map();
+  for (const href of new Set(localImgs)) {
+    const base = path.basename(normalizeImageHrefKey(href));
+    basenameCounts.set(base, (basenameCounts.get(base) || 0) + 1);
+  }
+
+  const ctx = {
+    images,
+    mdDir,
+    tables: [],
+    codes: [],
+    inTable: false,
+    contentImageCount: 0,
+    captionOverrides,
+    basenameCounts,
+    captionLogs: [],
+    captionIssues: [],
+  };
   // GFM treats a leading run of ` or ~ as plain text. In `甲`~`乙` the second
   // opener is swallowed, later backticks pair with the wrong closer, and the
   // leftovers show up as ` in the article. Split that ~ off before codespan.
@@ -1500,6 +1670,38 @@ async function main() {
     await rm(tableCacheFile, { force: true });
   }
 
+  // Clean stale code-image PNGs when the article now has fewer wide code blocks.
+  const expectedCodeFiles = new Set(
+    ctx.codes.map((_, i) => `code-${String(i + 1).padStart(2, '0')}.png`),
+  );
+  for (const name of await readdir(imgDir)) {
+    if (/^code-\d+\.png$/.test(name) && !expectedCodeFiles.has(name)) {
+      await rm(path.join(imgDir, name), { force: true });
+    }
+  }
+  const codeCacheFile = path.join(outDir, 'code-cache.json');
+  if (ctx.codes.length > 0) {
+    const codeJobs = ctx.codes.map((c, i) => ({
+      lang: c.lang,
+      reason: c.reason,
+      preserveNoWrap: c.preserveNoWrap,
+      highlightedLines: c.highlightedLines,
+      outPath: path.join(imgDir, `code-${String(i + 1).padStart(2, '0')}.png`),
+    }));
+    const statuses = await renderCodeBlocksToPngs(codeJobs, { cacheFile: codeCacheFile });
+    for (let i = 0; i < ctx.codes.length; i += 1) {
+      const outName = `code-${String(i + 1).padStart(2, '0')}.png`;
+      console.log(
+        `code ${i + 1}/${ctx.codes.length} (${ctx.codes[i].reason}, maxW=${ctx.codes[i].maxWidth}) ... ${statuses[i]}`,
+      );
+      const alt = escapeHtml(ctx.codes[i].alt);
+      const fig = `<section style="margin:12px 0 20px;text-align:center"><img src="images/${outName}" alt="${alt}" title="" style="display:block;width:100%;max-width:100%;height:auto;margin:0 auto"/></section>`;
+      html = html.replace(`<!--WX_CODE:${i}-->`, fig);
+    }
+  } else if (existsSync(codeCacheFile)) {
+    await rm(codeCacheFile, { force: true });
+  }
+
   const bodyHtml = articleChrome({
     url,
     body: html,
@@ -1525,6 +1727,16 @@ async function main() {
     sourceMarkdown: path.relative(ROOT, mdPath),
   };
   if (prevDraft) metaJson.draft = prevDraft;
+  if (ctx.captionIssues.length > 0) {
+    metaJson.captionIssues = ctx.captionIssues.map((item) => ({
+      index: item.index,
+      href: item.href,
+      caption: item.caption,
+      width: item.validation.width,
+      chars: item.validation.chars,
+      errors: item.validation.errors,
+    }));
+  }
 
   await writeFile(path.join(outDir, 'wechat-body.html'), bodyHtml, 'utf8');
   await writeFile(
@@ -1538,7 +1750,20 @@ async function main() {
     'utf8',
   );
   await writeFile(path.join(outDir, 'meta.json'), JSON.stringify(metaJson, null, 2), 'utf8');
+
+  for (const entry of ctx.captionLogs) {
+    if (entry.source === 'colon-head' || entry.source === 'dash-head' || entry.source === 'comma-head' || entry.source === 'override') {
+      console.log(
+        `caption #${entry.index} [${entry.source}] (${entry.validation.width}w): ${entry.caption || '(empty)'}`,
+      );
+    }
+  }
   console.log('wrote', outDir);
+
+  if (ctx.captionIssues.length > 0) {
+    console.error('\n' + formatCaptionTodoReport(ctx.captionIssues, path.relative(ROOT, localCaptionsFile)));
+    process.exit(1);
+  }
 }
 
 main().catch((err) => {

@@ -20,6 +20,7 @@ import {
   resolveDocDates,
   useIsCategoryListPage,
 } from '@site/src/components/ArticleDate';
+import {ColumnWritingBanner} from '@site/src/components/ColumnWritingNotice';
 import {findColumnForDoc} from '@site/src/columns';
 import {
   DesktopTOCPanel,
@@ -201,6 +202,13 @@ export default function DocItemLayout({children}: Props): JSX.Element {
   const {metadata} = useDoc();
   const isCategoryList = useIsCategoryListPage(metadata.source);
   const isHidden = metadata.source.startsWith('@site/docs/hidden/');
+  const normalizedPermalink = normalizePermalink(metadata.permalink);
+  const matchedColumn = !isHidden
+    ? findColumnForDoc(metadata.id, normalizedPermalink)
+    : undefined;
+  const isColumnHome = Boolean(
+    matchedColumn && normalizedPermalink === matchedColumn.homePath,
+  );
   const {collapsed, collapse, expand} = useDesktopTocCollapsed();
   const showDesktopToc = Boolean(docTOC.desktop) && !collapsed;
   const tocCollapsed = docTOC.canRender && collapsed;
@@ -232,6 +240,12 @@ export default function DocItemLayout({children}: Props): JSX.Element {
               <DocBreadcrumbs />
             )}
             <DocVersionBadge />
+            {matchedColumn?.writingStatus && (
+              <ColumnWritingBanner
+                column={matchedColumn}
+                isColumnHome={isColumnHome}
+              />
+            )}
             {docTOC.mobile}
             <DocItemContent>{children}</DocItemContent>
             <DocItemFooter />

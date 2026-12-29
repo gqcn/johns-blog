@@ -11,12 +11,21 @@ type Props = {
    * onLight 用于始终为白底的知识图谱卡片。
    */
   tone?: 'default' | 'onDark' | 'onLight';
+  /** 自定义徽章文案，默认「草稿」。 */
+  label?: string;
+  /** 自定义悬停说明文案。 */
+  title?: string;
+  /** 紧凑尺寸，适合首页切换 Tab、侧边栏眉栏等窄空间。 */
+  compact?: boolean;
   className?: string;
 };
 
-/** 栏目标题末尾的草稿标识：铅笔图标加「草稿」二字。 */
+/** 栏目标题末尾的状态标识：铅笔图标加状态短语（默认「草稿」）。 */
 export default function DraftBadge({
   tone = 'default',
+  label = '草稿',
+  title = '本栏目内容仍在编写和修改中',
+  compact = false,
   className,
 }: Props): JSX.Element {
   return (
@@ -25,11 +34,12 @@ export default function DraftBadge({
         styles.badge,
         tone === 'onDark' && styles.onDark,
         tone === 'onLight' && styles.onLight,
+        compact && styles.compact,
         className,
       )}
-      title="本栏目内容仍在编写和修改中">
+      title={title}>
       <PencilLine className={styles.icon} aria-hidden="true" />
-      草稿
+      {label}
     </span>
   );
 }

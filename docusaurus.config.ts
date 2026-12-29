@@ -233,6 +233,41 @@ const config: Config = {
             from: ['/ai/thousand-gpu-cluster-knowledge-graph', '/ai-infra'],
             to: '/ai/infra',
           },
+          {
+            from: [
+              '/ai/engineering/harness-and-sdd/day0-harness-infrastructure',
+              '/ai/engineering/harness-and-sdd/spec-driven-development',
+            ],
+            to: '/ai/engineering/harness-and-sdd',
+          },
+          {
+            from: [
+              '/ai/engineering/rules-and-static-gates/rules-vs-static-tools',
+              '/ai/engineering/rules-and-static-gates/progressive-rules-architecture',
+            ],
+            to: '/ai/engineering/rules-and-static-gates',
+          },
+          {
+            from: [
+              '/ai/engineering/codegen-and-skills/deterministic-codegen-in-ai-era',
+              '/ai/engineering/codegen-and-skills/engineering-skills-and-domain-constraints',
+            ],
+            to: '/ai/engineering/codegen-and-skills',
+          },
+          {
+            from: [
+              '/ai/engineering/verification-and-review/automated-testing-and-multimodal-e2e',
+              '/ai/engineering/verification-and-review/ai-and-human-code-review',
+            ],
+            to: '/ai/engineering/verification-and-review',
+          },
+          {
+            from: [
+              '/ai/engineering/continuous-delivery-lifecycle/end-to-end-iteration-and-repo-workflow',
+              '/ai/engineering/continuous-delivery-lifecycle/ci-quality-gates-and-staged-cd',
+            ],
+            to: '/ai/engineering/continuous-delivery-lifecycle',
+          },
         ],
         createRedirects(existingPath: string) {
           if (existingPath.startsWith('/ai/infra/')) {
@@ -360,31 +395,6 @@ const config: Config = {
           label: '关于我',
           to: '/aboutme',
           activeBasePath: '/aboutme',
-        },
-
-        {
-          type: 'custom-moreDropdown',
-          label: '开源',
-          icon: 'source',
-          position: 'right',
-          className: 'header-links-dropdown',
-          items: [
-            {
-              label: 'Github',
-              href: 'https://github.com/gqcn',
-              className: 'header-github-link',
-            },
-            {
-              label: 'Linapro.AI',
-              href: 'https://linapro.ai/',
-              className: 'header-linapro-link',
-            },
-            {
-              label: 'GoFrame',
-              href: 'https://goframe.org/',
-              className: 'header-goframe-link',
-            },
-          ],
         },
       ],
     },

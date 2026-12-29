@@ -40,13 +40,25 @@
     {
       "id": 7,
       "prompt": "把这篇文章同步到公众号。配图说明里有「的手绘思维导图」，读者不需要看到制作方式。",
-      "expected_output": "图片的 alt、title 和图下说明只保留画面内容，三处同一句话。去掉「的手绘思维导图」「手绘信息图」「信息图标题是」这类制作说明。源 Markdown 不改。再保存原创草稿。",
+      "expected_output": "图片的 alt、title 和图下说明只保留精简画面主题，三处同一句话，且不超过 22 个汉字等效宽度。去掉「的手绘思维导图」「手绘信息图」「手绘PPT风格」「信息图标题是」这类制作说明。源 Markdown 不改。再保存原创草稿。",
       "files": []
     },
     {
       "id": 8,
       "prompt": "把 docs/docs/1000-AI技术/200-应用开发/100-智能体/1500-AI Agent主流架构深度解析与选型指南.md 同步到微信公众号草稿，里面的多列对比表格在手机上容易挤压，请全部转成美观的图片展示。",
       "expected_output": "所有 Markdown 表格与原生 HTML 表格均转换为高清 PNG 图片（images/table-XX.png）嵌入正文，wechat-body.html 中无原始 <table> 标签，列宽自适应分配无过度挤压、无文字截断，表格图片不作为封面首图。再保存原创草稿并输出 DRAFT_OK 与编辑链接。",
+      "files": []
+    },
+    {
+      "id": 9,
+      "prompt": "把包含超宽 nvidia-smi 终端输出、长命令代码块以及透明背景架构图的文章同步到微信公众号草稿，并审查排版样式。",
+      "expected_output": "过宽代码块与 ASCII 表格输出自动由 render-code.mjs 转为高清代码卡片 PNG（images/code-XX.png），短代码块保留可复制文本；透明背景源图自动铺柔和浅色实底（#f7f9fc）并补足贴边留白，所有图片零透明通道零黑底；同步前后运行 audit-preview.mjs 并抽检成品图视觉效果，确认无布局错乱和黑底问题后再汇报 DRAFT_OK 与编辑链接。",
+      "files": []
+    },
+    {
+      "id": 10,
+      "prompt": "把图片 alt 写得很长（80~150字）的专栏文章同步到微信公众号草稿，确保图片下方的提示信息足够精简不要太长。",
+      "expected_output": "源 Markdown 保持原样；有简洁冒号前缀的长 alt 自动提取主标题；无法自动精简到 22 个汉字等效宽度内的图片由 generate.mjs 输出 CAPTION_TOO_LONG 拦截，在 preview/<slug>/captions.json 中提炼 6~16 字完整短题（或留空省略），严禁使用省略号生硬截断；通过 audit-preview.mjs 校验移动端 343px 下每条图注严格单行展示且 alt/title/图下说明一致后，再保存原创草稿。",
       "files": []
     }
   ]

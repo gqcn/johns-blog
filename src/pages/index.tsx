@@ -6,6 +6,7 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 import {usePluginData} from '@docusaurus/useGlobalData';
 import clsx from 'clsx';
 import StructuredData from '@site/src/components/StructuredData';
+import {getColumnById} from '@site/src/columns';
 import {thousandGpuHomePath} from '@site/src/thousandGpuColumn';
 import DraftBadge from '@site/src/components/DraftBadge';
 import styles from './index.module.css';
@@ -253,6 +254,7 @@ export default function Home(): JSX.Element {
   const llmsTxtUrl = useBaseUrl('/llms.txt');
 
   const columnHeading = splitColonTitle(column.title);
+  const activeColStatus = getColumnById(column.id)?.writingStatus;
   const firstChapterHref = column.chapters[0]?.href;
   const progressPct =
     column.totalCount > 0
@@ -457,6 +459,7 @@ export default function Home(): JSX.Element {
                     aria-label="技术专栏切换">
                     {availableColumns.map((colItem) => {
                       const isSelected = colItem.id === column.id;
+                      const tabStatus = getColumnById(colItem.id)?.writingStatus;
                       return (
                         <button
                           key={colItem.id}
@@ -469,6 +472,15 @@ export default function Home(): JSX.Element {
                             isSelected && styles.columnSwitchTabActive,
                           )}>
                           <span>{colItem.navLabel}</span>
+                          {tabStatus && (
+                            <DraftBadge
+                              tone="onDark"
+                              compact
+                              label={tabStatus.badge}
+                              title={tabStatus.summary}
+                              className={styles.columnSwitchBadge}
+                            />
+                          )}
                           <span className={styles.columnSwitchCount}>
                             {colItem.liveCount}/{colItem.totalCount}
                           </span>
@@ -487,14 +499,29 @@ export default function Home(): JSX.Element {
                       体系化长篇技术专栏 · 附交互式知识图谱
                     </div>
                   )}
-                  <h2 className={styles.columnTitle}>
-                    《{columnHeading.lead}》
-                  </h2>
+                  <div className={styles.columnTitleRow}>
+                    <h2 className={styles.columnTitle}>
+                      《{columnHeading.lead}》
+                    </h2>
+                    {activeColStatus && (
+                      <DraftBadge
+                        tone="onDark"
+                        label={activeColStatus.badge}
+                        title={activeColStatus.summary}
+                        className={styles.columnTitleBadge}
+                      />
+                    )}
+                  </div>
                   {columnHeading.rest && (
                     <p className={styles.columnTagline}>{columnHeading.rest}</p>
                   )}
                   {column.subtitle && (
                     <p className={styles.columnSubtitle}>{column.subtitle}</p>
+                  )}
+                  {activeColStatus && (
+                    <p className={styles.columnStatusNote}>
+                      {activeColStatus.notice}
+                    </p>
                   )}
                 </div>
 
@@ -503,19 +530,23 @@ export default function Home(): JSX.Element {
                     <div className={styles.columnProgressHead}>
                       <span>全栈 {column.chapters.length} 大章节</span>
                       <span className={styles.columnProgressVal}>
-                        已更新 {column.liveCount} / {column.totalCount} 篇 ·{' '}
-                        {progressPct}%
+                        {activeColStatus
+                          ? `已产出初稿 ${column.liveCount} / ${column.totalCount} 篇 · 编写与审校中`
+                          : `已更新 ${column.liveCount} / ${column.totalCount} 篇 · ${progressPct}%`}
                       </span>
                     </div>
                     <div
                       className={styles.progressTrack}
                       role="progressbar"
-                      aria-label="专栏连载进度"
+                      aria-label={activeColStatus ? '专栏初稿编写进度' : '专栏连载进度'}
                       aria-valuenow={progressPct}
                       aria-valuemin={0}
                       aria-valuemax={100}>
                       <div
-                        className={styles.progressFill}
+                        className={clsx(
+                          styles.progressFill,
+                          activeColStatus && styles.progressFillWriting,
+                        )}
                         style={{width: `${progressPct}%`}}
                       />
                     </div>
@@ -586,16 +617,30 @@ export default function Home(): JSX.Element {
                         )}
                       </span>
                       <span className={styles.roadmapMeta}>
-                        {chapter.status === 'done' && (
-                          <span className={styles.roadmapLive}>
-                            已上线 {chapter.liveCount}/{chapter.totalCount}
-                          </span>
-                        )}
-                        {chapter.status === 'wip' && (
-                          <span className={styles.roadmapWip}>
-                            连载中 {chapter.liveCount}/{chapter.totalCount}
-                          </span>
-                        )}
+                        {chapter.status === 'done' &&
+                          (activeColStatus ? (
+                            <span
+                              className={styles.roadmapDraftStatus}
+                              title="已产出初稿，仍在审查与修改中">
+                              初稿 {chapter.liveCount}/{chapter.totalCount}
+                            </span>
+                          ) : (
+                            <span className={styles.roadmapLive}>
+                              已上线 {chapter.liveCount}/{chapter.totalCount}
+                            </span>
+                          ))}
+                        {chapter.status === 'wip' &&
+                          (activeColStatus ? (
+                            <span
+                              className={styles.roadmapDraftStatus}
+                              title="本章节正在编写与审校中">
+                              编写中 {chapter.liveCount}/{chapter.totalCount}
+                            </span>
+                          ) : (
+                            <span className={styles.roadmapWip}>
+                              连载中 {chapter.liveCount}/{chapter.totalCount}
+                            </span>
+                          ))}
                         {chapter.status === 'plan' && (
                           <span className={styles.roadmapPlan}>
                             规划 {chapter.totalCount} 篇

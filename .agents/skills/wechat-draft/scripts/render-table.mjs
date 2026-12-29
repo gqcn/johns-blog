@@ -15,7 +15,7 @@ import sharp from 'sharp';
 
 // Bump whenever table typography, styling, or column-allocation rules change
 // so cached table PNGs are automatically redrawn.
-export const TABLE_RENDERER_VERSION = 'table-chrome-v2';
+export const TABLE_RENDERER_VERSION = 'table-chrome-v3';
 
 const SHOT_PAD_X = 14;
 const SHOT_PAD_Y = 12;
@@ -911,6 +911,7 @@ export async function renderTablesToPngs(tables, { cacheFile }) {
         const height = Math.min(maxImgH - top, Math.round(item.layout.shotHeight * dpr));
         await sharp(shotPath, { limitInputPixels: false })
           .extract({ left, top, width, height })
+          .flatten({ background: '#ffffff' })
           .png({ compressionLevel: 9 })
           .toFile(item.outPath);
         cache[item.key] = item.hash;

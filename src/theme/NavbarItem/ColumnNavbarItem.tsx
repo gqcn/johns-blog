@@ -6,6 +6,7 @@ import {
   THOUSAND_GPU_COLUMN,
   type SiteColumnConfig,
 } from '@site/src/columns';
+import DraftBadge from '@site/src/components/DraftBadge';
 import {useEffectiveSidebarName} from '@site/src/sidebarContext';
 import {SectionLabel} from './sectionLabel';
 
@@ -25,12 +26,21 @@ export default function ColumnNavbarItem({
   const column =
     SITE_COLUMNS.find((col) => col.id === columnId) ?? THOUSAND_GPU_COLUMN;
   const active = useEffectiveSidebarName() === column.sidebarId;
+  const status = column.writingStatus;
 
   return (
     <DefaultNavbarItem
       mobile={mobile}
-      label={<SectionLabel name={column.icon} text={label ?? column.title} />}
+      label={
+        <>
+          <SectionLabel name={column.icon} text={label ?? column.title} />
+          {mobile && status && (
+            <DraftBadge label={status.badge} title={status.summary} />
+          )}
+        </>
+      }
       to={column.homePath}
+      title={status ? `${column.title}（${status.summary}）` : undefined}
       className={clsx('navbar-column-link', className)}
       isActive={() => active}
     />

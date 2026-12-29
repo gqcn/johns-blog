@@ -1,5 +1,14 @@
 import type {SectionIconName} from './sectionIcons';
 
+export interface SiteColumnWritingStatus {
+  /** Short badge text, e.g. '编写中'. */
+  badge: string;
+  /** Concise status summary for tooltips and compact headers. */
+  summary: string;
+  /** Editorial notice shown across all pages in the column. */
+  notice: string;
+}
+
 export interface SiteColumnConfig {
   /** Stable short identifier (e.g. 'thousand-gpu', 'ai-engineering'). */
   id: 'thousand-gpu' | 'ai-engineering';
@@ -27,6 +36,8 @@ export interface SiteColumnConfig {
   kgEndpoint: string;
   /** Topic bundle ID under `/llms/<bundleId>.txt`. */
   bundleId: string;
+  /** Present when the entire column is actively being written and reviewed. */
+  writingStatus?: SiteColumnWritingStatus;
 }
 
 export const THOUSAND_GPU_COLUMN: SiteColumnConfig = {
@@ -59,6 +70,12 @@ export const AI_ENGINEERING_COLUMN: SiteColumnConfig = {
   icon: 'blueprint',
   kgEndpoint: '/api/knowledge-graph/ai-engineering.json',
   bundleId: 'ai-engineering',
+  writingStatus: {
+    badge: '编写中',
+    summary: '全专栏持续编写与审校中，已产出文章仍在修改完善',
+    notice:
+      '本专栏整体处于编写与审校中，已产出文章亦在持续修订完善，尚未定稿。',
+  },
 };
 
 /** All active site columns in display order. */
@@ -67,6 +84,10 @@ export const SITE_COLUMNS: readonly SiteColumnConfig[] = [
   AI_ENGINEERING_COLUMN,
 ];
 
+const COLUMN_BY_ID = new Map<string, SiteColumnConfig>(
+  SITE_COLUMNS.map((col) => [col.id, col]),
+);
+
 const COLUMN_BY_SIDEBAR_ID = new Map<string, SiteColumnConfig>(
   SITE_COLUMNS.map((col) => [col.sidebarId, col]),
 );
@@ -74,6 +95,12 @@ const COLUMN_BY_SIDEBAR_ID = new Map<string, SiteColumnConfig>(
 const COLUMN_BY_HOME_PATH = new Map<string, SiteColumnConfig>(
   SITE_COLUMNS.map((col) => [col.homePath, col]),
 );
+
+export function getColumnById(
+  id: string | undefined,
+): SiteColumnConfig | undefined {
+  return id ? COLUMN_BY_ID.get(id) : undefined;
+}
 
 export function isColumnSidebarId(sidebarId: string | undefined): boolean {
   return Boolean(sidebarId && COLUMN_BY_SIDEBAR_ID.has(sidebarId));
