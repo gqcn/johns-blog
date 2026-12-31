@@ -1,0 +1,33 @@
+# John's Blog — 三、渐进式AI规范体系与静态工具协同治理
+
+> 把几万字编码教条全塞进一份提示词文件，不仅浪费海量Token，更会因注意力稀释导致模型频频违约。系统厘清概率性Rules与确定性静态工具的选型分界线，详解面向AI的自愈型Linter调优，以及空间按需披露与时间持续沉淀的渐进式规范架构。
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 技术专栏 / AI工程化设计与实践 / 三、渐进式AI规范体系与静态工具协同治理
+- 栏目主页：https://johng.cn/ai/engineering/rules-and-static-gates
+- 栏目导读 (Markdown)：https://johng.cn/ai/engineering/rules-and-static-gates.md
+- 收录文章：4 篇（总计约 10,931 tokens，最近更新：2026-12-29）
+- 上级栏目索引：[AI工程化设计与实践：从自然语言编程到生产级软件长效演进](https://johng.cn/ai/engineering.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[专栏：AI工程化设计与实践](https://johng.cn/llms/ai-engineering.txt)（25 篇，361 KB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+- [09 | 概率性规范与确定性门禁如何选型：Rules与静态分析工具的职责划分矩阵](https://johng.cn/ai/engineering/probabilistic-rules-vs-deterministic-static-gates.md)（更新：2026-12-29，约 2,445 tokens）
+  - 摘要：将代码格式、未检查错误或目录命名等机械规则塞进自然语言提示词管束，既白白消耗上下文Token又无法杜绝模型偶发漏检。深入剖析概率性Rules与确定性静态工具的能力边界，给出四维对比与可直接套用的四层工程约束分流矩阵。
+  - 核心章节：概率性遵循与确定性阻断的鸿沟 | 四维权衡与四层工程约束分流矩阵 | 规避两类典型错配与边界治理原则 | 参考资料
+  - 关键词：AI工程化设计与实践, AI编码规范, Rules与静态工具, 概率性遵循, 确定性质量门禁, 静态代码分析, Linter选型, 类型系统约束
+- [10 | 面向AI调优静态门禁与自愈报错设计：Linter噪声分诊与可执行修复提示注入](https://johng.cn/ai/engineering/ai-tuned-static-gates-and-self-healing-errors.md)（更新：2026-12-29，约 3,101 tokens）
+  - 摘要：盲目全开静态扫描默认规则会产生海量吹毛求疵的误报，诱使AI扭曲清晰逻辑或滥加忽略注释；而冰冷晦涩的报错码又会让Agent陷入盲目试错循环。详解面向AI的Linter噪声分诊调优与内嵌可执行修复指引的自愈门禁实战。
+  - 核心章节：为什么全开默认静态规则会反噬AI | 面向Agent的静态检查噪声分诊策略 | 自愈型报错设计：在拦截中注入修复路标 | 参考资料
+  - 关键词：AI工程化设计与实践, 静态门禁调优, golangci-lint配置, Linter噪声分诊, 自愈型报错, Remediation Prompt, 可执行修复提示, 生成代码豁免
+- [11 | 空间维度的渐进式规范：顶层轻量路由表、领域唯一事实源与按需触发门禁](https://johng.cn/ai/engineering/spatial-progressive-disclosure-rules-architecture.md)（更新：2026-12-29，约 2,860 tokens）
+  - 摘要：将数万字全栈开发规范一股脑塞进单份AGENTS.md，不仅每次会话空耗海量Token，更会因注意力中间塌陷导致关键红线频频失守。详解空间维度的三级渐进披露架构：顶层轻量触发路由表、分领域唯一事实源及强制现读与无影响记录门禁。
+  - 核心章节：破解万字巨型规范的注意力稀释悖论 | 轻量路由总纲与分领域唯一事实源架构 | 防漏读执行门禁与多工具同源兼容设计 | 参考资料
+  - 关键词：AI工程化设计与实践, 渐进式规范, Progressive Disclosure, 空间维度上下文, AGENTS.md架构, 轻量路由表, 领域唯一事实源, SSOT规则库
+- [12 | 时间维度的渐进式规范生长：从反过度设计基线到缺陷复盘驱动的规则下沉闭环](https://johng.cn/ai/engineering/temporal-progressive-rules-evolution-and-sinking.md)（更新：2026-12-29，约 2,525 tokens）
+  - 摘要：项目首日闭门造车制定几百条繁琐教条，往往既束缚正常迭代又挡不住真实线上暗礁。阐述时间维度的渐进式规范演进：从遏制模型通病的四大反过度设计行为基线起步，随每次缺陷复盘沉淀领域规则并向确定性静态脚本持续下沉硬化。
+  - 核心章节：告别首日教条：确立最小反过度设计基线 | 缺陷复盘驱动的规范生长与静态下沉飞轮 | 规范库防膨胀治理：合并、淘汰与保鲜 | 参考资料
+  - 关键词：AI工程化设计与实践, 渐进式规范生长, 时间维度演进, 反过度设计, 简约优先原则, 手术刀式修改, 暴露隐含假设, 目标可验证

@@ -1,0 +1,28 @@
+# John's Blog — 链路跟踪
+
+> 介绍分布式链路跟踪的核心概念、技术演进和关键组件，涵盖从 OpenTracing 到 OpenTelemetry 的标准化历程
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：可观测性 / 链路跟踪
+- 栏目主页：https://johng.cn/observability/distributed-tracing
+- 收录文章：3 篇（总计约 5,622 tokens，最近更新：2024-09-13）
+- 上级栏目索引：[可观测性](https://johng.cn/observability.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[可观测性](https://johng.cn/llms/observability.txt)（20 篇，526 KB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+- [OpenTracing介绍](https://johng.cn/observability/opentracing-introduction.md)（更新：2024-09-13，约 2,308 tokens）
+  - 摘要：详细介绍 OpenTracing 分布式链路追踪规范，包括核心概念、数据模型和实践示例，并使用 Jaeger 进行演示
+  - 核心章节：Trace | Span | References | Jaeger | Quick Start | 效果查看
+  - 关键词：OpenTracing, 链路追踪, Jaeger, Span, 分布式追踪, 链路监控
+- [OpenTelemetry介绍](https://johng.cn/observability/opentelemetry-introduction.md)（更新：2024-07-08，约 1,488 tokens）
+  - 摘要：介绍 OpenTelemetry 项目的背景、发展历程和核心特性，探讨其如何统一链路追踪和指标收集的标准
+  - 核心章节：项目背景 | OpenTelemetry | 参考资料
+  - 关键词：OpenTelemetry, OpenTracing, Metrics, 可观察性, 链路追踪, 指标收集
+- [OpenTelemetry架构](https://johng.cn/observability/opentelemetry-architecture.md)（更新：2024-07-18，约 1,826 tokens）
+  - 摘要：详细解析 OpenTelemetry 的架构设计、核心组件和数据流向，帮助理解其如何实现分布式系统的全方位监控
+  - 核心章节：OpenTelemetry API | OpenTelemetry SDK | Collector | 参考资料
+  - 关键词：OpenTelemetry, 架构设计, 组件结构, 数据流, 可观察性, 系统集成

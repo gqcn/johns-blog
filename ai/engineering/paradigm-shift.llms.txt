@@ -1,0 +1,29 @@
+# John's Blog — 一、从自然语言编程到AI工程化体系
+
+> 沉迷于自然语言快速生成代码的短期快感，往往会掩盖生产级系统长期演进中的失忆、越界与质量崩塌隐患。从剖析对话式编程的熵增拐点与五大底层根因出发，确立Harness驾驭工程的核心范式与业务价值，并厘清六大核心组件的职责边界与协同闭环。
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 技术专栏 / AI工程化设计与实践 / 一、从自然语言编程到AI工程化体系
+- 栏目主页：https://johng.cn/ai/engineering/paradigm-shift
+- 栏目导读 (Markdown)：https://johng.cn/ai/engineering/paradigm-shift.md
+- 收录文章：3 篇（总计约 15,254 tokens，最近更新：2026-12-29）
+- 上级栏目索引：[AI工程化设计与实践：从自然语言编程到生产级软件长效演进](https://johng.cn/ai/engineering.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[专栏：AI工程化设计与实践](https://johng.cn/llms/ai-engineering.txt)（25 篇，361 KB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+- [01 | 自然语言编程的蜜月期与拐点：为什么AI能极速生成MVP却难长期维护生产系统](https://johng.cn/ai/engineering/vibe-coding-mvp-vs-production-entropy.md)（更新：2026-12-29，约 6,559 tokens）
+  - 摘要：自然语言加AI虽能快速交付可用MVP，但步入长周期生产迭代后极易陷入修一坏三泥潭。对比MVP与生产级系统六维约束鸿沟，从碎片记忆失效、上下文腐化、奖励偏置、缺乏物理反馈与认知债务五大根因，剖析代码腐化机理与分层对策。
+  - 核心章节：自然语言编程的蜜月期与效率拐点 | 剖析AI长期维护失控的五大底层根因 | 生产级代码库加速腐化的五种典型症状 | 跨越拐点的工程出路：从即兴对话走向体系治理 | 参考资料
+  - 关键词：AI工程化设计与实践, 自然语言编程, Vibe Coding, MVP原型开发, 生产级软件系统, 软件架构熵增, 无状态大模型, Agent记忆局限
+- [02 | 什么是AI工程设计：从提示词技巧走向Harness驾驭工程的核心范式与工程价值](https://johng.cn/ai/engineering/what-is-ai-engineering-and-harness-paradigm.md)（更新：2026-12-29，约 4,763 tokens）
+  - 摘要：面对AI生成代码在长期演进中的质量退化，零散的提示词口诀既难跨团队复用也无法阻断违规提交。系统界定AI工程设计的问题域与业务价值，深入拆解从提示词博弈迈向Harness驾驭工程的三大核心支柱与研发职责转型。
+  - 核心章节：重新认识AI软件工程的本质问题域 | Harness驾驭工程的三大核心技术支柱 | AI工程设计的长期业务价值与投入产出账 | 工程师角色的升级：从码砖工匠到轨道设计师 | 参考资料
+  - 关键词：AI工程化设计与实践, AI工程设计, Harness Engineering, 驾驭工程, Prompt Engineering, Context Engineering, 上下文工程, 规格驱动开发
+- [03 | AI工程六大核心组件与协同链路：路由总纲、领域规则、行动技能、规格与门禁](https://johng.cn/ai/engineering/six-core-components-and-synergy-pipeline.md)（更新：2026-12-29，约 3,932 tokens）
+  - 摘要：初建AI工程体系时，团队常将AGENTS.md、Rules、Skills、Specs与静态门禁的概念混为一谈，导致职责重叠与门禁漏检。系统厘清六大核心组件的定位边界与互补关系，并顺着一次完整功能变更推演全组件接力协同闭环。
+  - 核心章节：厘清AI工程中极易混淆的组件概念迷雾 | 六大核心组件的性质辨析与边界分工 | 全组件协同闭环：一次需求变更的四阶段接力 | 组件选型决策树：新增一项工程诉求该落向何处 | 参考资料
+  - 关键词：AI工程化设计与实践, AI工程六大组件, AGENTS.md路由总纲, 领域规则Rules, 按需触发路由, 行动技能Skills, OpenSpec规格库, 静态代码生成Codegen

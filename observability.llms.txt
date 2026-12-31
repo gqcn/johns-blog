@@ -1,0 +1,111 @@
+# John's Blog — 可观测性
+
+> 详细介绍分布式系统中的可观测性，包括链路追踪、日志、指标、告警等监控手段，以及常见的开源工具和标准
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：可观测性
+- 栏目主页：https://johng.cn/observability
+- 收录文章：20 篇（总计约 122,410 tokens，最近更新：2026-12-03）
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[可观测性](https://johng.cn/llms/observability.txt)（20 篇，526 KB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 子栏目索引 (Sub-Column Indexes)
+
+- [链路跟踪](https://johng.cn/observability/distributed-tracing.llms.txt)（3 篇，约 5,622 tokens）：介绍分布式链路跟踪的核心概念、技术演进和关键组件，涵盖从 OpenTracing 到 OpenTelemetry 的标准化历程
+- [监控技术](https://johng.cn/observability/monitoring-technology.llms.txt)（17 篇，约 116,788 tokens）：介绍云原生监控体系的核心技术栈，涵盖 Prometheus 生态、Kubernetes 指标采集、eBPF 可观测等关键领域
+
+## 收录文章 (Articles)
+
+### 链路跟踪
+
+- [OpenTracing介绍](https://johng.cn/observability/opentracing-introduction.md)（更新：2024-09-13，约 2,308 tokens）
+  - 摘要：详细介绍 OpenTracing 分布式链路追踪规范，包括核心概念、数据模型和实践示例，并使用 Jaeger 进行演示
+  - 核心章节：Trace | Span | References | Jaeger | Quick Start | 效果查看
+  - 关键词：OpenTracing, 链路追踪, Jaeger, Span, 分布式追踪, 链路监控
+- [OpenTelemetry介绍](https://johng.cn/observability/opentelemetry-introduction.md)（更新：2024-07-08，约 1,488 tokens）
+  - 摘要：介绍 OpenTelemetry 项目的背景、发展历程和核心特性，探讨其如何统一链路追踪和指标收集的标准
+  - 核心章节：项目背景 | OpenTelemetry | 参考资料
+  - 关键词：OpenTelemetry, OpenTracing, Metrics, 可观察性, 链路追踪, 指标收集
+- [OpenTelemetry架构](https://johng.cn/observability/opentelemetry-architecture.md)（更新：2024-07-18，约 1,826 tokens）
+  - 摘要：详细解析 OpenTelemetry 的架构设计、核心组件和数据流向，帮助理解其如何实现分布式系统的全方位监控
+  - 核心章节：OpenTelemetry API | OpenTelemetry SDK | Collector | 参考资料
+  - 关键词：OpenTelemetry, 架构设计, 组件结构, 数据流, 可观察性, 系统集成
+
+### 监控技术
+
+- [LoongCollector：新一代高性能可观测数据采集器](https://johng.cn/observability/loongcollector.md)（更新：2026-07-20，约 5,034 tokens）
+  - 摘要：本文详细介绍 LoongCollector——阿里巴巴开源的新一代高性能可观测数据采集器。内容涵盖 LoongCollector 的诞生背景、核心特性、整体架构设计、各类插件（输入、处理、聚合、输出）的功能说明，以及日志采集、容器标准输出、正则解析、Kafka 输出等典型使用示例，帮助读者快速理解并上手这款兼具极致性能与灵活可编程性的 All-in-One 采集 Agent。
+  - 核心章节：什么是 LoongCollector | 核心特性 | 架构设计 | 插件体系详解 | 安装与部署 | 采集配置详解 等
+  - 关键词：LoongCollector, iLogtail, 可观测性, 日志采集, 数据采集, Observability, 云原生, Kubernetes
+- [Grafana Alloy：统一可观测性数据采集器](https://johng.cn/observability/grafana-alloy.md)（更新：2026-12-03，约 3,503 tokens）
+  - 摘要：全面介绍 Grafana Alloy 开源遥测数据采集器：涵盖其设计背景与核心优势、基于有向无环图的组件化架构、Alloy 配置语言语法、集群与高可用机制、模块化复用能力，以及在 Docker、Kubernetes 等环境下的安装与配置实践，帮助读者系统理解并快速上手这款统一的可观测性数据采集工具。
+  - 核心章节：项目简介 | 解决的问题 | 核心优势 | 架构设计 | 安装 | 配置示例 等
+  - 关键词：Grafana Alloy, OpenTelemetry, Prometheus, 可观测性, 遥测数据采集, metrics, logs, traces
+- [Node Exporter：节点监控指标与 Label 说明](https://johng.cn/observability/node-exporter-metrics.md)（更新：2026-07-20，约 20,970 tokens）
+  - 摘要：系统介绍 Node Exporter 常用主机指标，覆盖 CPU、磁盘、文件系统、内存、网络、InfiniBand、Ethtool、Textfile、电源、温控和采集器自身指标，并逐项说明指标 Label。
+  - 核心章节：基本简介 | 监控指标 | 指标详情 | 资料来源
+  - 关键词：Node Exporter, Prometheus, 节点监控, 主机指标, Label, CPU, Filesystem, Network
+- [cAdvisor：容器资源指标与 Label 说明](https://johng.cn/observability/cadvisor-metrics.md)（更新：2026-07-20，约 23,810 tokens）
+  - 摘要：系统介绍 cAdvisor 暴露的容器 CPU、内存、文件系统、网络、进程、规格和机器级资源指标，并逐项说明指标 Label。
+  - 核心章节：基本简介 | 监控指标 | 指标详情 | 资料来源
+  - 关键词：cAdvisor, Prometheus, Kubernetes, 容器监控, Kubelet, Label, cgroup
+- [kube-state-metrics：Kubernetes 对象状态指标与 Label 说明](https://johng.cn/observability/kube-state-metrics.md)（更新：2026-07-20，约 18,542 tokens）
+  - 摘要：系统介绍 kube-state-metrics 的 Node、PV、PVC、Pod、容器和 Pod 状态指标，并逐项说明所有可确认 Label。
+  - 核心章节：基本简介 | 监控指标 | 指标详情 | 采集与使用注意事项 | 资料来源
+  - 关键词：kube-state-metrics, Prometheus, Kubernetes, Pod, Node, PV, PVC, Label
+- [Volcano Job：作业调度指标与 ACS 封装说明](https://johng.cn/observability/volcano-job-metrics.md)（更新：2026-07-24，约 3,231 tokens）
+  - 摘要：本文基于 Volcano 和 acs 项目源码，系统梳理 Volcano Job 在调度器、控制器和 acs 业务层暴露或封装的指标，包括作业调度耗时、调度起止时间、未调度任务数、作业重试次数、完成和失败计数、作业公平性份额、Pod 创建延迟以及 acs 任务列表中的状态、资源请求和业务归属字段，并说明每个指标的 Label、触发路径和使用注意事项。
+  - 核心章节：基本简介 | 监控指标 | 指标详情 | 常用查询
+  - 关键词：Volcano, Volcano Job, VCJob, Prometheus, Kubernetes, 调度器指标, 控制器指标, 作业指标
+- [Kubernetes内部组件指标：API Server、Kubelet与运行时Label说明](https://johng.cn/observability/kubernetes-internal-metrics.md)（更新：2026-07-20，约 20,737 tokens）
+  - 摘要：系统介绍 Kubernetes 内部组件常见指标，覆盖 API Server、认证授权、Kubelet、client-go、Go 运行时、进程和 workqueue，并逐项说明指标 Label。
+  - 核心章节：基本简介 | 监控指标 | 指标详情 | 采集与使用注意事项 | 资料来源
+  - 关键词：Kubernetes, Prometheus, API Server, Kubelet, client-go, Go 运行时, Workqueue, Label
+- [Node Problem Detector：Kubernetes 节点问题检测与上报](https://johng.cn/observability/node-problem-detector.md)（更新：2026-07-20，约 6,796 tokens）
+  - 摘要：本文详细介绍 Node Problem Detector（NPD）—— Kubernetes 官方提供的节点问题检测守护进程。内容涵盖 NPD 的背景与设计目标、核心架构（Problem Daemon 与 Exporter）、系统日志监控、系统状态监控、自定义插件监控及健康检查器四类问题守护进程的配置格式与使用方式，并通过完整的 DaemonSet 部署示例和 ConfigMap 配置演示，帮助读者快速在 Kubernetes 集群中部署和使用 NPD，实现节点级异常的自动上报与可见化。
+  - 核心章节：什么是 Node Problem Detector | 核心架构 | 配置说明 | 部署使用 | Event日志化
+  - 关键词：Node Problem Detector, NPD, Kubernetes, 节点监控, 节点健康检测, DaemonSet, NodeCondition, KernelDeadlock
+- [Linux中进程内存及cgroup内存统计差异](https://johng.cn/observability/linux-memory-cgroup-statistics.md)（更新：2024-07-18，约 2,880 tokens）
+  - 摘要：深入分析 Linux 系统中进程内存和 cgroup 内存统计的差异，帮助用户理解容器环境下的内存管理和监控
+  - 核心章节：Linux内存简介 | 进程内存 | 进程内存统计指标 | Docker和K8s中的内存统计 | 参考资料
+  - 关键词：Linux, Memory, cgroup, 内存统计, 进程内存, 容器内存, 系统监控
+- [OpenTelemetry Metrics介绍](https://johng.cn/observability/opentelemetry-metrics-introduction.md)（更新：2024-07-24，约 546 tokens）
+  - 摘要：详细介绍 OpenTelemetry Metrics 的核心概念、实现原理和最佳实践，帮助开发者更好地理解和使用 OpenTelemetry 进行应用监控
+  - 核心章节：Instruments | Timeseries(时间序列) | Synchronous(同步) | Asynchronous(异步) | 使用示例 | 参考链接
+  - 关键词：OpenTelemetry, Metrics, 可观测性, 监控, 指标收集, 分布式追踪
+- [eBPF学习资料](https://johng.cn/observability/ebpf-learning-guide.md)（更新：2024-12-18，约 72 tokens）
+  - 摘要：系统性介绍 eBPF 技术的基本概念、工作原理和实践应用，帮助开发者掌握这一强大的内核观测和性能分析工具
+  - 核心章节：学习资料
+  - 关键词：eBPF, 内核追踪, 性能监控, 系统观测, 网络监控, 安全监控
+
+### 监控技术 / Prometheus
+
+- [Prometheus: 查询函数](https://johng.cn/observability/prometheus-query-functions.md)（更新：2024-08-07，约 2,380 tokens）
+  - 摘要：详细介绍Prometheus的完整查询函数列表及其用法，包括数学函数、时间函数、聚合函数、直方图函数等，以及Grafana中查询Prometheus数据时的特有变量和函数。
+  - 核心章节：数学函数 | 限制函数 | 时间和日期函数 | 变化率和增长函数 | 聚合函数（时间范围） | 实验性聚合函数（需要启用特性标志） 等
+  - 关键词：Prometheus, PromQL, 查询函数, 监控, Grafana, 时间序列, 聚合函数, rate
+- [Prometheus: rate与irate](https://johng.cn/observability/prometheus-rate-irate.md)（更新：2024-12-09，约 618 tokens）
+  - 摘要：深入解析 Prometheus 中 rate 和 irate 函数的区别和使用场景，帮助用户更好地理解和选择合适的指标计算方法
+  - 核心章节：rate | irate | 参考链接
+  - 关键词：Prometheus, rate, irate, 监控, 指标计算, 时序数据
+- [Prometheus: 常用告警PromeQL](https://johng.cn/observability/prometheus-alert-rules.md)（更新：2024-12-13，约 5,836 tokens）
+  - 摘要：总结 Prometheus 常用的告警规则和 PromQL 查询语句，帮助运维人员快速配置和管理监控告警
+  - 核心章节：告警梳理 | 集群纬度 | 节点纬度 | 容器纬度 | Pod纬度 | 服务纬度 等
+  - 关键词：Prometheus, AlertManager, PromQL, 监控告警, 告警规则, 监控运维
+
+### 监控技术 / cAdvisor
+
+- [Cadvisor working set bytes与linux oom killer](https://johng.cn/observability/cadvisor-working-set-bytes-oom-killer.md)（更新：2024-05-19，约 1,106 tokens）
+  - 摘要：探讨 Cadvisor 中 working set bytes 的概念以及其与 Linux OOM killer 的关系，帮助用户理解容器内存监控和管理机制
+  - 核心章节：背景 | working_set_bytes指标的具体实现 | OOM Killer机制 | 参考资料
+  - 关键词：Cadvisor, Working Set, OOM Killer, Linux, 内存管理, 容器监控, 资源限制
+- [从kubelet获取cadvisor指标偶现丢失container*相关指标](https://johng.cn/observability/kubelet-cadvisor-metrics-missing.md)（更新：2024-05-21，约 524 tokens）
+  - 摘要：分析从 Kubelet 获取 cAdvisor 指标时偶现丢失容器相关指标的原因和解决方案，提供监控数据采集问题的排查思路
+  - 核心章节：背景介绍 | 问题排查 | 问题修复
+  - 关键词：Kubelet, cAdvisor, 容器监控, 指标采集, 故障排查, 监控问题
+- [如何从kubelet拉取cadvisor指标](https://johng.cn/observability/kubelet-cadvisor-metrics-collection.md)（更新：2024-07-22，约 203 tokens）
+  - 摘要：详细介绍如何从 Kubelet 获取 cAdvisor 的容器监控指标，包括配置方法、采集步骤和最佳实践
+  - 核心章节：背景 | 注意事项
+  - 关键词：Kubelet, cAdvisor, 指标采集, 容器监控, 监控配置, 性能数据

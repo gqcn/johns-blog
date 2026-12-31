@@ -1,0 +1,15 @@
+# John's Blog — 六、AI工程持续交付与全链路闭环实战
+
+> 零散的规范与工具若不能串联进统一的代码托管与持续交付流水线，终究难以在团队协作中长效运转。完整贯通从规格立项、受控编码自审、代码仓分支与合并请求自动化、持续集成质量门禁到分级环境审批部署的全链路闭环实践。
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 技术专栏 / AI工程化设计与实践 / 六、AI工程持续交付与全链路闭环实战
+- 栏目主页：https://johng.cn/ai/engineering/continuous-delivery-lifecycle
+- 栏目导读 (Markdown)：https://johng.cn/ai/engineering/continuous-delivery-lifecycle.md
+- 收录文章：0 篇（总计约 0 tokens，最近更新：2026-12-29）
+- 上级栏目索引：[AI工程化设计与实践：从自然语言编程到生产级软件长效演进](https://johng.cn/ai/engineering.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)

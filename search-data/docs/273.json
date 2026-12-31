@@ -1,0 +1,1 @@
+[["","","kubectl run -n khaos devops --image=loads/devops:1.0 bash -it kubectl run -n khaos devops --image=loads/devops:1.0 --image-pull-policy=Always bash -it"]]

@@ -1,0 +1,37 @@
+# John's Blog — 二、编码前的Harness底座与规格驱动开发
+
+> 在目录混放、缺少运行沙盒与清晰设计契约的仓库中直接让AI写业务代码，无异于蒙眼狂奔。聚焦正式编码前的两大奠基工程：一是筑牢单仓目录拓扑、四级读写权限、统一指令集与本地仿真沙盒，二是落地OpenSpec规格驱动与防失忆压缩演进。
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：AI技术 / 技术专栏 / AI工程化设计与实践 / 二、编码前的Harness底座与规格驱动开发
+- 栏目主页：https://johng.cn/ai/engineering/harness-and-sdd
+- 栏目导读 (Markdown)：https://johng.cn/ai/engineering/harness-and-sdd.md
+- 收录文章：5 篇（总计约 23,360 tokens，最近更新：2026-12-29）
+- 上级栏目索引：[AI工程化设计与实践：从自然语言编程到生产级软件长效演进](https://johng.cn/ai/engineering.llms.txt)
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[专栏：AI工程化设计与实践](https://johng.cn/llms/ai-engineering.txt)（25 篇，361 KB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+- [04 | 生产级AI工程标准目录拓扑与四级读写权限边界：五大功能域、代码分层与防越界红线](https://johng.cn/ai/engineering/production-ai-engineering-directory-topology.md)（更新：2026-12-29，约 6,339 tokens）
+  - 摘要：散乱的多仓拆分与无隔离的扁平目录，极易让AI在跨端联调中迷失上下文，并将测试产物与敏感配置误推入主干。以全栈单仓工程为样本，拆解五大功能域目录拓扑、三明治代码分层、四级读写权限红线与运行态隔离区，筑牢编码前的物理防线。
+  - 核心章节：为什么目录拓扑是AI工程的第一道物理防线 | 治理与记忆中枢：.agents与openspec | 业务与底座分层：apps与hack目录的隔离艺术 | 读写权限边界与工作区卫生：防污染与防误提交设计 | 参考资料
+  - 关键词：AI工程化设计与实践, AI工程目录结构, Monorepo单仓架构, AGENTS.md顶层路由, .agents目录设计, 领域规则Rules, 行动技能Skills, OpenSpec目录结构
+- [05 | 编码前的Day-0工具链与工作区卫生：语义化Make指令集、配置模板与运行态隔离](https://johng.cn/ai/engineering/day0-toolchain-makefile-and-workspace-hygiene.md)（更新：2026-12-29，约 6,278 tokens）
+  - 摘要：散落的底层长命令、失控的工具版本与裸奔的本地配置，极易让AI拼错参数、滥建万能工具包并将敏感凭据误推入主干。详解模块化Makefile指令门面、工具链版本锁定、强类型辅助CLI、全栈包边界守卫及配置分层与三道防污染闭环实践。
+  - 核心章节：为什么裸跑底层命令会让AI频频翻车 | 仓库级辅助CLI与全栈包边界治理 | 配置分层引导与运行态三道防污染防线 | 参考资料
+  - 关键词：AI工程化设计与实践, Day-0工具链, Makefile模块化, 语义化指令门面, GNU Make, 工具链版本锁定, sandbox.mk, codegen.mk
+- [06 | 构建AI可自主闭环的本地仿真沙盒：容器化依赖模拟、集群仿真与幂等数据底座](https://johng.cn/ai/engineering/local-simulation-sandbox-for-autonomous-verification.md)（更新：2026-12-29，约 4,482 tokens）
+  - 摘要：强依赖内网身份目录、监控库与容器集群的企业系统，常因本地无法启动而迫使AI退化为盲改代码的静态生成器。详解基于Docker Compose、kind与轻量协议桩构建单机仿真沙盒及分层幂等数据重置底座的实战方案。
+  - 核心章节：破除外部重依赖对AI自证闭环的封锁 | 容器化中间件与本地集群一键仿真 | 分层幂等数据底座与确定性沙盒重置 | 参考资料
+  - 关键词：AI工程化设计与实践, 本地仿真沙盒, AI自主闭环验证, Docker Compose编排, kind集群仿真, Kubernetes本地模拟, KWOK虚拟节点, OpenLDAP身份模拟
+- [07 | 告别一句话需求直接写代码：基于OpenSpec的探索、提案、设计与原子任务拆解](https://johng.cn/ai/engineering/openspec-explore-propose-design-tasks.md)（更新：2026-12-29，约 3,300 tokens）
+  - 摘要：仅凭一句话模糊诉求直接驱动AI改代码，极易因隐含假设未对齐而陷入推倒重来的返工泥潭。对比即兴编码与规格驱动开发的适用边界，详解基于OpenSpec的探索澄清、变更提案、技术权衡设计与可验收原子任务拆解全流程。
+  - 核心章节：告别一句话需求即兴写代码 | 探索与提案：写代码前先对齐假设与边界 | 设计与任务拆解：锁定架构权衡与验收项 | 参考资料
+  - 关键词：AI工程化设计与实践, 规格驱动开发, Spec-Driven Development, SDD, OpenSpec, 需求探索Explore, 变更提案Propose, 技术设计Design
+- [08 | 软件长期演进防失忆机制：全局基线规格库、迭代归档与定期高价值压缩治理](https://johng.cn/ai/engineering/long-term-spec-baseline-archive-and-compaction.md)（更新：2026-12-29，约 2,961 tokens）
+  - 摘要：单次迭代规格若不沉淀归档，多轮演进后新启动的Agent会话仍会因丢失全局业务契约而破坏既有逻辑；但只增不减堆砌历史文档又会引发严重上下文膨胀。详解双层规格分离存储、增量归档合流与定期高价值压缩的长期记忆治理闭环。
+  - 核心章节：跨周期演进的失忆与膨胀困局 | 双层规格库与交付归档合流机制 | 定期高价值压缩：让长期记忆历久弥新 | 参考资料
+  - 关键词：AI工程化设计与实践, 工程长期记忆, 跨会话防失忆, OpenSpec基线库, 双层规格架构, 全局现行基线, 增量规格合流, 迭代归档Archive

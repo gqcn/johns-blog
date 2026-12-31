@@ -1,0 +1,66 @@
+# John's Blog — 开发语言
+
+> 深入探讨各种编程语言的特性、最佳实践和应用场景，主要聚焦于 Go 语言的开发实践
+
+## 栏目元信息 (Column Metadata)
+
+- 栏目路径：开发语言
+- 栏目主页：https://johng.cn/programming
+- 收录文章：13 篇（总计约 24,804 tokens，最近更新：2026-04-09）
+- 全站总索引：https://johng.cn/llms.txt
+- 对应全文聚合包：[工程架构、开发语言、数据库与网络](https://johng.cn/llms/engineering.txt)（44 篇，422 KB）
+- 阅读协议：本文件为轻量级栏目导航索引（不含文章全文）。建议 AI Agent 先根据下方文章摘要与核心章节大纲筛选 1~3 篇最相关文章，再直接拉取对应的 `.md` 原文链接。
+
+## 收录文章 (Articles)
+
+### Golang
+
+- [Goroutine调度器](https://johng.cn/programming/goroutine-scheduler.md)（更新：2023-06-18，约 4,181 tokens）
+  - 摘要：深入解析 Go 语言的 Goroutine 调度器原理，包括 GMP 模型、调度策略、上下文切换等核心机制
+  - 核心章节：P、M、G关系 | 调度流程简述 | 参考链接
+  - 关键词：Goroutine, 调度器, GMP模型, 并发编程, 线程调度, Go运行时
+- [Golang Mutex 原理解析](https://johng.cn/programming/golang-mutex-principle.md)（更新：2024-09-04，约 1,764 tokens）
+  - 摘要：深入分析 Go 语言 Mutex 互斥锁的实现原理，包括加锁解锁机制、自旋锁、饥饿模式等核心概念
+  - 核心章节：Lock | Unlock | 自旋 | Mutex 的模式 | Woken 状态 | 参考资料
+  - 关键词：Mutex, 互斥锁, 并发控制, 自旋锁, 饥饿模式, 锁机制
+- [Golang知识点回顾梳理](https://johng.cn/programming/golang-knowledge-review.md)（更新：2023-07-06，约 3,379 tokens）
+  - 摘要：系统性回顾和梳理 Go 语言的重要知识点，包括并发编程、性能优化、底层原理等核心内容
+  - 核心章节：并发 | 测试/监控/性能调优 | 内存分配 | 垃圾回收 | 并发调度
+  - 关键词：Go语言, 知识点, 并发编程, 性能优化, 源码分析, 基础知识
+- [Golang开发中的一些技巧](https://johng.cn/programming/golang-development-tips.md)（更新：2023-07-15，约 343 tokens）
+  - 摘要：总结 Go 语言开发中的实用技巧和最佳实践，包括命名规范、代码规范等开发经验
+  - 核心章节：接收者为何不用this或self | 同文件代码顺序：类型与变量在上，方法在下
+  - 关键词：Go语言, 开发技巧, 最佳实践, receiver name, 命名规范, 代码规范
+- [Goland设置json标签自动生成格式为驼峰](https://johng.cn/programming/goland-json-tag-camelcase.md)（更新：2023-08-27，约 51 tokens）
+  - 摘要：教你如何在 Goland IDE 中配置 JSON 标签的自动生成格式，使其遵循驼峰命名规范
+  - 关键词：Goland, JSON标签, 驼峰命名, 自动生成, IDE配置, 开发工具
+- [go test 禁用缓存](https://johng.cn/programming/go-test-disable-cache.md)（更新：2023-11-24，约 581 tokens）
+  - 摘要：详细说明如何禁用 go test 的缓存功能，包括使用 -count=1 标志和其他相关测试技巧
+  - 核心章节：介绍 | 总结 | 参考
+  - 关键词：go test, 测试缓存, 单元测试, 性能测试, 测试技巧, 开发工具
+- [Golang正则规则](https://johng.cn/programming/golang-regex-rules.md)（更新：2024-01-14，约 39 tokens）
+  - 摘要：介绍 Go 语言使用的 re2 正则表达式规则，包括语法、用法和注意事项
+  - 关键词：Golang, 正则表达式, re2, 正则规则, 字符串处理, 模式匹配
+- [Golang程序在Kubernetes下的资源控制](https://johng.cn/programming/golang-kubernetes-resource-control.md)（更新：2024-05-17，约 1,999 tokens）
+  - 摘要：详细说明 Go 语言程序在 Kubernetes 环境下的资源控制机制，包括 GOMAXPROCS 设置、资源限制和最佳实践
+  - 核心章节：基本介绍 | Golang资源设置 | 测试过程 | 一些总结 | 参考资料
+  - 关键词：Golang, Kubernetes, GOMAXPROCS, 资源控制, cgroup, 容器化, 资源限制
+- [Go SIGSEGV段错误：unexpected fault address 0x0](https://johng.cn/programming/golang-sigsegv-error.md)（更新：2024-03-31，约 2,096 tokens）
+  - 摘要：分析 Go 程序中的段错误（SIGSEGV）问题，包括可能的原因、问题定位和解决方案
+  - 关键词：SIGSEGV, 段错误, 内存访问错误, 并发Bug, 错误分析, 进程崩溃
+- [GODEBUG配置GC跟踪介绍](https://johng.cn/programming/godebug-gc-trace.md)（更新：2024-05-28，约 877 tokens）
+  - 摘要：详细说明如何使用 GODEBUG 环境变量进行 Go 程序的 GC 跟踪和分析，包括 gctrace 输出格式解析
+  - 核心章节：背景介绍 | gctrace=1格式介绍 | 参考资料
+  - 关键词：GODEBUG, GC跟踪, 垃圾回收, 性能分析, 内存管理, 调试工具
+- [一个Golang程序内存占用问题排查优化（复盘）](https://johng.cn/programming/golang-memory-optimization-case.md)（更新：2024-07-23，约 1,969 tokens）
+  - 摘要：详细记录一个 Go 语言程序的内存占用问题排查和优化过程，包括使用 PProf 进行分析、问题定位和解决方案
+  - 核心章节：背景介绍 | 排查优化 | 回顾总结
+  - 关键词：内存优化, PProf, 性能分析, 内存泄漏, OOM, 性能优化
+- [使用goland remote debug远程调试](https://johng.cn/programming/goland-remote-debug.md)（更新：2024-05-25，约 514 tokens）
+  - 摘要：详细说明如何使用 Goland IDE 的 Remote Debug 功能进行远程调试，包括 dlv 工具的安装和配置过程
+  - 核心章节：安装dlv工具 | 重新编译程序 | 进容器执行程序 | 执行反向代理到dlv | 开启goland remote debug
+  - 关键词：Goland, 远程调试, dlv, Remote Debug, Kubernetes, 调试工具
+- [使用Go语言开发WebAssembly](https://johng.cn/programming/golang-webassembly.md)（更新：2026-04-09，约 7,011 tokens）
+  - 摘要：全面介绍 WebAssembly（WASM）技术的核心概念、设计目标与显著优势，深入讲解 Go 语言对 WASM 的支持历史与现状，包括 js/wasm 和 wasip1 两种编译目标，并通过详细的代码示例演示如何使用 Go 开发 WASM 模块、与 JavaScript 互操作、在服务器端通过 WASI 运行 Go 程序，以及如何在 Go HTTP 服务中通过 Wazero 加载并调用 WASM 模块，同时说明宿主与 WASM 模块之间的内存隔离、类型限制、并发安全及沙箱访问控制等关键约束。
+  - 核心章节：什么是WebAssembly | Go语言对WASM的支持 | Go生态中常用的WASM开源组件 | 使用Go开发WASM（浏览器场景） | 使用Go开发WASM（WASI场景） | 优化WASM文件体积 等
+  - 关键词：WebAssembly, WASM, Go语言, Golang, WASI, syscall/js, TinyGo, 浏览器
