@@ -530,12 +530,30 @@ async function renderMermaidToPng(code, outPath, cacheFile) {
 
 const TRANSPARENT_LIGHT_BG = { r: 247, g: 249, b: 252 };
 
-async function convertLocalImageToJpg(srcPath, outDir) {
+async function isAnimatedGif(srcPath) {
+  try {
+    const meta = await sharp(srcPath, { animated: true, limitInputPixels: false }).metadata();
+    return Boolean((meta.format === 'gif' || path.extname(srcPath).toLowerCase() === '.gif') && meta.pages && meta.pages > 1);
+  } catch {
+    return false;
+  }
+}
+
+async function convertLocalImageToJpg(srcPath, outDir, { forceStatic = false } = {}) {
   const stat = await fsp.stat(srcPath);
   const hash = createHash('sha1').update(`${srcPath}:${stat.size}:${stat.mtimeMs}`).digest('hex').slice(0, 10);
   const stem = path.basename(srcPath, path.extname(srcPath));
+
+  if (!forceStatic && (await isAnimatedGif(srcPath))) {
+    const gifOutPath = path.join(outDir, `${stem}-${hash}.gif`);
+    if (!fs.existsSync(gifOutPath)) {
+      await fsp.copyFile(srcPath, gifOutPath);
+    }
+    return { filePath: gifOutPath, isAnimated: true };
+  }
+
   const outPath = path.join(outDir, `${stem}-${hash}.jpg`);
-  if (fs.existsSync(outPath)) return outPath;
+  if (fs.existsSync(outPath)) return { filePath: outPath, isAnimated: false };
 
   const meta = await sharp(srcPath).metadata();
   let pipeline = sharp(srcPath).rotate();
@@ -548,7 +566,7 @@ async function convertLocalImageToJpg(srcPath, outDir) {
   }
   const width = Math.min(meta.width || 1440, 1440);
   await pipeline.resize({ width, withoutEnlargement: true }).jpeg({ quality: 92, mozjpeg: true }).toFile(outPath);
-  return outPath;
+  return { filePath: outPath, isAnimated: false };
 }
 
 function rewriteRawTableHtml(rawHtml, mdDir) {
@@ -880,10 +898,12 @@ async function prepareArticle(mdPath, targetColumn = null, { captionsFile = null
     await renderTablesToPngs(ctx.tables, { cacheFile: path.join(workDir, 'table-cache.json') });
   }
 
-  // Convert local content images to opaque solid-bg high-res JPEGs
+  // Convert local content images to opaque solid-bg high-res JPEGs (preserve animated GIFs)
   for (const img of ctx.images) {
     if (img.kind === 'content') {
-      img.filePath = await convertLocalImageToJpg(img.absSrc, imgDir);
+      const converted = await convertLocalImageToJpg(img.absSrc, imgDir);
+      img.filePath = converted.filePath;
+      img.isAnimated = converted.isAnimated;
     }
     const metaInfo = await sharp(img.filePath).metadata();
     if (!metaInfo.width || !metaInfo.height) throw new Error(`Invalid image dimensions: ${img.filePath}`);
@@ -891,8 +911,14 @@ async function prepareArticle(mdPath, targetColumn = null, { captionsFile = null
     img.height = metaInfo.height;
   }
 
-  const firstContentImg = ctx.images.find((i) => i.kind === 'content') || ctx.images[0];
-  const coverPath = firstContentImg ? firstContentImg.filePath : null;
+  const firstContentImg =
+    ctx.images.find((i) => i.kind === 'content' && !i.isAnimated) ||
+    ctx.images.find((i) => i.kind === 'content') ||
+    ctx.images[0];
+  let coverPath = firstContentImg ? firstContentImg.filePath : null;
+  if (firstContentImg?.isAnimated && firstContentImg.absSrc) {
+    coverPath = (await convertLocalImageToJpg(firstContentImg.absSrc, imgDir, { forceStatic: true })).filePath;
+  }
 
   // Pre-flight audit: ensure no images trapped inside lists
   let listDepth = 0;
@@ -1123,17 +1149,66 @@ async function clearEditor(cdp) {
 async function uploadImagesSequentially(cdp, images, uploadDelay) {
   const uploaded = [];
   const seenSrcs = new Set();
+  const keyToFile = new Map();
+
+  const extractAssetKey = (src) => src.match(/v2-[a-f0-9]+/)?.[0] || src.split('?')[0];
+  const dimsMatch = (x, img) => {
+    const rw = Number(x.rawW || x.w || 0);
+    const rh = Number(x.rawH || x.h || 0);
+    return Math.abs(rw - img.width) <= 2 && Math.abs(rh - img.height) <= 2;
+  };
+  const readEditorImgs = () =>
+    cdp.evalFn(() => {
+      const imgs = [...document.querySelectorAll('[contenteditable="true"] img')].map((el) => {
+        if (el.loading === 'lazy') el.loading = 'eager';
+        return {
+          src: el.src || '',
+          orig: el.getAttribute('data-original-src') || '',
+          wm: el.getAttribute('data-watermark-src') || '',
+          rawW: el.getAttribute('data-rawwidth') || '',
+          rawH: el.getAttribute('data-rawheight') || '',
+          complete: el.complete,
+          w: el.naturalWidth,
+          h: el.naturalHeight,
+        };
+      });
+      return { imgs, errCount: document.querySelectorAll('.Editable-imageUploader-status.is-error').length };
+    });
+
+  const pickMatch = (imgs, img) =>
+    imgs.find((x) => {
+      if (!x.src.startsWith('https://pic') || seenSrcs.has(x.src) || !(x.orig || x.rawW)) return false;
+      if (!dimsMatch(x, img)) return false;
+      const key = extractAssetKey(x.src);
+      const owner = keyToFile.get(key);
+      if (owner && owner !== img.filePath) return false;
+      return true;
+    });
 
   for (let i = 0; i < images.length; i += 1) {
     const img = images[i];
     let found = null;
     const maxAttempts = 4;
 
+    // Absorb any stray late-arriving uploads from earlier slots so they never steal slot i
+    const preState = await readEditorImgs();
+    for (const x of preState.imgs) {
+      if (x.src.startsWith('https://pic')) seenSrcs.add(x.src);
+    }
+
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       if (attempt > 1) {
         const waitMs = attempt * 3500;
         console.log(`  [upload ${i + 1}/${images.length}] retry ${attempt}/${maxAttempts} after ${waitMs}ms...`);
         await sleep(waitMs);
+        // Check if previous attempt actually finished during backoff before re-uploading
+        const lateState = await readEditorImgs();
+        const lateMatch = pickMatch(lateState.imgs, img);
+        if (lateMatch) {
+          found = lateMatch;
+          console.log(`  [upload ${i + 1}/${images.length}] late arrival matched during backoff`);
+          break;
+        }
       }
 
       const prevErrCount = await cdp.evalFn(() => document.querySelectorAll('.Editable-imageUploader-status.is-error').length);
@@ -1150,27 +1225,11 @@ async function uploadImagesSequentially(cdp, images, uploadDelay) {
       if (!q.nodeId) throw new Error('Image file input not found in Zhihu editor');
       await cdp.send('DOM.setFileInputFiles', { nodeId: q.nodeId, files: [img.filePath] });
 
-      const deadline = Date.now() + 30000;
+      const deadline = Date.now() + 45000;
       let failed = false;
       while (Date.now() < deadline) {
-        const state = await cdp.evalFn(() => {
-          const imgs = [...document.querySelectorAll('[contenteditable="true"] img')].map((el) => {
-            if (el.loading === 'lazy') el.loading = 'eager';
-            return {
-              src: el.src || '',
-              orig: el.getAttribute('data-original-src') || '',
-              wm: el.getAttribute('data-watermark-src') || '',
-              rawW: el.getAttribute('data-rawwidth') || '',
-              rawH: el.getAttribute('data-rawheight') || '',
-              complete: el.complete,
-              w: el.naturalWidth,
-              h: el.naturalHeight,
-            };
-          });
-          return { imgs, errCount: document.querySelectorAll('.Editable-imageUploader-status.is-error').length };
-        });
-
-        const candidate = state.imgs.find((x) => x.src.startsWith('https://pic') && !seenSrcs.has(x.src) && (x.orig || x.rawW));
+        const state = await readEditorImgs();
+        const candidate = pickMatch(state.imgs, img);
         if (candidate) {
           found = candidate;
           break;
@@ -1190,6 +1249,7 @@ async function uploadImagesSequentially(cdp, images, uploadDelay) {
       throw new Error(`Failed to upload image #${i + 1} (${path.basename(img.filePath)}) after ${maxAttempts} attempts`);
     }
     seenSrcs.add(found.src);
+    keyToFile.set(extractAssetKey(found.src), img.filePath);
     uploaded.push({
       src: found.src,
       orig: found.orig || found.src,
@@ -1229,7 +1289,11 @@ async function auditEditorAfterReload(cdp, prepared) {
       img.scrollIntoView({ behavior: 'instant', block: 'center' });
       await new Promise((r) => setTimeout(r, 200));
     }
-    await new Promise((r) => setTimeout(r, 1800));
+    const imgDeadline = Date.now() + 12000;
+    while (Date.now() < imgDeadline) {
+      if (imgs.every((i) => i.complete && i.naturalWidth >= 300)) break;
+      await new Promise((r) => setTimeout(r, 400));
+    }
     const imgAudit = imgs.map((i, idx) => ({
       idx,
       src: i.src.slice(0, 90),
@@ -1284,44 +1348,57 @@ async function configurePublishSettings(cdp, { coverPath, column, topics }) {
 
   // 1. Cover image (verify thumbnail actually renders; retry up to 3 times if Zhihu silently drops it)
   if (coverPath) {
-    let coverOk = false;
-    for (let attempt = 1; attempt <= 3; attempt += 1) {
-      const hasExistingCover = await cdp.evalFn(() => {
+    const checkCoverPresent = () =>
+      cdp.evalFn(() => {
         const lbl = [...document.querySelectorAll('label')].find((l) => l.innerText.trim() === '添加封面');
         const box = lbl?.parentElement;
         if (!box) return false;
         const img = box.querySelector('img');
         return !!(img && img.src && img.complete && img.naturalWidth > 100);
       });
-      if (hasExistingCover) {
-        coverOk = true;
-        console.log('  [cover] verified cover thumbnail present');
-        break;
-      }
-      const doc = await cdp.send('DOM.getDocument', { depth: -1 });
-      const coverNode = await cdp.send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: 'input.UploadPicture-input' });
-      if (!coverNode.nodeId) {
-        console.log('  [cover] UploadPicture-input not present (cover already bound)');
-        coverOk = true;
-        break;
-      }
-      if (attempt > 1) {
-        console.log(`  [cover] retry ${attempt}/3...`);
-        await cdp.evalFn(() => {
-          const inp = document.querySelector('input.UploadPicture-input');
-          if (inp) inp.value = '';
-        });
-        await sleep(2000);
-      }
-      await cdp.send('DOM.setFileInputFiles', { nodeId: coverNode.nodeId, files: [coverPath] });
-      await sleep(4000);
-      await cdp.evalFn(async () => {
-        const modal = document.querySelector('.Modal-inner, [role="dialog"]');
-        if (modal && /裁剪|封面/.test(modal.innerText)) {
-          const ok = [...modal.querySelectorAll('button')].find((b) => /确定|完成|保存/.test(b.innerText));
-          if (ok) { ok.click(); await new Promise((r) => setTimeout(r, 2000)); }
+
+    let coverOk = await checkCoverPresent();
+    if (coverOk) {
+      console.log('  [cover] verified cover thumbnail present');
+    } else {
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        const doc = await cdp.send('DOM.getDocument', { depth: -1 });
+        const coverNode = await cdp.send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: 'input.UploadPicture-input' });
+        if (!coverNode.nodeId) {
+          console.log('  [cover] UploadPicture-input not present (cover already bound)');
+          coverOk = true;
+          break;
         }
-      });
+        if (attempt > 1) {
+          console.log(`  [cover] retry ${attempt}/3...`);
+          await cdp.evalFn(() => {
+            const inp = document.querySelector('input.UploadPicture-input');
+            if (inp) inp.value = '';
+          });
+          await sleep(2000);
+        }
+        await cdp.send('DOM.setFileInputFiles', { nodeId: coverNode.nodeId, files: [coverPath] });
+        await sleep(2500);
+        await cdp.evalFn(async () => {
+          const modal = document.querySelector('.Modal-inner, [role="dialog"]');
+          if (modal && /裁剪|封面/.test(modal.innerText)) {
+            const ok = [...modal.querySelectorAll('button')].find((b) => /确定|完成|保存/.test(b.innerText));
+            if (ok) { ok.click(); await new Promise((r) => setTimeout(r, 1500)); }
+          }
+        });
+        const coverDeadline = Date.now() + 10000;
+        while (Date.now() < coverDeadline) {
+          if (await checkCoverPresent()) {
+            coverOk = true;
+            break;
+          }
+          await sleep(500);
+        }
+        if (coverOk) {
+          console.log(`  [cover] verified cover thumbnail present (attempt ${attempt})`);
+          break;
+        }
+      }
     }
     if (!coverOk) {
       throw new Error('Cover upload failed: thumbnail did not appear in 添加封面 after 3 attempts');
@@ -1613,7 +1690,11 @@ async function main() {
         i.scrollIntoView({ behavior: 'instant', block: 'center' });
         await new Promise((r) => setTimeout(r, 150));
       }
-      await new Promise((r) => setTimeout(r, 1500));
+      const liveImgDeadline = Date.now() + 12000;
+      while (Date.now() < liveImgDeadline) {
+        if (imgs.every((i) => i.complete && i.naturalWidth >= 300)) break;
+        await new Promise((r) => setTimeout(r, 400));
+      }
       window.scrollTo(0, 0);
       await new Promise((r) => setTimeout(r, 300));
       const h2Texts = body ? [...body.querySelectorAll('h2')].map((h) => h.innerText.trim()) : [];

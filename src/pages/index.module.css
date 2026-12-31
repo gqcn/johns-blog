@@ -388,9 +388,21 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-width: 0;
   padding-bottom: 16px;
   margin-bottom: -12px;
   border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.columnTopHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.columnTopCount {
+  display: none;
 }
 
 .columnTopBar .columnBadge {
@@ -457,6 +469,10 @@
 
 .columnSwitchBadge {
   font-size: 10px !important;
+}
+
+.columnSwitchStatusDot {
+  display: none;
 }
 
 .columnBadge {
@@ -717,6 +733,10 @@
   white-space: nowrap;
   font-size: 13px;
   line-height: 1.4;
+}
+
+.roadmapLeadGroup {
+  display: inline;
 }
 
 .roadmapLead {
@@ -1194,6 +1214,10 @@
   overflow: hidden;
 }
 
+.mobileWechatCard {
+  display: none;
+}
+
 /* ==========================================================================
    Responsive Breakpoints
    ========================================================================== */
@@ -1238,11 +1262,11 @@
 
 @media (max-width: 1024px) {
   .feedGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .columnSpotlight {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 18px;
   }
 
@@ -1280,122 +1304,474 @@
     padding: 0 16px;
   }
 
+  /* 1. Hero: compact editorial intro, WeChat QR moved to bottom */
   .hero {
-    padding: 28px 0 26px;
+    padding: 20px 0 18px;
   }
 
   .heroGrid {
     grid-template-columns: 1fr;
-    gap: 22px;
+    gap: 0;
   }
 
   .heroAside {
-    border-left: none;
-    border-top: 1px solid #eef2f6;
-    padding-left: 0;
-    padding-top: 18px;
-    justify-content: flex-start;
+    display: none;
   }
 
-  .heroWechatCard {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    width: 100%;
-    text-align: left;
-    padding: 12px 16px;
-  }
-
-  .heroWechatQr {
-    width: 88px;
-    height: 88px;
-    margin: 0;
+  .heroIdentity {
+    margin-bottom: 8px;
+    font-size: 12.5px;
   }
 
   .heroStatement {
-    font-size: 21px;
+    font-size: 20px;
+    line-height: 1.36;
+    margin-bottom: 10px;
   }
 
   .heroBio {
-    font-size: 14px;
-    margin-bottom: 16px;
+    font-size: 13.5px;
+    line-height: 1.72;
+    margin-bottom: 14px;
   }
 
   .heroMetaBar {
-    gap: 10px 20px;
+    padding-top: 12px;
+    justify-content: space-between;
+    gap: 8px 14px;
+  }
+
+  .heroMetaDirection {
+    display: none;
   }
 
   .heroMetaItem {
     border-right: none;
     margin-right: 0;
     padding-right: 0;
+    gap: 6px;
   }
 
+  .heroMetaVal {
+    font-size: 12.5px;
+  }
+
+  /* 2. Featured Column Spotlight: sleek mobile tabs + two-tier roadmap */
   .columnSection {
-    padding: 20px 0 24px;
+    padding: 16px 0 22px;
   }
 
   .columnSpotlight {
-    padding: 18px 16px;
-    border-radius: 14px;
-    gap: 16px;
+    padding: 16px;
+    border-radius: 16px;
+    gap: 14px;
+  }
+
+  .columnTopBar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding-bottom: 14px;
+    margin-bottom: 0;
+    border-bottom-color: rgba(148, 163, 184, 0.14);
+  }
+
+  .columnTopHead {
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .columnBadge {
+    padding: 0;
+    border: none;
+    background: transparent;
+    border-radius: 0;
+    font-size: 11.5px;
+    color: #93c5fd;
+    margin-bottom: 6px;
+  }
+
+  .columnTopBar .columnBadge {
+    margin-bottom: 0;
+  }
+
+  .columnTopCount {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 500;
+    color: #94a3b8;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .columnSwitcher {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    width: calc(100% + 32px);
+    max-width: calc(100% + 32px);
+    min-width: 0;
+    padding: 0 16px 2px;
+    margin: 0 -16px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+  }
+
+  .columnSwitcher::-webkit-scrollbar {
+    display: none;
+  }
+
+  .columnSwitchTab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    scroll-snap-align: start;
+    padding: 6px 11px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    font-size: 12.5px;
+  }
+
+  .columnSwitchTabActive {
+    background: rgba(59, 130, 246, 0.26);
+    border-color: rgba(147, 197, 253, 0.48);
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.28);
+  }
+
+  .columnSwitchBadge {
+    display: none !important;
+  }
+
+  .columnSwitchStatusDot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #fb923c;
+    box-shadow: 0 0 6px rgba(251, 146, 60, 0.7);
+    flex-shrink: 0;
+  }
+
+  .columnOverview {
+    gap: 14px;
+  }
+
+  .columnTitleRow {
+    gap: 6px 8px;
+    margin-bottom: 5px;
   }
 
   .columnTitle {
+    margin: 0 0 0 -0.22em;
     font-size: 19px;
+    line-height: 1.32;
   }
 
   .columnTagline {
     font-size: 13px;
-    margin-bottom: 8px;
+    margin-bottom: 0;
+    line-height: 1.48;
+  }
+
+  .columnSubtitleHideMobile {
+    display: none;
+  }
+
+  .columnSubtitle {
+    margin-top: 8px;
+    -webkit-line-clamp: 3;
+  }
+
+  .columnStatusNote {
+    margin-top: 9px;
+    padding: 2px 0 2px 9px;
+    border: none;
+    border-left: 2px solid rgba(251, 146, 60, 0.65);
+    border-radius: 0;
+    background: transparent;
+    color: rgba(254, 215, 170, 0.9);
+    font-size: 11.5px;
+    line-height: 1.48;
+  }
+
+  .columnOverviewFoot {
+    gap: 12px;
+  }
+
+  .columnProgressHead {
+    font-size: 11.5px;
+    gap: 8px;
+  }
+
+  .columnActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .btnColumnLight,
+  .btnColumnGhost {
+    width: 100%;
+    justify-content: center;
+    min-height: 42px;
+    padding: 9px 10px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .btnColumnLight:only-child {
+    grid-column: 1 / -1;
+  }
+
+  .columnRoadmap {
+    border-radius: 12px;
   }
 
   .roadmapRow {
-    padding: 9px 11px;
-    gap: 8px;
-    align-items: flex-start;
+    display: grid;
+    column-gap: 10px;
+    row-gap: 3px;
+    padding: 11px 12px;
+    align-items: center;
+  }
+
+  .roadmapRowSplit {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'idx lead meta'
+      '. rest rest';
+  }
+
+  .roadmapRowPlain {
+    grid-template-columns: 24px minmax(0, 1fr);
+    grid-template-areas:
+      'idx lead'
+      '. meta';
   }
 
   .roadmapIndex {
-    margin-top: 1px;
+    grid-area: idx;
+    margin-top: 0;
   }
 
-  .roadmapMain {
-    display: block;
-  }
-
+  .roadmapMain,
   .roadmapTitle {
-    display: inline;
-    white-space: normal;
-    overflow: visible;
-    text-overflow: unset;
-    font-size: 12.5px;
+    display: contents;
+  }
+
+  .roadmapLeadGroup {
+    grid-area: lead;
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+    font-size: 13.5px;
+    line-height: 1.4;
+  }
+
+  .roadmapColon {
+    display: none;
+  }
+
+  .roadmapRest {
+    grid-area: rest;
+    font-size: 12px;
+    color: #94a3b8;
+    line-height: 1.48;
+  }
+
+  .roadmapRowPlan .roadmapRest {
+    color: #64748b;
   }
 
   .roadmapDraft {
     margin-left: 0 !important;
   }
 
+  .roadmapMeta {
+    grid-area: meta;
+    margin-left: 0;
+    gap: 0;
+  }
+
+  .roadmapRowSplit .roadmapMeta {
+    justify-self: end;
+  }
+
+  .roadmapRowPlain .roadmapMeta {
+    justify-self: start;
+  }
+
   .roadmapLive,
   .roadmapWip,
   .roadmapDraftStatus,
   .roadmapPlan {
-    min-width: 68px;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    border-radius: 0;
+    font-size: 11px;
+    line-height: 1.4;
+    gap: 5px;
+  }
+
+  .roadmapLive::before,
+  .roadmapWip::before,
+  .roadmapDraftStatus::before,
+  .roadmapPlan::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+    opacity: 0.9;
   }
 
   .roadmapArrow {
     display: none;
   }
 
+  /* 3. Feed Section: scrollable filter tabs, clean cards, unified 16px padding */
   .feedSection {
-    padding: 26px 0 40px;
+    padding: 20px 0 28px;
+  }
+
+  .feedGrid {
+    gap: 18px;
   }
 
   .feedPanelHeader {
-    padding: 16px 18px 14px;
+    padding: 16px 16px 12px;
+    gap: 6px;
+  }
+
+  .sectionTitleRow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .sectionTitle {
+    font-size: 18px;
+  }
+
+  .filterPills {
+    justify-content: flex-start;
+    width: calc(100% + 32px);
+    max-width: calc(100% + 32px);
+    min-width: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    margin: 0 -16px;
+    padding: 0 16px;
+  }
+
+  .filterPills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filterPill {
+    min-height: 30px;
+    padding: 5px 12px;
+    font-size: 12.5px;
+    background: #f8fafc;
+    border: 1px solid #eef2f6;
+  }
+
+  .filterPillActive,
+  .filterPillActive:hover {
+    background: var(--hp-primary-soft);
+    border-color: rgba(47, 128, 237, 0.25);
+    color: var(--hp-primary);
   }
 
   .articleItem {
-    padding: 14px 18px;
+    padding: 14px 16px;
+  }
+
+  .articleMeta {
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .articleSubCat {
+    display: none;
+  }
+
+  .articleTitle {
+    font-size: 14.5px;
+    line-height: 1.48;
+  }
+
+  .articleExcerpt {
+    font-size: 12.5px;
+  }
+
+  .panelFooterLink {
+    padding: 12px 16px;
+    min-height: 44px;
+  }
+
+  /* 4. Outdoor & Essays Card + Bottom WeChat QR Card */
+  .outdoorCover {
+    height: 160px;
+  }
+
+  .outdoorOverlay {
+    padding: 14px 16px;
+  }
+
+  .outdoorOverlay h3 {
+    font-size: 17px;
+  }
+
+  .essayMiniLink {
+    padding: 13px 16px;
+  }
+
+  .mobileWechatCard {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    background: #ffffff;
+    border: 1px solid var(--hp-border);
+    border-radius: 16px;
+    box-shadow: var(--hp-shadow-sm);
+  }
+
+  .mobileWechatQr {
+    width: 76px;
+    height: 76px;
+    border-radius: 8px;
+    border: 1px solid #eef2f6;
+    object-fit: cover;
+    flex-shrink: 0;
+    display: block;
+  }
+
+  .mobileWechatBody {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .mobileWechatDesc {
+    margin-top: 4px;
+    font-size: 12.5px;
+    color: var(--hp-text-muted);
+    line-height: 1.5;
   }
 }

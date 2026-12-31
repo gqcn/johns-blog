@@ -36,6 +36,8 @@ export interface SiteColumnConfig {
   kgEndpoint: string;
   /** Topic bundle ID under `/llms/<bundleId>.txt`. */
   bundleId: string;
+  /** Primary CTA label shown on the homepage spotlight card. */
+  ctaLabel?: string;
   /** Present when the entire column is actively being written and reviewed. */
   writingStatus?: SiteColumnWritingStatus;
 }
@@ -54,6 +56,7 @@ export const THOUSAND_GPU_COLUMN: SiteColumnConfig = {
   icon: 'cluster',
   kgEndpoint: '/api/knowledge-graph/thousand-gpu-cluster.json',
   bundleId: 'thousand-gpu-cluster',
+  ctaLabel: '打开知识图谱',
 };
 
 export const AI_ENGINEERING_COLUMN: SiteColumnConfig = {
@@ -70,6 +73,7 @@ export const AI_ENGINEERING_COLUMN: SiteColumnConfig = {
   icon: 'blueprint',
   kgEndpoint: '/api/knowledge-graph/ai-engineering.json',
   bundleId: 'ai-engineering',
+  ctaLabel: '打开工程蓝图',
   writingStatus: {
     badge: '编写中',
     summary: '全专栏持续编写与审校中，已产出文章仍在修改完善',

@@ -128,13 +128,19 @@ function RecentFilterPills({
     }
 
     const fit = () => {
-      const buttons = [...list.querySelectorAll('button')];
+      const buttons = Array.from(list.querySelectorAll('button'));
       if (list.clientWidth <= 0) {
         return;
       }
       buttons.forEach((button) => {
         button.hidden = false;
       });
+      if (
+        typeof window !== 'undefined' &&
+        window.matchMedia('(max-width: 768px)').matches
+      ) {
+        return;
+      }
       const gap = Number.parseFloat(getComputedStyle(list).columnGap) || 0;
       const maxWidth = list.clientWidth;
       let used = 0;
@@ -254,7 +260,9 @@ export default function Home(): JSX.Element {
   const llmsTxtUrl = useBaseUrl('/llms.txt');
 
   const columnHeading = splitColonTitle(column.title);
-  const activeColStatus = getColumnById(column.id)?.writingStatus;
+  const activeColConfig = getColumnById(column.id);
+  const activeColStatus = activeColConfig?.writingStatus;
+  const activeColCtaLabel = activeColConfig?.ctaLabel ?? '进入专栏全景';
   const firstChapterHref = column.chapters[0]?.href;
   const progressPct =
     column.totalCount > 0
@@ -331,7 +339,11 @@ export default function Home(): JSX.Element {
               </p>
 
               <div className={styles.heroMetaBar} aria-label="站点概览">
-                <div className={styles.heroMetaItem}>
+                <div
+                  className={clsx(
+                    styles.heroMetaItem,
+                    styles.heroMetaDirection,
+                  )}>
                   <span className={styles.heroMetaKey}>方向</span>
                   <span className={styles.heroMetaVal}>
                     AI Infra · 云原生 · Go
@@ -449,9 +461,14 @@ export default function Home(): JSX.Element {
             <div className={styles.columnSpotlight}>
               {availableColumns.length > 1 && (
                 <div className={styles.columnTopBar}>
-                  <div className={styles.columnBadge}>
-                    <span className={styles.columnBadgeDot} />
-                    体系化长篇技术专栏 · 附交互式知识图谱
+                  <div className={styles.columnTopHead}>
+                    <div className={styles.columnBadge}>
+                      <span className={styles.columnBadgeDot} />
+                      原创技术专栏 · 体系化沉淀
+                    </div>
+                    <span className={styles.columnTopCount}>
+                      共 {availableColumns.length} 个专栏
+                    </span>
                   </div>
                   <div
                     className={styles.columnSwitcher}
@@ -466,11 +483,34 @@ export default function Home(): JSX.Element {
                           type="button"
                           role="tab"
                           aria-selected={isSelected}
-                          onClick={() => setActiveColumnId(colItem.id)}
+                          title={tabStatus?.summary}
+                          onClick={(e) => {
+                            setActiveColumnId(colItem.id);
+                            const tab = e.currentTarget;
+                            const scroller = tab.parentElement;
+                            if (
+                              scroller &&
+                              scroller.scrollWidth > scroller.clientWidth
+                            ) {
+                              const targetLeft =
+                                tab.offsetLeft -
+                                (scroller.clientWidth - tab.offsetWidth) / 2;
+                              scroller.scrollTo({
+                                left: Math.max(0, targetLeft),
+                                behavior: 'smooth',
+                              });
+                            }
+                          }}
                           className={clsx(
                             styles.columnSwitchTab,
                             isSelected && styles.columnSwitchTabActive,
                           )}>
+                          {tabStatus && (
+                            <span
+                              className={styles.columnSwitchStatusDot}
+                              aria-hidden="true"
+                            />
+                          )}
                           <span>{colItem.navLabel}</span>
                           {tabStatus && (
                             <DraftBadge
@@ -496,7 +536,7 @@ export default function Home(): JSX.Element {
                   {availableColumns.length <= 1 && (
                     <div className={styles.columnBadge}>
                       <span className={styles.columnBadgeDot} />
-                      体系化长篇技术专栏 · 附交互式知识图谱
+                      原创技术专栏 · 体系化沉淀
                     </div>
                   )}
                   <div className={styles.columnTitleRow}>
@@ -516,7 +556,13 @@ export default function Home(): JSX.Element {
                     <p className={styles.columnTagline}>{columnHeading.rest}</p>
                   )}
                   {column.subtitle && (
-                    <p className={styles.columnSubtitle}>{column.subtitle}</p>
+                    <p
+                      className={clsx(
+                        styles.columnSubtitle,
+                        columnHeading.rest && styles.columnSubtitleHideMobile,
+                      )}>
+                      {column.subtitle}
+                    </p>
                   )}
                   {activeColStatus && (
                     <p className={styles.columnStatusNote}>
@@ -528,10 +574,10 @@ export default function Home(): JSX.Element {
                 <div className={styles.columnOverviewFoot}>
                   <div className={styles.columnProgress}>
                     <div className={styles.columnProgressHead}>
-                      <span>全栈 {column.chapters.length} 大章节</span>
+                      <span>共 {column.chapters.length} 大章节</span>
                       <span className={styles.columnProgressVal}>
                         {activeColStatus
-                          ? `已产出初稿 ${column.liveCount} / ${column.totalCount} 篇 · 编写与审校中`
+                          ? `初稿 ${column.liveCount} / ${column.totalCount} 篇 · 审校中`
                           : `已更新 ${column.liveCount} / ${column.totalCount} 篇 · ${progressPct}%`}
                       </span>
                     </div>
@@ -554,7 +600,7 @@ export default function Home(): JSX.Element {
 
                   <div className={styles.columnActions}>
                     <Link to={column.href} className={styles.btnColumnLight}>
-                      <span>打开交互式知识图谱</span>
+                      <span>{activeColCtaLabel}</span>
                       <span aria-hidden="true">→</span>
                     </Link>
                     {firstChapterHref && firstChapterHref !== column.href && (
@@ -583,6 +629,9 @@ export default function Home(): JSX.Element {
                       title={chapter.summary || chapter.title}
                       className={clsx(
                         styles.roadmapRow,
+                        titleParts.rest
+                          ? styles.roadmapRowSplit
+                          : styles.roadmapRowPlain,
                         isPlanned && styles.roadmapRowPlan,
                       )}>
                       <span className={styles.roadmapIndex}>
@@ -590,8 +639,16 @@ export default function Home(): JSX.Element {
                       </span>
                       <span className={styles.roadmapMain}>
                         <span className={styles.roadmapTitle}>
-                          <span className={styles.roadmapLead}>
-                            {titleParts.lead}
+                          <span className={styles.roadmapLeadGroup}>
+                            <span className={styles.roadmapLead}>
+                              {titleParts.lead}
+                            </span>
+                            {chapter.draft && (
+                              <DraftBadge
+                                tone="onDark"
+                                className={styles.roadmapDraft}
+                              />
+                            )}
                           </span>
                           {titleParts.rest && (
                             <>
@@ -606,15 +663,6 @@ export default function Home(): JSX.Element {
                             </>
                           )}
                         </span>
-                        {chapter.draft && (
-                          <>
-                            {' '}
-                            <DraftBadge
-                              tone="onDark"
-                              className={styles.roadmapDraft}
-                            />
-                          </>
-                        )}
                       </span>
                       <span className={styles.roadmapMeta}>
                         {chapter.status === 'done' &&
@@ -762,6 +810,28 @@ export default function Home(): JSX.Element {
                 </div>
               </div>
             </aside>
+
+            {/* Mobile-only WeChat QR card placed at bottom of homepage */}
+            <div className={styles.mobileWechatCard} aria-label="微信公众号">
+              <img
+                src={wechatQrUrl}
+                alt="微信公众号二维码"
+                className={styles.mobileWechatQr}
+                width={80}
+                height={80}
+                loading="lazy"
+                decoding="async"
+              />
+              <div className={styles.mobileWechatBody}>
+                <div className={styles.heroWechatTitle}>
+                  <span className={styles.wechatDot} />
+                  微信公众号
+                </div>
+                <div className={styles.mobileWechatDesc}>
+                  长按或保存二维码，关注订阅最新技术文章与随笔
+                </div>
+              </div>
+            </div>
           </div>
         </section>
       </div>
